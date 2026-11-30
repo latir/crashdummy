@@ -62,6 +62,12 @@ interface Decl {
   fn?: AstNode;
   /** `test('name', runCase)`: the body is a function defined elsewhere in the file. */
   fnRef?: AstNode;
+  /**
+   * Which parameter of the body is the test context (where `expect` can come from): the first for
+   * `test(...)`, the second for `test.for(table)(...)`, none for `test.each(table)(...)`, whose
+   * parameters are the table's data.
+   */
+  contextParam: number;
   timeout?: number;
 }
 
@@ -152,10 +158,12 @@ function parseDecl(call: AstNode, norm: Norm): Decl | undefined {
   // `test.skip(condition, 'reason')` inside a body is not a declaration: it needs a body.
   if (!fn && !fnRef && !isTodo) return undefined;
 
+  const table = segments.find((w) => TABLE_WORDS.has(w));
   const decl: Decl = {
     kind,
     modifiers,
     nameNode,
+    contextParam: table === 'for' ? 1 : table ? -1 : 0,
     ...(fn ? { fn } : {}),
     ...(fnRef ? { fnRef } : {}),
   };
@@ -767,6 +775,8 @@ interface RawTest {
   /** The body of an inline test callback, and the callback itself. */
   body: AstNode | undefined;
   fn: AstNode | undefined;
+  /** Which parameter of `fn` is the test context; see `Decl.contextParam`. */
+  contextParam: number;
   /** For `test('x', namedFn)`: what the name stood for, or resolved when finished. */
   fnRef: { node: AstNode; scope: Scope; def?: HelperDef | null } | undefined;
   entries: Entry[];
@@ -919,36 +929,80 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (targets[i]!.kind === 'helper') return targets[i];
     return undefined;
   };
-  /** Named functions that a test or `it` declaration runs as its body: `test('x', body)`. */
-  const testCallbackNames = new Set<string>();
-  /** The declarations of those functions, whose parameters are the test context. */
-  const testCallbackFns = new WeakSet<AstNode>();
-  const collectTestCallbackNames = (node: AstNode): void => {
+  /**
+   * Functions that a test declaration runs as its body by name: `test('x', body)`, with the
+   * context parameter each takes. Found before the walk, and resolved lexically: only the
+   * declaration the name refers to at that call is a test callback, not every function that
+   * happens to share the name.
+   */
+  const testCallbackFns = new Map<AstNode, number>();
+  /** The function a name refers to from inside `ancestors`, or undefined when it is not one. */
+  const resolveFunction = (name: string, ancestors: readonly AstNode[]): AstNode | undefined => {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      const a = ancestors[i]!;
+      if (isFunction(a)) {
+        const params: string[] = [];
+        for (const param of children(a, 'params')) patternNames(param, params);
+        if (params.includes(name)) return undefined; // shadowed by a parameter
+      }
+      if (a.type !== 'Program' && a.type !== 'BlockStatement' && a.type !== 'StaticBlock') continue;
+      for (const raw of children(a, 'body')) {
+        const stmt =
+          raw.type === 'ExportNamedDeclaration' ? (child(raw, 'declaration') ?? raw) : raw;
+        if (stmt.type === 'FunctionDeclaration') {
+          const id = child(stmt, 'id');
+          if (id && str(id, 'name') === name) return stmt;
+        } else if (stmt.type === 'VariableDeclaration') {
+          for (const d of children(stmt, 'declarations')) {
+            const id = child(d, 'id');
+            if (id?.type !== 'Identifier' || str(id, 'name') !== name) continue;
+            const init = child(d, 'init');
+            const fn = init ? unwrap(init) : undefined;
+            return fn && isFunction(fn) ? fn : undefined;
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+  const collectTestCallbacks = (node: AstNode, ancestors: AstNode[]): void => {
     if (isTypeOnly(node)) return;
     if (node.type === 'CallExpression') {
       const decl = parseDecl(node, norm);
       if (decl && decl.kind !== 'describe' && decl.fnRef) {
         const name = str(decl.fnRef, 'name');
-        if (name) testCallbackNames.add(name);
+        const target = name ? resolveFunction(name, ancestors) : undefined;
+        if (target) testCallbackFns.set(target, decl.contextParam);
       }
     }
+    ancestors.push(node);
     for (const key in node) {
       if (key === 'type' || key === 'start' || key === 'end') continue;
       const value = node[key];
       if (Array.isArray(value)) {
-        for (const item of value) if (isNode(item)) collectTestCallbackNames(item);
-      } else if (isNode(value)) collectTestCallbackNames(value);
+        for (const item of value) if (isNode(item)) collectTestCallbacks(item, ancestors);
+      } else if (isNode(value)) collectTestCallbacks(value, ancestors);
     }
+    ancestors.pop();
   };
   const bindParams = (fn: AstNode): void => {
-    const names: string[] = [];
     const params = children(fn, 'params');
-    for (const param of params) patternNames(param, names);
-    const testContext =
-      (currentTest !== undefined && currentTest.fn === fn) || testCallbackFns.has(fn);
-    for (const name of names) {
-      scope.names.set(name, { mock: false, param: true, ...(testContext ? { testContext } : {}) });
-    }
+    const contextParam =
+      currentTest !== undefined && currentTest.fn === fn
+        ? currentTest.contextParam
+        : testCallbackFns.get(fn);
+    params.forEach((param, index) => {
+      const names: string[] = [];
+      patternNames(param, names);
+      const testContext = contextParam !== undefined && contextParam === index;
+      for (const name of names) {
+        scope.names.set(name, {
+          mock: false,
+          param: true,
+          ...(testContext ? { testContext } : {}),
+        });
+      }
+    });
   };
 
   /**
@@ -1143,6 +1197,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             bodyHash: decl.fn ? hashNode(child(decl.fn, 'body')) : undefined,
             body: decl.fn ? child(decl.fn, 'body') : undefined,
             fn: decl.fn,
+            contextParam: decl.contextParam,
             fnRef: decl.fnRef ? fnRefOf(decl.fnRef) : undefined,
             entries,
             order: node.start,
@@ -1425,12 +1480,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         if (stmt.type === 'ImportDeclaration') registerImport(stmt);
       }
       hoistDeclarations(children(node, 'body'));
-      collectTestCallbackNames(node);
+      collectTestCallbacks(node, []);
     },
     FunctionDeclaration(node) {
       const id = child(node, 'id');
       const name = id ? str(id, 'name') : undefined;
-      if (name && testCallbackNames.has(name)) testCallbackFns.add(node);
       // A named function is a helper: its assertions count only where it is called.
       if (name) {
         const binding = scope.names.get(name) ?? { mock: false };
@@ -1511,7 +1565,6 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const init = initRaw ? unwrap(initRaw) : undefined;
 
       if (init && isFunction(init) && id?.type === 'Identifier' && names[0]) {
-        if (testCallbackNames.has(names[0])) testCallbackFns.add(init);
         owner.names.set(names[0], { mock: false, helper: deferFunction(init) });
         targets[targets.length - 1]!.node = node; // popped on the declarator's exit
         return;
