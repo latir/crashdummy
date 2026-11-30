@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQueue, itemId, loadReasons } from './review-queue.mjs';
+import { ORDER, REQUIRED, buildQueue, fileKey, itemId, loadReasons } from './review-queue.mjs';
 
 const W = 'oracle/weak-matcher';
 const M = 'integrity/matcher-weakened';
@@ -43,6 +43,35 @@ describe('buildQueue', () => {
     expect(q[0].why).toContain('integrity');
     expect(q[0].required).toBe(true);
     expect(q[0].engine).toBe('got weaker');
+  });
+
+  it('queues every file-level finding with test null, ranked after integrity, no model votes', () => {
+    const data = { cases: [mk('a', [M]), mk('b', [W])] };
+    const q = buildQueue({
+      data,
+      fired: new Map([[key('a', M), 'got weaker']]),
+      fileLevel: [
+        { case: 'b', rule: 'oracle/mocks-subject', message: 'mocks the module it tests' },
+        { case: 'a', rule: 'integrity/file-moved', message: 'file diagnostic' },
+      ],
+      round1: all([]),
+      round2: all([]),
+    });
+    expect(ORDER.indexOf('file-level')).toBe(ORDER.indexOf('integrity') + 1);
+    expect(REQUIRED).toContain('file-level');
+    expect(q.map((i) => i.why[0])).toEqual(['integrity', 'file-level', 'file-level']);
+    const f = q.find((i) => i.case === 'b');
+    expect(f).toMatchObject({
+      test: null,
+      rule: 'oracle/mocks-subject',
+      why: ['file-level'],
+      required: true,
+      engine: 'mocks the module it tests',
+      votes: {},
+      reasons: {},
+      id: itemId(fileKey('b', 'oracle/mocks-subject')),
+    });
+    expect(new Set(q.map((i) => i.id)).size).toBe(q.length);
   });
 
   it('puts a split oracle finding in contested and a unanimous no in disputed', () => {

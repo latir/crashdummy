@@ -246,7 +246,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
   var data = null, db = null, cur = null, view = 'tests', hideDone = false;
   var setFilter = lsGet('cd-set-filter') || 'random';
   var showCues = lsGet('cd-cues') !== 'off', focus = 0;
-  var mode = lsGet('cd-mode') || 'queue', queue = [], answers = {}, notes = {}, general = '', qpos = 0;
+  var fileFull = {}, mode = lsGet('cd-mode') || 'queue', queue = [], answers = {}, notes = {}, general = '', qpos = 0;
   var state = {};            // caseId -> { file, note, tests: { testId: { r, y:[], u:[] } } }
   var saveTimers = {}, dirty = 0;
   var $ = function (id) { return document.getElementById(id); };
@@ -444,7 +444,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
   }
 
   var CASE = function (id) { return data.cases.filter(function (c) { return c.id === id; })[0]; };
-  var WHY = { integrity: 'integrity gate', contested: 'models disagree', disputed: 'models say not a problem', missed: 'a model saw a problem the tool missed', flipped: 'models changed their mind', 'audit-hit': 'audit: all agreed', 'audit-clear': 'audit: all agreed no problem' };
+  var WHY = { integrity: 'integrity gate', contested: 'models disagree', disputed: 'models say not a problem', missed: 'a model saw a problem the tool missed', flipped: 'models changed their mind', 'file-level': 'file-level finding', 'audit-hit': 'audit: all agreed', 'audit-clear': 'audit: all agreed no problem' };
 
   /** The diff hunks that touch a test: the new side for a test that exists, the old side for a removed one. */
   function hunksFor(diff, t, removed) {
@@ -511,7 +511,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
 
     card.appendChild(el('div', { class: 'qq' }, [
       el('span', { class: 'muted', text: (c ? c.repo + ' · ' + c.path : item.case) + (removed ? ' · removed in this change' : '') }),
-      el('span', { class: 'qd', text: 'Does this test have this problem?' }),
+      el('span', { class: 'qd', text: item.test === null ? 'Is this finding about the whole file correct?' : 'Does this test have this problem?' }),
       el('span', { class: 'qr', text: item.rule }),
       el('span', { text: RULES[item.rule] || '' }),
       showCues && CUES[item.rule] ? el('span', { class: 'muted', text: 'Yes if: ' + CUES[item.rule][0] + '   No if: ' + CUES[item.rule][1] }) : null
@@ -520,14 +520,26 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
       ? [el('b', { text: 'crashdummy says: ' }), document.createTextNode(item.engine)]
       : [el('b', { text: 'crashdummy ' }), document.createTextNode('reports nothing for this test and rule.')]));
 
+    var fileLevel = item.test === null;
     var vg = el('div', { class: 'votes' });
-    ['opus', 'sonnet', 'haiku'].forEach(function (m) {
+    if (!fileLevel) ['opus', 'sonnet', 'haiku'].forEach(function (m) {
       var v = item.votes[m] || {}, r2 = v.r2 || '—', r1 = v.r1 || '—';
       vg.appendChild(el('span', { text: m }));
       vg.appendChild(el('span', { class: 'vote ' + (v.r2 || ''), text: r2 }, r1 !== r2 ? [el('small', { text: '  (was ' + r1 + ')' })] : []));
       vg.appendChild(el('span', { class: 'muted', text: item.reasons[m] || '' }));
     });
-    card.appendChild(vg);
+    if (fileLevel) {
+      card.appendChild(el('div', { class: 'qeng muted', text: 'This finding is about the whole file, not one test, so the models did not label it. Your answer is the only ground truth.' }));
+      if (c) {
+        var lines = c.source.split('\n'), LIMIT = 60;
+        var fdet = el('div', { class: 'ctx' });
+        var showAll = !!fileFull[item.id];
+        fdet.appendChild(el('div', { class: 'qeng', text: showAll || lines.length <= LIMIT ? 'The whole file:' : 'The first ' + LIMIT + ' of ' + lines.length + ' lines:' }));
+        fdet.appendChild(codeBlock(showAll ? c.source : lines.slice(0, LIMIT).join('\n'), 1));
+        if (lines.length > LIMIT) fdet.appendChild(el('button', { class: 'btn', text: showAll ? 'Show fewer lines' : 'Show the whole file (' + lines.length + ' lines)', onclick: function () { fileFull[item.id] = !showAll; render(true); } }));
+        card.appendChild(fdet);
+      }
+    } else card.appendChild(vg);
 
     if (c && t) {
       if (item.rule.indexOf('integrity/') === 0) {
@@ -557,7 +569,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
     card.appendChild(nbox);
     var cur2 = answers[item.id];
     var ans = el('div', { class: 'answers' });
-    [['yes', 'Yes, it has this problem', 'y'], ['no', 'No', 'n'], ['unsure', 'Unsure', 'u']].forEach(function (p) {
+    [['yes', item.test === null ? 'Yes, the finding is right' : 'Yes, it has this problem', 'y'], ['no', 'No', 'n'], ['unsure', 'Unsure', 'u']].forEach(function (p) {
       ans.appendChild(el('button', { class: 'btn ' + p[0], 'aria-pressed': String(cur2 === p[0]), text: p[1] + ' (' + p[2] + ')', onclick: function () { saveAnswer(item, p[0]); } }));
     });
     ans.appendChild(el('span', { class: 'sp', style: 'flex:1' }));
@@ -643,6 +655,12 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
     queue.forEach(function (i) {
       var a = answers[i.id]; if (!a) return;
       var ce = out.cases[i.case] || (out.cases[i.case] = { tests: {} });
+      if (i.test === null) {
+        // a finding about the whole file: kept apart from the per-test labels
+        var ff = ce.fileFindings || (ce.fileFindings = {});
+        ff[i.rule] = notes[i.id] ? { label: a, reason: notes[i.id] } : { label: a };
+        return;
+      }
       var te = ce.tests[i.test] || (ce.tests[i.test] = {});
       te[i.rule] = notes[i.id] ? { label: a, reason: notes[i.id] } : { label: a };
     });

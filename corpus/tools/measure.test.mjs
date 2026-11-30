@@ -1,5 +1,18 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cohen, defaultsFrom, finalLabel, fleiss, measure, wilson } from './measure.mjs';
+import {
+  cohen,
+  defaultsFrom,
+  finalLabel,
+  findingKeys,
+  fleiss,
+  loadLabels,
+  measure,
+  measureFileLevel,
+  wilson,
+} from './measure.mjs';
 
 describe('wilson', () => {
   it('matches known intervals', () => {
@@ -128,5 +141,77 @@ describe('defaultsFrom', () => {
     expect(d.lowPrecision.reason).toContain('50%');
     expect(d.good.default).toBe('on');
     expect(d.none.default).toBe('off');
+  });
+});
+
+describe('file-level findings', () => {
+  it('loadLabels reads fileFindings apart from the per-test labels', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crashdummy-measure-'));
+    try {
+      const file = join(dir, 'labels.human.json');
+      writeFileSync(
+        file,
+        JSON.stringify({
+          labeller: 'human',
+          schema: 1,
+          cases: {
+            a: {
+              tests: { t1: { 'oracle/weak-matcher': { label: 'yes' } } },
+              fileFindings: { 'oracle/mocks-subject': { label: 'no', reason: 'fine' } },
+            },
+            b: { tests: {}, fileFindings: { 'oracle/mocks-subject': { label: 'yes' } } },
+          },
+        }),
+      );
+      const labels = loadLabels({ cases: [], rules: [] }, file);
+      expect(labels.get('a').get('t1').get('oracle/weak-matcher')).toBe('yes');
+      expect(labels.fileFindings.get('a|oracle/mocks-subject')).toBe('no');
+      expect(labels.fileFindings.get('b|oracle/mocks-subject')).toBe('yes');
+      expect(labels.has('c')).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('counts fired and human precision per rule, and ignores unsure and unlabelled', () => {
+    const R = 'oracle/mocks-subject';
+    const human = {
+      fileFindings: new Map([
+        [`a|${R}`, 'yes'],
+        [`b|${R}`, 'no'],
+        [`c|${R}`, 'unsure'],
+      ]),
+    };
+    const out = measureFileLevel(
+      new Set([`a|${R}`, `b|${R}`, `c|${R}`, `d|${R}`, 'e|other']),
+      human,
+    );
+    expect(out[R]).toMatchObject({ fired: 4, labelled: 2, truePositives: 1, precision: 0.5 });
+    expect(out[R].precisionInterval.low).toBeGreaterThan(0);
+    expect(out.other).toMatchObject({ fired: 1, labelled: 0, precision: null });
+    expect(measureFileLevel(new Set([`a|${R}`]), undefined)[R].labelled).toBe(0);
+  });
+
+  it('findingKeys separates findings with no test from per-test keys', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'crashdummy-measure-'));
+    try {
+      mkdirSync(join(dir, 'a'));
+      writeFileSync(join(dir, 'a', 'after.ts'), 'x');
+      const fake = {
+        checkOracle: () => ({
+          findings: [
+            { ruleId: 'oracle/weak-matcher', test: 't1' },
+            { ruleId: 'oracle/mocks-subject' },
+          ],
+        }),
+        checkIntegrity: () => ({ findings: [] }),
+      };
+      const r = findingKeys(fake, { cases: [{ id: 'a', path: 'a.test.ts' }] }, dir);
+      expect([...r.keys]).toEqual(['a|t1|oracle/weak-matcher']);
+      expect([...r.fileLevel]).toEqual(['a|oracle/mocks-subject']);
+      expect(r.noTest).toEqual({ 'oracle/mocks-subject': 1 });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

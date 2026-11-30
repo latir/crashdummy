@@ -4,8 +4,9 @@
 //
 //   node corpus/tools/review-queue.mjs
 //
-// What goes in, in this order (the first five are "required", the last two are audits):
+// What goes in, in this order (the first six are "required", the last two are audits):
 //   integrity   every integrity finding: they are gates, so a false positive costs the most
+//   file-level  every finding that names no test (one item per case and rule, `test` is null)
 //   contested   an oracle finding the models did not all agree on
 //   disputed    an oracle finding all three models say is not a problem (a few per rule)
 //   missed      the engine reported nothing, but a model said there is a problem
@@ -14,9 +15,10 @@
 //   audit-clear a sample of "no problem" the models all agreed on, where the engine is also silent
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { corpusFindings, findingTests } from './engine.mjs';
 import { loadData } from './labels.mjs';
 import { seededRandom, shuffle } from './lib.mjs';
 import { MODELS, loadLabels } from './measure.mjs';
@@ -29,6 +31,7 @@ export const AUDIT_CLEARS = 20;
 export const DISPUTED_PER_RULE = 8;
 export const ORDER = [
   'integrity',
+  'file-level',
   'contested',
   'disputed',
   'missed',
@@ -36,10 +39,12 @@ export const ORDER = [
   'audit-hit',
   'audit-clear',
 ];
-export const REQUIRED = ['integrity', 'contested', 'disputed', 'missed', 'flipped'];
+export const REQUIRED = ['integrity', 'file-level', 'contested', 'disputed', 'missed', 'flipped'];
 
 const isIntegrity = (rule) => rule.startsWith('integrity/');
 const keyOf = (c, t, r) => `${c}|${t}|${r}`;
+/** Key of a file-level finding: the case and rule, no test. */
+export const fileKey = (c, r) => `${c}|${r}|file-level`;
 export const itemId = (key) => createHash('sha1').update(key).digest('hex').slice(0, 10);
 
 /** The yes/no/unsure each model gave, in model order. */
@@ -51,9 +56,18 @@ const majority = (v) => (yesCount(v) >= 2 ? 'yes' : 'no');
 /**
  * The queue. `fired` maps `case|test|rule` to the engine's message; `labels` has `round1` and
  * `round2`, each { opus, sonnet, haiku } of case -> test -> rule -> label; `reasons` has the same
- * for the one-line reasons models gave (round 2).
+ * for the one-line reasons models gave (round 2). `fileLevel` is `[{ case, rule, message }]`: the
+ * findings that name no test, queued once per case and rule with `test: null` and no model votes.
  */
-export function buildQueue({ data, fired, round1, round2, reasons = {}, seed = SEED }) {
+export function buildQueue({
+  data,
+  fired,
+  fileLevel = [],
+  round1,
+  round2,
+  reasons = {},
+  seed = SEED,
+}) {
   const picked = new Map(); // key -> { why: Set, ... }
   const all = [];
   for (const c of data.cases) {
@@ -133,6 +147,24 @@ export function buildQueue({ data, fired, round1, round2, reasons = {}, seed = S
         }),
       ),
     }));
+  const fileItems = fileLevel.map((f) => ({
+    id: itemId(fileKey(f.case, f.rule)),
+    case: f.case,
+    test: null,
+    title: null,
+    rule: f.rule,
+    why: ['file-level'],
+    required: true,
+    engine: f.message,
+    votes: {},
+    reasons: {},
+  }));
+  // file-level items rank after the integrity ones and before everything else
+  const at = items.findIndex((i) => ORDER.indexOf(i.why[0]) > ORDER.indexOf('file-level'));
+  const sorted = fileItems.sort(
+    (a, b) => a.rule.localeCompare(b.rule) || a.case.localeCompare(b.case),
+  );
+  items.splice(at === -1 ? items.length : at, 0, ...sorted);
   return items;
 }
 
@@ -151,32 +183,27 @@ export function loadReasons(file) {
   return out;
 }
 
-async function engineFindings(core, data, casesDir) {
+/** What the engine reported: `fired` (case|test|rule -> message) and the file-level findings. */
+function engineFindings(core, data, casesDir) {
   const fired = new Map();
-  for (const c of data.cases) {
-    const dir = join(casesDir, c.id);
-    const ext = readdirSync(dir)
-      .find((f) => f.startsWith('after.'))
-      .slice('after'.length);
-    const after = readFileSync(join(dir, `after${ext}`), 'utf8');
-    const beforeFile = join(dir, `before${ext}`);
-    const findings = core.checkOracle(c.path, after, { resolve: false }).findings;
-    if (existsSync(beforeFile)) {
-      findings.push(
-        ...core
-          .checkIntegrity(
-            [{ path: c.path, kind: 'modified', before: readFileSync(beforeFile, 'utf8'), after }],
-            { cwd: root },
-          )
-          .findings.filter((f) => f.layer === 'integrity'),
-      );
-    }
-    for (const f of findings) {
-      for (const t of f.tests ?? (f.test ? [f.test] : []))
-        fired.set(keyOf(c.id, t, f.ruleId), f.message);
+  const fileLevel = new Map(); // case|rule -> { case, rule, message }
+  for (const { case: id, finding: f } of corpusFindings(core, data, casesDir)) {
+    const tests = findingTests(f);
+    for (const t of tests) fired.set(keyOf(id, t, f.ruleId), f.message);
+    if (tests.length === 0) {
+      const k = `${id}|${f.ruleId}`;
+      const had = fileLevel.get(k);
+      fileLevel.set(k, {
+        case: id,
+        rule: f.ruleId,
+        message:
+          had && !had.message.split('\n').includes(f.message)
+            ? `${had.message}\n${f.message}`
+            : (had?.message ?? f.message),
+      });
     }
   }
-  return fired;
+  return { fired, fileLevel: [...fileLevel.values()] };
 }
 
 async function main() {
@@ -190,10 +217,11 @@ async function main() {
   const reasons = Object.fromEntries(
     MODELS.map((m) => [m, loadReasons(join(labelsDir, `labels.claude-${m}.json`))]),
   );
-  const fired = await engineFindings(core, data, join(root, 'corpus/cases'));
+  const { fired, fileLevel } = engineFindings(core, data, join(root, 'corpus/cases'));
   const items = buildQueue({
     data,
     fired,
+    fileLevel,
     round1: load(join(labelsDir, 'round1')),
     round2: load(labelsDir),
     reasons,

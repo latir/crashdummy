@@ -9,9 +9,10 @@
 // the majority of the three models; with no human label, three unanimous models decide. Anything
 // else is left out of the counts.
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { corpusFindings, findingTests } from './engine.mjs';
 import { expand, loadData } from './labels.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -86,7 +87,12 @@ export function finalLabel(human, models) {
   return null;
 }
 
-/** Labels from a compact (models) or full (human export) file, as case -> test -> rule -> label. */
+/**
+ * Labels from a compact (models) or full (human export) file, as case -> test -> rule -> label.
+ * Human exports may also carry `cases[<id>].fileFindings[<rule>] = { label }` for findings that name
+ * no test; they come back on the returned map's `fileFindings` as `case|rule` -> label, kept apart
+ * from the per-test labels.
+ */
 export function loadLabels(data, file) {
   if (!existsSync(file)) return undefined;
   const raw = JSON.parse(readFileSync(file, 'utf8'));
@@ -96,6 +102,12 @@ export function loadLabels(data, file) {
   );
   const full = compact ? expand(data, raw) : raw;
   const out = new Map();
+  out.fileFindings = new Map();
+  for (const [caseId, entry] of Object.entries(raw.cases ?? {})) {
+    for (const [rule, v] of Object.entries(entry.fileFindings ?? {})) {
+      if (v?.label) out.fileFindings.set(`${caseId}|${rule}`, v.label);
+    }
+  }
   for (const [caseId, entry] of Object.entries(full.cases ?? {})) {
     const tests = new Map();
     for (const [testId, rules] of Object.entries(entry.tests ?? {})) {
@@ -106,35 +118,47 @@ export function loadLabels(data, file) {
   return out;
 }
 
-/** Every (case, test, rule) the engine reported, as keys `case|test|rule`. */
+/**
+ * Every (case, test, rule) the engine reported, as keys `case|test|rule`. Findings without a test
+ * are file-level: `noTest` counts them by rule and `fileLevel` lists them as `case|rule` keys.
+ */
 export function findingKeys(core, data, casesDir) {
   const keys = new Set();
   const noTest = {};
-  for (const c of data.cases) {
-    const dir = join(casesDir, c.id);
-    const ext = readdirSync(dir)
-      .find((f) => f.startsWith('after.'))
-      .slice('after'.length);
-    const after = readFileSync(join(dir, `after${ext}`), 'utf8');
-    const beforeFile = join(dir, `before${ext}`);
-    const findings = core.checkOracle(c.path, after, { resolve: false }).findings;
-    if (existsSync(beforeFile)) {
-      findings.push(
-        ...core
-          .checkIntegrity(
-            [{ path: c.path, kind: 'modified', before: readFileSync(beforeFile, 'utf8'), after }],
-            { cwd: root },
-          )
-          .findings.filter((f) => f.layer === 'integrity'),
-      );
+  const fileLevel = new Set();
+  for (const { case: id, finding: f } of corpusFindings(core, data, casesDir)) {
+    const tests = findingTests(f);
+    if (tests.length === 0) {
+      noTest[f.ruleId] = (noTest[f.ruleId] ?? 0) + 1;
+      fileLevel.add(`${id}|${f.ruleId}`);
     }
-    for (const f of findings) {
-      const tests = f.tests ?? (f.test ? [f.test] : []);
-      if (tests.length === 0) noTest[f.ruleId] = (noTest[f.ruleId] ?? 0) + 1;
-      for (const t of tests) keys.add(`${c.id}|${t}|${f.ruleId}`);
+    for (const t of tests) keys.add(`${id}|${t}|${f.ruleId}`);
+  }
+  return { keys, noTest, fileLevel };
+}
+
+/**
+ * File-level findings (no test) by rule: how many fired, how many a human labelled, and the human
+ * precision. There is no model ground truth for them, so they stay out of the per-test numbers.
+ * `fileLevel` is the set of `case|rule` from `findingKeys`; `human` is `loadLabels(...)`.
+ */
+export function measureFileLevel(fileLevel, human) {
+  const out = {};
+  for (const key of [...fileLevel].sort()) {
+    const rule = key.slice(key.indexOf('|') + 1);
+    const r = (out[rule] ??= { fired: 0, labelled: 0, truePositives: 0, precision: null });
+    r.fired++;
+    const label = human?.fileFindings?.get(key);
+    if (label === 'yes' || label === 'no') {
+      r.labelled++;
+      if (label === 'yes') r.truePositives++;
     }
   }
-  return { keys, noTest };
+  for (const r of Object.values(out)) {
+    r.precision = r.labelled ? r.truePositives / r.labelled : null;
+    r.precisionInterval = r.labelled ? wilson(r.truePositives, r.labelled) : null;
+  }
+  return out;
 }
 
 /**
@@ -236,13 +260,14 @@ async function main(argv) {
   const models = {};
   for (const m of MODELS) models[m] = loadLabels(data, join(labelsDir, `labels.claude-${m}.json`));
   const human = loadLabels(data, join(labelsDir, 'labels.human.json'));
-  const { keys, noTest } = findingKeys(core, data, join(root, 'corpus/cases'));
+  const { keys, noTest, fileLevel } = findingKeys(core, data, join(root, 'corpus/cases'));
   const rules = measure(data, { human, models }, keys);
   const results = {
     cases: data.cases.length,
     tests: data.cases.reduce((n, c) => n + c.tests.length + c.removed.length, 0),
     humanLabels: human !== undefined,
     findingsWithoutATest: noTest,
+    fileLevel: measureFileLevel(fileLevel, human),
     rules,
   };
   const defaults = defaultsFrom(rules);
