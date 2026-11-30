@@ -403,6 +403,7 @@ describe('review round 3', () => {
       );
     expect(t('toBeCalled()')).toEqual(['oracle/interaction-only']);
     expect(t('toBeCalledTimes(2)')).toEqual(['oracle/interaction-only']);
+    expect(t('toHaveBeenCalledOnce()')).toEqual(['oracle/interaction-only']);
     expect(t('toReturn()')).toEqual(['oracle/interaction-only']);
   });
 

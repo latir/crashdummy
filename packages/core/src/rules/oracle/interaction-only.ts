@@ -7,7 +7,7 @@ import type { OracleRule } from './types.js';
 // sender, an exit function), and `toHaveReturnedWith(x)` checks the value that came back. Neither
 // is here.
 const INTERACTION =
-  /^(toHaveBeenCalled(Times)?|toBeCalled(Times)?|toHaveReturned(Times)?|toReturn(Times)?)$/;
+  /^(toHaveBeenCalled(Times|Once)?|toBeCalled(Times|Once)?|toHaveReturned(Times)?|toReturn(Times)?)$/;
 
 /** The name a chain of calls and property reads starts from: `vi` in `vi.fn().mockReturnValue(1)`. */
 function chainRoot(node: AstNode): AstNode | undefined {
