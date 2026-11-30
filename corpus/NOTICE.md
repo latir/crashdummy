@@ -10,7 +10,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: Apache-2.0
 - Copyright (c) 2026 Kristoffer-Andre Kalliainen
 - Source: https://github.com/181192/brasscribe
-- Licence text: `licenses/181192__brasscribe/LICENSE`
+- Licence texts: `licenses/181192__brasscribe/LICENSE`, `licenses/181192__brasscribe/LICENSE-APACHE`, `licenses/181192__brasscribe/LICENSE-MIT`
 - Commit: fd03995a468b
 - Files: 2
 
@@ -28,7 +28,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: MIT
 - Copyright 2026 Alessandro Colomba (https://github.com/acolomba)
 - Source: https://github.com/acolomba/pi-claude-marketplace
-- Licence text: `licenses/acolomba__pi-claude-marketplace/COPYING`
+- Licence texts: `licenses/acolomba__pi-claude-marketplace/COPYING`, `licenses/acolomba__pi-claude-marketplace/LICENSE`
 - Commit: e40d3dda3899
 - Files: 2
 
@@ -196,7 +196,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: MIT
 - Copyright 2026 deCDN Contributors
 - Source: https://github.com/decdn/sdk-typescript
-- Licence text: `licenses/decdn__sdk-typescript/LICENSE-MIT`
+- Licence texts: `licenses/decdn__sdk-typescript/LICENSE-MIT`, `licenses/decdn__sdk-typescript/LICENSE-APACHE`
 - Commit: 8acb60ba63eb
 - Files: 1
 
@@ -357,7 +357,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: MIT
 - Copyright (c) 2025-2026 Krisztian Koos
 - Source: https://github.com/learn-ukrainian/learn-ukrainian.github.io
-- Licence text: `licenses/learn-ukrainian__learn-ukrainian.github.io/LICENSE`
+- Licence texts: `licenses/learn-ukrainian__learn-ukrainian.github.io/LICENSE`, `licenses/learn-ukrainian__learn-ukrainian.github.io/LICENSE-CONTENT.md`
 - Commit: 264b1fdaa73b
 - Files: 2
 
@@ -374,7 +374,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: MIT
 - Copyright (c) 2025 Linux Foundation
 - Source: https://github.com/linuxfoundation/lfx-self-serve
-- Licence text: `licenses/linuxfoundation__lfx-self-serve/LICENSE`
+- Licence texts: `licenses/linuxfoundation__lfx-self-serve/LICENSE`, `licenses/linuxfoundation__lfx-self-serve/LICENSE-docs`
 - Commit: 32676883fb76
 - Files: 1
 
@@ -518,7 +518,7 @@ used under the licence of the repository it came from, listed below. Each case f
 - Licence: MIT
 - Copyright (c) 2026 PrepLabs
 - Source: https://github.com/rovaracli/rovara
-- Licence text: `licenses/rovaracli__rovara/LICENSE`
+- Licence texts: `licenses/rovaracli__rovara/LICENSE`, `licenses/rovaracli__rovara/LICENSE-APACHE`
 - Commit: 50b73a24f254
 - Files: 1
 

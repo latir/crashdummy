@@ -66,6 +66,32 @@ describe('collectLicenseFiles', () => {
     expect(plan[0].files[1].bytes.equals(NOTICE)).toBe(true);
   });
 
+  test('a dual-licensed repository keeps every root licence file, not only the classified one', async () => {
+    const [sha] = repo('o__r', [
+      {
+        LICENSE: 'see LICENSE-APACHE and LICENSE-MIT\n',
+        'LICENSE-APACHE': APACHE,
+        'LICENSE-MIT': 'MIT text\n',
+        COPYING: 'copying\n',
+        'license.md': 'md\n',
+        'licensing-notes.txt': 'not a licence file\n',
+        'README.md': 'x',
+      },
+    ]);
+    const plan = await collectLicenseFiles(defaultIo, reposDir(), [
+      { repo: 'o/r', commit: sha, licenseFile: 'LICENSE' },
+    ]);
+    expect(plan[0].files.map((f) => f.name).sort()).toEqual([
+      'COPYING',
+      'LICENSE',
+      'LICENSE-APACHE',
+      'LICENSE-MIT',
+      'license.md',
+    ]);
+    const apache = plan[0].files.find((f) => f.name === 'LICENSE-APACHE');
+    expect(apache.bytes.equals(APACHE)).toBe(true);
+  });
+
   test('a licence that changed between two pinned commits is kept for both', async () => {
     const [a, b] = repo('o__r', [{ LICENSE: 'MIT one\n' }, { LICENSE: 'MIT two\n' }]);
     const plan = await collectLicenseFiles(defaultIo, reposDir(), [
@@ -105,6 +131,25 @@ describe('copyLicenseFiles', () => {
     expect(readFileSync(join(out, 'licenses', 'o__r', 'LICENSE')).equals(APACHE)).toBe(true);
     expect(readFileSync(join(out, 'licenses', 'o__r', 'NOTICE')).equals(NOTICE)).toBe(true);
     expect(docs.get('o/r')).toEqual(['licenses/o__r/LICENSE', 'licenses/o__r/NOTICE']);
+  });
+
+  test('copy keeps both files of a dual-licence repository', async () => {
+    const [sha] = repo('o__r', [
+      { LICENSE: 'see x\n', 'LICENSE-APACHE': APACHE, 'LICENSE-MIT': 'm\n' },
+    ]);
+    const out = join(dir, 'out');
+    const docs = await copyLicenseFiles(
+      defaultIo,
+      reposDir(),
+      [{ repo: 'o/r', commit: sha, licenseFile: 'LICENSE' }],
+      out,
+    );
+    expect(readdirSync(join(out, 'licenses', 'o__r')).sort()).toEqual([
+      'LICENSE',
+      'LICENSE-APACHE',
+      'LICENSE-MIT',
+    ]);
+    expect(docs.get('o/r')).toHaveLength(3);
   });
 
   test('nothing is written when a licence cannot be read', async () => {
