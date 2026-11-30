@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import * as core from '../../packages/core/src/index.js';
-import { candidates, failing, judge, sample, summarize } from './mutants.mjs';
+import { readFileSync } from 'node:fs';
+import {
+  OPERATORS,
+  PER_OPERATOR,
+  candidates,
+  failing,
+  judge,
+  sample,
+  summarize,
+} from './mutants.mjs';
 
 const SOURCE = `import { expect, test } from 'vitest';
 import { add, load, render } from './x.js';
@@ -114,13 +123,61 @@ describe('sampling and summaries', () => {
     expect(sample(many, 5, 'other')).not.toEqual(a);
   });
 
+  /** A full run: every operator sampled PER_OPERATOR times and all of them fine. */
+  const fullRun = () =>
+    summarize(
+      OPERATORS.flatMap((op) =>
+        Array.from({ length: PER_OPERATOR }, () => ({ op, kind: 'breaking', ok: true })),
+      ),
+    );
+
   it('flags operators below the bar, in each direction', () => {
-    const results = [
-      ...Array.from({ length: 10 }, (_, i) => ({ op: 'brk', kind: 'breaking', ok: i < 8 })),
-      ...Array.from({ length: 10 }, (_, i) => ({ op: 'quiet', kind: 'harmless', ok: i < 9 })),
-      ...Array.from({ length: 10 }, () => ({ op: 'fine', kind: 'breaking', ok: true })),
-    ];
-    expect(failing(summarize(results)).sort()).toEqual(['brk', 'quiet']);
+    const ops = fullRun();
+    ops['drop-assertion'] = summarize(
+      Array.from({ length: PER_OPERATOR }, (_, i) => ({
+        op: 'drop-assertion',
+        kind: 'breaking',
+        ok: i < PER_OPERATOR * 0.8,
+      })),
+    )['drop-assertion'];
+    ops['rename-test'] = summarize(
+      Array.from({ length: PER_OPERATOR }, (_, i) => ({
+        op: 'rename-test',
+        kind: 'harmless',
+        ok: i < PER_OPERATOR * 0.8,
+      })),
+    )['rename-test'];
+    expect(failing(ops).sort()).toEqual(['drop-assertion', 'rename-test']);
+    expect(failing(fullRun())).toEqual([]);
+  });
+
+  it('an empty run fails every operator', () => {
+    expect(failing(summarize([])).sort()).toEqual([...OPERATORS].sort());
+  });
+
+  it('an operator that vanished from the sample fails', () => {
+    const ops = fullRun();
+    delete ops['add-only'];
+    expect(failing(ops)).toEqual(['add-only']);
+  });
+
+  it('an operator sampled fewer than PER_OPERATOR times fails, even at a 100% rate', () => {
+    const ops = fullRun();
+    ops['tautology'] = summarize(
+      Array.from({ length: PER_OPERATOR - 1 }, () => ({
+        op: 'tautology',
+        kind: 'breaking',
+        ok: true,
+      })),
+    ).tautology;
+    expect(failing(ops)).toEqual(['tautology']);
+  });
+
+  it('OPERATORS lists exactly the operators the generator can produce', () => {
+    const src = readFileSync(new URL('./mutants.mjs', import.meta.url), 'utf8');
+    const used = [...src.matchAll(/^\s+op: '([a-z-]+)',/gm)].map((m) => m[1]);
+    expect(OPERATORS).toHaveLength(14);
+    expect([...new Set(used)].sort()).toEqual([...OPERATORS].sort());
   });
 });
 

@@ -13,6 +13,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { integrityFindings } from './engine.mjs';
 import { seededRandom, shuffle } from './lib.mjs';
 import { wilson } from './measure.mjs';
 
@@ -23,6 +24,24 @@ export const SEED = 'crashdummy-mutants-1';
 /** A breaking mutant must be caught at least this often, a harmless one flagged at most this often. */
 export const MIN_RECALL = 0.9;
 export const MAX_NOISE = 0.02;
+
+/** Every operator `candidates` can produce; a check fails when one is missing from the run. */
+export const OPERATORS = [
+  'drop-assertion',
+  'weaken-matcher',
+  'add-skip',
+  'add-only',
+  'remove-test',
+  'strip-assertions',
+  'weaken-all',
+  'tautology',
+  'swallow-async',
+  'rename-test',
+  'strengthen-matcher',
+  'rename-and-retune',
+  'swap-sibling-matcher',
+  'add-test',
+];
 
 const lineStarts = (source) => {
   const starts = [0];
@@ -325,11 +344,7 @@ export function judge(core, path, original, m) {
     }
     return { ok: fresh.length === 0, got: fresh };
   }
-  const found = core.checkIntegrity(
-    [{ path, kind: 'modified', before: original, after: m.after }],
-    { cwd: root, exists: () => true },
-  ).findings;
-  const own = found.filter((f) => f.layer === 'integrity');
+  const own = integrityFindings(core, path, original, m.after);
   if (m.kind === 'breaking') {
     return {
       ok: own.some((f) => f.ruleId === m.expected && keyOf(f).includes(m.testId)),
@@ -372,11 +387,17 @@ export function summarize(results) {
   return ops;
 }
 
-/** Whether every operator meets the bar. */
-export function failing(ops) {
-  return Object.entries(ops)
-    .filter(([, o]) => (o.kind === 'breaking' ? o.rate < MIN_RECALL : 1 - o.rate > MAX_NOISE))
-    .map(([op]) => op);
+/**
+ * The operators that fail the check: below the bar, absent from the run, or sampled fewer than
+ * `perOperator` times (a handful of mutants proves nothing).
+ */
+export function failing(ops, perOperator = PER_OPERATOR) {
+  const bad = OPERATORS.filter((op) => !ops[op] || ops[op].n < perOperator);
+  for (const [op, o] of Object.entries(ops)) {
+    if (bad.includes(op)) continue;
+    if (o.kind === 'breaking' ? o.rate < MIN_RECALL : 1 - o.rate > MAX_NOISE) bad.push(op);
+  }
+  return bad;
 }
 
 async function main(argv) {
