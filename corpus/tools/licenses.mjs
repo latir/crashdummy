@@ -12,8 +12,15 @@ import { repoDirName } from './lib.mjs';
 const NOTICE_FILE = /^NOTICE(?:\.(?:md|markdown|txt))?$/i;
 
 /**
+ * Any root-level licence text: LICENSE, LICENSE-APACHE, LICENSE-MIT, LICENSE.md, COPYING,
+ * UNLICENSE. A dual-licensed repository points at several of them, and a recipient needs all.
+ */
+const LICENSE_FILE = /^(licen[cs]e|copying|unlicen[cs]e)([-._].*)?$/i;
+
+/**
  * Reads, for every distinct repository and commit among `entries` (`{ repo, commit | sha,
- * licenseFile }`), its licence file and root NOTICE file as bytes. Nothing is written; it throws
+ * licenseFile }`), every root licence file (the classified one, anything named LICENSE*, COPYING*, UNLICENSE*) and
+ * root NOTICE file as bytes. Nothing is written; it throws
  * when a licence cannot be read, so a caller can stop before it changes anything.
  *
  * Returns `[{ repo, dir, files: [{ name, bytes }] }]`. When two commits of one repository carry
@@ -40,7 +47,9 @@ export async function collectLicenseFiles(io, reposDir, entries) {
       const names = (await git(io, clone, ['ls-tree', '--name-only', commit])).stdout
         .split('\n')
         .filter(Boolean);
-      const wanted = [found, ...names.filter((n) => NOTICE_FILE.test(n))];
+      const wanted = [
+        ...new Set([found, ...names.filter((n) => LICENSE_FILE.test(n) || NOTICE_FILE.test(n))]),
+      ];
       for (const file of wanted) {
         let bytes;
         try {
