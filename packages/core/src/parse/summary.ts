@@ -39,7 +39,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 7;
+export const SUMMARY_VERSION = 8;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -304,11 +304,17 @@ class AssertionFinder {
     // something. One imported from another file cannot be followed, so the name has to do. One
     // written in this file is followed instead, so a local `expectOk` that checks nothing still
     // counts as nothing.
+    // The written path is what the name rule reads, but a framework entry point under another
+    // name (`expect as expectCheck`, `v.expectTypeOf`) is still the framework, not a helper.
     const last = path[path.length - 1] ?? '';
+    const entry = this.norm(path)?.[0];
     if (
       path[0] !== 'expect' &&
       path[0] !== 'assert' &&
       path[0] !== 'expectTypeOf' &&
+      entry !== 'expect' &&
+      entry !== 'assert' &&
+      entry !== 'expectTypeOf' &&
       HELPER_NAME.test(last) &&
       !this.isLocal(path)
     ) {
@@ -769,9 +775,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     () => frameworkImports.includes('node-test'),
     (path) => {
       const binding = scope.lookup(path[0] ?? '');
+      if (!binding) return false;
+      // declared further down the file: it is read when reached, so its name is not trusted
+      if (binding.pending === true) return true;
       return (
-        binding?.helper !== undefined ||
-        (path.length > 1 && binding?.methods?.has(path[1] ?? '') === true)
+        binding.helper !== undefined ||
+        (path.length > 1 && binding.methods?.has(path[1] ?? '') === true)
       );
     },
   );
