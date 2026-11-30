@@ -7,7 +7,7 @@ import type { OracleRule } from './types.js';
 // sender, an exit function), and `toHaveReturnedWith(x)` checks the value that came back. Neither
 // is here.
 const INTERACTION =
-  /^(toHaveBeenCalled(Times)?|toBeCalled(Times)?|toHaveReturned(Times)?|toReturn(Times)?)$/;
+  /^(toHaveBeenCalled(Times|Once)?|toBeCalled(Times|Once)?|toHaveReturned(Times)?|toReturn(Times)?)$/;
 
 const NO_CALL = /^(toHaveBeenCalled|toBeCalled)$/;
 
