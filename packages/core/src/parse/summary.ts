@@ -290,6 +290,10 @@ interface BindingInfo {
   param?: boolean;
   /** A parameter of the function a test runs: where vitest's `({ expect }) => ...` comes from. */
   testContext?: boolean;
+  /** For a destructured context parameter: the property it came from (`{ expect: localExpect }`). */
+  contextProp?: string;
+  /** The whole context object (`(ctx) => ctx.expect(...)`), not a property of it. */
+  contextObject?: boolean;
   importFrom?: string;
 }
 
@@ -815,9 +819,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const fw = binding.framework;
     if (fw?.kind === 'named') return [fw.imported, ...path.slice(1)];
     if (fw?.kind === 'namespace') return path.length > 1 ? path.slice(1) : path;
-    // vitest hands each test its own `expect` through the context: `({ expect }) => { ... }`
-    if (head === 'expect' && binding.testContext === true && binding.importFrom === undefined)
-      return path;
+    // vitest hands each test its own `expect` through the context: `({ expect }) => { ... }`,
+    // `({ expect: check }) => ...` or `(ctx) => ctx.expect(...)`
+    if (binding.testContext === true && binding.importFrom === undefined) {
+      if (binding.contextProp === 'expect') return ['expect', ...path.slice(1)];
+      if (binding.contextObject === true && path[1] === 'expect') {
+        return ['expect', ...path.slice(2)];
+      }
+    }
     // other imports (bun:test, chai, ...) stay recognised by name; locals shadow the framework
     return binding.importFrom !== undefined ? path : [`${LOCAL}${head}`, ...path.slice(1)];
   };
@@ -939,10 +948,49 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     }
     return undefined;
   };
+  /** The name a call's callee starts from: `test` in `test.each(rows)('x', body)`. */
+  const calleeHead = (call: AstNode): string | undefined => {
+    let n: AstNode | undefined = child(call, 'callee');
+    for (let guard = 0; n && guard < 20; guard++) {
+      n = unwrap(n);
+      if (n.type === 'Identifier') return str(n, 'name');
+      if (n.type === 'MemberExpression') n = child(n, 'object');
+      else if (n.type === 'CallExpression') n = child(n, 'callee');
+      else return undefined;
+    }
+    return undefined;
+  };
+  /** Whether a name is redeclared inside a function or block around a call (not at file level). */
+  const shadowed = (name: string, ancestors: readonly AstNode[]): boolean => {
+    for (const a of ancestors) {
+      if (isFunction(a)) {
+        const params: string[] = [];
+        for (const param of children(a, 'params')) patternNames(param, params);
+        if (params.includes(name)) return true;
+      }
+      if (a.type !== 'BlockStatement' && a.type !== 'StaticBlock') continue;
+      for (const stmt of children(a, 'body')) {
+        if (stmt.type === 'FunctionDeclaration' || stmt.type === 'ClassDeclaration') {
+          const id = child(stmt, 'id');
+          if (id && str(id, 'name') === name) return true;
+        } else if (stmt.type === 'VariableDeclaration') {
+          for (const d of children(stmt, 'declarations')) {
+            const names: string[] = [];
+            patternNames(child(d, 'id'), names);
+            if (names.includes(name)) return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
   const collectTestCallbacks = (node: AstNode, ancestors: AstNode[]): void => {
     if (isTypeOnly(node)) return;
     if (node.type === 'CallExpression') {
-      const decl = parseDecl(node, norm);
+      const head = calleeHead(node);
+      // `function f(test) { test('x', body) }`: `test` there is whatever was passed in
+      const decl =
+        head !== undefined && shadowed(head, ancestors) ? undefined : parseDecl(node, norm);
       if (decl && decl.kind !== 'describe' && decl.fnRef) {
         const name = str(decl.fnRef, 'name');
         const target = name ? resolveFunction(name, ancestors) : undefined;
@@ -965,6 +1013,30 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     }
     ancestors.pop();
   };
+  /**
+   * The names a context parameter introduces, and where each came from: a property of the context
+   * (`{ expect }`, `{ expect: check }`) or the whole object (`ctx`).
+   */
+  const contextNames = (param: AstNode): Map<string, string | undefined> => {
+    const out = new Map<string, string | undefined>();
+    const target = param.type === 'AssignmentPattern' ? child(param, 'left') : param;
+    if (!target) return out;
+    if (target.type === 'Identifier') {
+      const name = str(target, 'name');
+      if (name) out.set(name, undefined);
+    } else if (target.type === 'ObjectPattern') {
+      for (const prop of children(target, 'properties')) {
+        if (prop.type !== 'Property' || prop['computed'] === true) continue;
+        const key = child(prop, 'key');
+        const keyName = key ? (str(key, 'name') ?? staticString(key)) : undefined;
+        let value = child(prop, 'value');
+        if (value?.type === 'AssignmentPattern') value = child(value, 'left');
+        const local = value?.type === 'Identifier' ? str(value, 'name') : undefined;
+        if (keyName && local) out.set(local, keyName);
+      }
+    }
+    return out;
+  };
   const bindParams = (fn: AstNode): void => {
     const params = children(fn, 'params');
     const contextParams: ReadonlySet<number> | undefined =
@@ -974,12 +1046,19 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     params.forEach((param, index) => {
       const names: string[] = [];
       patternNames(param, names);
-      const testContext = contextParams?.has(index) === true;
+      const context = contextParams?.has(index) === true ? contextNames(param) : undefined;
       for (const name of names) {
+        const isContext = context?.has(name) === true;
+        const prop = context?.get(name);
         scope.names.set(name, {
           mock: false,
           param: true,
-          ...(testContext ? { testContext } : {}),
+          ...(isContext
+            ? {
+                testContext: true,
+                ...(prop === undefined ? { contextObject: true } : { contextProp: prop }),
+              }
+            : {}),
         });
       }
     });
