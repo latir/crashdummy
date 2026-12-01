@@ -229,10 +229,10 @@ interface Assertion {
   ref: MatcherRef;
   /** Matched by `assertFunctionNames`: an opaque helper, not a framework assertion. */
   custom?: true;
-  /** `expectTypeOf(...)`: checks a type, so runtime rules (literals, promises) do not apply. */
-  typeLevel?: true;
   /** A name trusted for now but declared further down the file; see `Entry`. */
   pendingCall?: { name: string; method?: string };
+  /** `expectTypeOf(...)`: checks a type, so runtime rules (literals, promises) do not apply. */
+  typeLevel?: true;
   /** The value being checked, for mock detection. */
   subject: AstNode | undefined;
 }
@@ -276,10 +276,9 @@ const STRICT_METHODS: Record<string, string> = {
   notDeepEqual: 'notDeepStrictEqual',
 };
 
-const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
-
 /** A function named like a check: `expectNoViolations`, `assertValid`. Not `expected` or `assertion`. */
 const HELPER_NAME = /^(expect|assert)[A-Z_]/;
+const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
 
 const ASSERT_MODULES = new Set(['assert', 'node:assert']);
 const ASSERT_STRICT_MODULES = new Set(['assert/strict', 'node:assert/strict']);
@@ -652,6 +651,11 @@ interface Binding extends BindingInfo {
   helper?: HelperDef;
   /** `const page = { expectOk() {} }`: methods that run when called as `page.expectOk()`. */
   methods?: Map<string, HelperDef>;
+  /**
+   * `const expectOk = check` where `check` is declared further down: the same function, known
+   * once the file is finished. Followed when a helper is looked up for good.
+   */
+  alias?: Binding;
 }
 
 class Scope {
@@ -778,12 +782,12 @@ type Entry =
       loc: { line: number; col: number };
       subject: AstNode | undefined;
       custom: boolean;
-      typeLevel: boolean;
       /**
        * Counted by its name for now. If the name turns out to be a helper written in this file,
        * the helper is followed and this entry is dropped.
        */
       pendingCall?: { name: string; method?: string; scope: Scope };
+      typeLevel: boolean;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
@@ -1139,7 +1143,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   /** What a value is, taken from its initializer or the right-hand side of an assignment. */
   const bindingFrom = (
     valueRaw: AstNode | undefined,
-  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods'> => {
+  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods' | 'alias'> => {
     if (!valueRaw) return { mock: false };
     const value = unwrap(valueRaw);
     const signals = subjectSignals(value, norm);
@@ -1156,6 +1160,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (value.type === 'Identifier' && source) {
         if (source.helper) out.helper = source.helper;
         if (source.methods) out.methods = source.methods;
+        // not read yet: keep the identity, so what it turns out to be is found when finished
+        if (source.pending === true) out.alias = source;
       }
     }
     return out;
@@ -1339,8 +1345,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         loc: ctx.loc(node.start),
         subject: found.subject,
         custom: found.custom === true,
-        typeLevel: found.typeLevel === true,
         ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
+        typeLevel: found.typeLevel === true,
       });
       // a name declared further down may turn out to be a helper that is followed instead
       if (!found.pendingCall) return;
@@ -1801,8 +1807,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     const helperOf = (e: Extract<Entry, { call: string }>): HelperDef | undefined => {
       if (e.def !== undefined) return e.def ?? undefined; // what the name stood for at the call
-      const binding = e.scope.lookup(e.call); // a function declared later: its final definition
-      return e.method === undefined ? binding?.helper : binding?.methods?.get(e.method);
+      // a function declared later: its final definition, through any alias of it
+      let binding = e.scope.lookup(e.call);
+      for (let guard = 0; binding && guard < 10; guard++, binding = binding.alias) {
+        const def = e.method === undefined ? binding.helper : binding.methods?.get(e.method);
+        if (def) return def;
+      }
+      return undefined;
     };
 
     /** Matchers and timeout effects of some code, with helper calls followed `follow` level(s). */
