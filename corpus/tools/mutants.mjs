@@ -327,7 +327,7 @@ export function candidates(analysis, source) {
   return out;
 }
 
-const keyOf = (f) => f.tests ?? (f.test ? [f.test] : []);
+const keyOf = (f) => f.tests ?? (f.test !== undefined ? [f.test] : []);
 
 /** Whether a mutant is caught, or (for harmless ones) quiet. `core` is the built engine. */
 export function judge(core, path, original, m) {

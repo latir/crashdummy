@@ -67,4 +67,9 @@ describe('engine policy', () => {
     expect(findingTests({ tests: [] })).toEqual([]);
     expect(findingTests({})).toEqual([]);
   });
+
+  it('an empty test id is a test, not a file-level finding', () => {
+    expect(findingTests({ test: '' })).toEqual(['']);
+    expect(findingTests({ tests: [''] })).toEqual(['']);
+  });
 });

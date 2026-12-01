@@ -50,4 +50,6 @@ export function corpusFindings(core, data, casesDir) {
 }
 
 /** The tests a finding is about: `tests`, else `test`, else none (a file-level finding). */
-export const findingTests = (f) => (f.tests?.length ? f.tests : f.test ? [f.test] : []);
+// An empty string is a valid test id (an untitled test), so test for `undefined`, not truthiness.
+export const findingTests = (f) =>
+  f.tests?.length ? f.tests : f.test !== undefined ? [f.test] : [];
