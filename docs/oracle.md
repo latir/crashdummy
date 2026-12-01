@@ -26,9 +26,20 @@ A helper imported from another file cannot be followed, so `oracle/no-assertion`
 
 Local helpers in the same file are followed one level deep without any configuration.
 
+## What counts as an assertion
+
+Besides `expect(...)`, `assert.*` and `t.assert.*`:
+
+- `expect` taken from the test context, as in vitest's `it('x', ({ expect }) => { ... })`.
+- `expectTypeOf(...)` type assertions (`toEqualTypeOf`, `toMatchTypeOf` and the rest).
+
+## What `oracle/weak-matcher` leaves alone
+
+It reports a test only when none of its assertions checks what a value is. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
+
 ## What `oracle/interaction-only` leaves alone
 
-Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)` and their aliases. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported.
+Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)`, `toHaveBeenCalledOnce()` and their aliases. A test that asserts `not.toHaveBeenCalled()` is checking that nothing was sent. That is the behaviour, so it is not reported. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported either.
 
 ## What it does not do
 
