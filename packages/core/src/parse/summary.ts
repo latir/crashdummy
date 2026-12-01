@@ -13,6 +13,7 @@ import {
   child,
   children,
   isFunction,
+  isNode,
   isTsValueWrapper,
   isTypeOnly,
   memberPath,
@@ -39,7 +40,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 6;
+export const SUMMARY_VERSION = 7;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -61,6 +62,12 @@ interface Decl {
   fn?: AstNode;
   /** `test('name', runCase)`: the body is a function defined elsewhere in the file. */
   fnRef?: AstNode;
+  /**
+   * Which parameter of the body is the test context (where `expect` can come from): the first for
+   * `test(...)`, the second for `test.for(table)(...)`, none for `test.each(table)(...)`, whose
+   * parameters are the table's data.
+   */
+  contextParam: number;
   timeout?: number;
 }
 
@@ -151,10 +158,12 @@ function parseDecl(call: AstNode, norm: Norm): Decl | undefined {
   // `test.skip(condition, 'reason')` inside a body is not a declaration: it needs a body.
   if (!fn && !fnRef && !isTodo) return undefined;
 
+  const table = segments.find((w) => TABLE_WORDS.has(w));
   const decl: Decl = {
     kind,
     modifiers,
     nameNode,
+    contextParam: table === 'for' ? 1 : table ? -1 : 0,
     ...(fn ? { fn } : {}),
     ...(fnRef ? { fnRef } : {}),
   };
@@ -200,12 +209,28 @@ function pickModifier(mods: readonly TestModifier[]): TestModifier | undefined {
 // Assertions: expect chains, node:assert, custom helpers
 
 const CHAIN_MODS = new Set(['not', 'resolves', 'rejects']);
-const EXPECT_ROOTS = new Set(['expect', 'expect.soft', 'expect.poll']);
+/** `expectTypeOf(fn).returns`, `.parameters`, `.items`: pick a part of the type to check. */
+const TYPE_SELECTORS = new Set([
+  'returns',
+  'parameters',
+  'constructorParameters',
+  'instance',
+  'items',
+  'guards',
+  'asserts',
+  'branded',
+  'thisParameter',
+]);
+/** `expectTypeOf(fn).parameter(0)`: the same, taking an argument. */
+const TYPE_SELECTOR_CALLS = new Set(['parameter']);
+const EXPECT_ROOTS = new Set(['expect', 'expect.soft', 'expect.poll', 'expectTypeOf']);
 
 interface Assertion {
   ref: MatcherRef;
   /** Matched by `assertFunctionNames`: an opaque helper, not a framework assertion. */
   custom?: true;
+  /** `expectTypeOf(...)`: checks a type, so runtime rules (literals, promises) do not apply. */
+  typeLevel?: true;
   /** The value being checked, for mock detection. */
   subject: AstNode | undefined;
 }
@@ -249,6 +274,8 @@ const STRICT_METHODS: Record<string, string> = {
   notDeepEqual: 'notDeepStrictEqual',
 };
 
+const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
+
 const ASSERT_MODULES = new Set(['assert', 'node:assert']);
 const ASSERT_STRICT_MODULES = new Set(['assert/strict', 'node:assert/strict']);
 
@@ -261,6 +288,8 @@ interface BindingInfo {
   assert?: AssertBinding;
   /** A function parameter. In a `node:test` file one of them is the context: `ctx.assert.equal(...)`. */
   param?: boolean;
+  /** A parameter of the function a test runs: where vitest's `({ expect }) => ...` comes from. */
+  testContext?: boolean;
   importFrom?: string;
 }
 
@@ -308,25 +337,68 @@ class AssertionFinder {
     let obj = unwrap(object);
     let negated = false;
     const modifiers: ResolveModifier[] = [];
-    while (obj.type === 'MemberExpression' && obj['computed'] !== true) {
-      const p = child(obj, 'property');
-      const name = p ? str(p, 'name') : undefined;
-      const inner = child(obj, 'object');
-      if (!name || !CHAIN_MODS.has(name) || !inner) break;
-      if (name === 'not') negated = !negated;
-      else modifiers.push(name as ResolveModifier);
-      obj = unwrap(inner);
+    let selectors = false;
+    for (;;) {
+      if (obj.type === 'MemberExpression' && obj['computed'] !== true) {
+        const p = child(obj, 'property');
+        const name = p ? str(p, 'name') : undefined;
+        const inner = child(obj, 'object');
+        if (!name || !inner) break;
+        if (CHAIN_MODS.has(name)) {
+          if (name === 'not') negated = !negated;
+          else modifiers.push(name as ResolveModifier);
+        } else if (TYPE_SELECTORS.has(name)) {
+          selectors = true;
+        } else break;
+        obj = unwrap(inner);
+      } else if (obj.type === 'CallExpression') {
+        // `expectTypeOf(f).parameter(0).toBeNumber()`: a call that picks a part of the type
+        const callee = child(obj, 'callee');
+        const c = callee ? unwrap(callee) : undefined;
+        const p = c?.type === 'MemberExpression' ? child(c, 'property') : undefined;
+        const name = p ? str(p, 'name') : undefined;
+        const inner = c ? child(c, 'object') : undefined;
+        if (!name || !inner || !TYPE_SELECTOR_CALLS.has(name)) break;
+        selectors = true;
+        obj = unwrap(inner);
+      } else break;
     }
     if (obj.type !== 'CallExpression') return undefined;
     const expectCallee = child(obj, 'callee');
     const root = expectCallee ? this.norm(memberPath(expectCallee))?.join('.') : undefined;
     if (!root || !EXPECT_ROOTS.has(root)) return undefined;
+    const typeLevel = root === 'expectTypeOf';
+    // `.parameter(0)` picks a part of the type: it is followed to the final matcher but is never
+    // an assertion itself, or a projection that checks nothing would count as one
+    if (typeLevel && (TYPE_SELECTOR_CALLS.has(matcher) || TYPE_SELECTORS.has(matcher))) {
+      return undefined;
+    }
+    // selectors only mean something on `expectTypeOf`: `expect(x).returns.toBe(1)` is not one
+    if (selectors && !typeLevel) return undefined;
 
     const subject = children(obj, 'arguments')[0];
     return {
-      ref: { name: matcher, negated, arg: argKind(args[0], this.norm), modifiers },
+      ref: {
+        name: matcher,
+        negated,
+        arg: this.matcherArg(matcher, args),
+        // `resolves` on a type is part of the type, not an await the test must make
+        modifiers: typeLevel ? [] : modifiers,
+      },
       subject: root === 'expect.poll' ? undefined : subject,
+      ...(typeLevel ? { typeLevel: true as const } : {}),
     };
+  }
+
+  /**
+   * What the matcher is given. `toHaveBeenCalledWith(expect.anything(), 'ws_1')` pins its other
+   * arguments, so one `expect.anything()` among them does not make the check an existence one.
+   */
+  private matcherArg(matcher: string, args: AstNode[]): ArgKind {
+    const first = argKind(args[0], this.norm);
+    if (!CALL_WITH.test(matcher) || args.length < 2) return first;
+    const kinds = args.map((a) => argKind(a, this.norm));
+    return kinds.find((k) => k !== 'anything') ?? 'anything';
   }
 
   /**
@@ -664,6 +736,7 @@ type Entry =
       loc: { line: number; col: number };
       subject: AstNode | undefined;
       custom: boolean;
+      typeLevel: boolean;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
@@ -683,6 +756,8 @@ interface RawTest {
   /** The body of an inline test callback, and the callback itself. */
   body: AstNode | undefined;
   fn: AstNode | undefined;
+  /** Which parameter of `fn` is the test context; see `Decl.contextParam`. */
+  contextParam: number;
   /** For `test('x', namedFn)`: what the name stood for, or resolved when finished. */
   fnRef: { node: AstNode; scope: Scope; def?: HelperDef | null } | undefined;
   entries: Entry[];
@@ -740,6 +815,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const fw = binding.framework;
     if (fw?.kind === 'named') return [fw.imported, ...path.slice(1)];
     if (fw?.kind === 'namespace') return path.length > 1 ? path.slice(1) : path;
+    // vitest hands each test its own `expect` through the context: `({ expect }) => { ... }`
+    if (head === 'expect' && binding.testContext === true && binding.importFrom === undefined)
+      return path;
     // other imports (bun:test, chai, ...) stay recognised by name; locals shadow the framework
     return binding.importFrom !== undefined ? path : [`${LOCAL}${head}`, ...path.slice(1)];
   };
@@ -825,11 +903,80 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (targets[i]!.kind === 'helper') return targets[i];
     return undefined;
   };
+  /**
+   * Functions that a test declaration runs as its body by name: `test('x', body)`, with the
+   * context parameter each takes. Found before the walk, and resolved lexically: only the
+   * declaration the name refers to at that call is a test callback, not every function that
+   * happens to share the name.
+   */
+  const testCallbackFns = new Map<AstNode, number>();
+  /** The function a name refers to from inside `ancestors`, or undefined when it is not one. */
+  const resolveFunction = (name: string, ancestors: readonly AstNode[]): AstNode | undefined => {
+    for (let i = ancestors.length - 1; i >= 0; i--) {
+      const a = ancestors[i]!;
+      if (isFunction(a)) {
+        const params: string[] = [];
+        for (const param of children(a, 'params')) patternNames(param, params);
+        if (params.includes(name)) return undefined; // shadowed by a parameter
+      }
+      if (a.type !== 'Program' && a.type !== 'BlockStatement' && a.type !== 'StaticBlock') continue;
+      for (const raw of children(a, 'body')) {
+        const stmt =
+          raw.type === 'ExportNamedDeclaration' ? (child(raw, 'declaration') ?? raw) : raw;
+        if (stmt.type === 'FunctionDeclaration') {
+          const id = child(stmt, 'id');
+          if (id && str(id, 'name') === name) return stmt;
+        } else if (stmt.type === 'VariableDeclaration') {
+          for (const d of children(stmt, 'declarations')) {
+            const id = child(d, 'id');
+            if (id?.type !== 'Identifier' || str(id, 'name') !== name) continue;
+            const init = child(d, 'init');
+            const fn = init ? unwrap(init) : undefined;
+            return fn && isFunction(fn) ? fn : undefined;
+          }
+        }
+      }
+    }
+    return undefined;
+  };
+  const collectTestCallbacks = (node: AstNode, ancestors: AstNode[]): void => {
+    if (isTypeOnly(node)) return;
+    if (node.type === 'CallExpression') {
+      const decl = parseDecl(node, norm);
+      if (decl && decl.kind !== 'describe' && decl.fnRef) {
+        const name = str(decl.fnRef, 'name');
+        const target = name ? resolveFunction(name, ancestors) : undefined;
+        if (target) testCallbackFns.set(target, decl.contextParam);
+      }
+    }
+    ancestors.push(node);
+    for (const key in node) {
+      if (key === 'type' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const item of value) if (isNode(item)) collectTestCallbacks(item, ancestors);
+      } else if (isNode(value)) collectTestCallbacks(value, ancestors);
+    }
+    ancestors.pop();
+  };
   const bindParams = (fn: AstNode): void => {
-    const names: string[] = [];
     const params = children(fn, 'params');
-    for (const param of params) patternNames(param, names);
-    for (const name of names) scope.names.set(name, { mock: false, param: true });
+    const contextParam =
+      currentTest !== undefined && currentTest.fn === fn
+        ? currentTest.contextParam
+        : testCallbackFns.get(fn);
+    params.forEach((param, index) => {
+      const names: string[] = [];
+      patternNames(param, names);
+      const testContext = contextParam !== undefined && contextParam === index;
+      for (const name of names) {
+        scope.names.set(name, {
+          mock: false,
+          param: true,
+          ...(testContext ? { testContext } : {}),
+        });
+      }
+    });
   };
 
   /**
@@ -1024,6 +1171,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             bodyHash: decl.fn ? hashNode(child(decl.fn, 'body')) : undefined,
             body: decl.fn ? child(decl.fn, 'body') : undefined,
             fn: decl.fn,
+            contextParam: decl.contextParam,
             fnRef: decl.fnRef ? fnRefOf(decl.fnRef) : undefined,
             entries,
             order: node.start,
@@ -1053,6 +1201,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         loc: ctx.loc(node.start),
         subject: found.subject,
         custom: found.custom === true,
+        typeLevel: found.typeLevel === true,
       });
       return;
     }
@@ -1305,6 +1454,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         if (stmt.type === 'ImportDeclaration') registerImport(stmt);
       }
       hoistDeclarations(children(node, 'body'));
+      collectTestCallbacks(node, []);
     },
     FunctionDeclaration(node) {
       const id = child(node, 'id');
@@ -1537,6 +1687,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             viaHelper: !follow,
             known: lattice.resolveMatcher(entry.ref).known,
             custom: entry.custom,
+            typeLevel: entry.typeLevel,
           });
         } else if ('timeout' in entry) out.timeout = entry.timeout;
         else if (follow) {
