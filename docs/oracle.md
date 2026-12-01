@@ -35,6 +35,8 @@ Besides `expect(...)`, `assert.*` and `t.assert.*`:
 - `expect` taken from the test context, as in vitest's `it('x', ({ expect }) => { ... })`.
 - `expectTypeOf(...)` type assertions (`toEqualTypeOf`, `toMatchTypeOf` and the rest).
 
+The context is the first parameter of a `test(...)` callback and the second of a `test.for(table)(...)` callback. The parameters of a `test.each(table)(...)` callback are the table's data, not the context. If one named callback is registered in several forms, a parameter that is the context in any of them counts.
+
 ## What `oracle/weak-matcher` leaves alone
 
 It reports a test only when none of its assertions checks what a value is. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
