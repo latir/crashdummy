@@ -43,11 +43,7 @@ It reports a test only when none of its assertions checks what a value is. One r
 
 ## What `oracle/interaction-only` leaves alone
 
-A test that asserts `not.toHaveBeenCalled()` is checking that nothing was sent. That is the behaviour, so it is not reported.
-
-## What `oracle/interaction-only` leaves alone
-
-Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)` and their aliases. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported.
+Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)`, `toHaveBeenCalledOnce()` and their aliases. A test that asserts `not.toHaveBeenCalled()` is checking that nothing was sent. That is the behaviour, so it is not reported. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported either.
 
 ## What it does not do
 
