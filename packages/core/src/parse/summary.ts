@@ -909,7 +909,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    * declaration the name refers to at that call is a test callback, not every function that
    * happens to share the name.
    */
-  const testCallbackFns = new Map<AstNode, number>();
+  const testCallbackFns = new Map<AstNode, Set<number>>();
   /** The function a name refers to from inside `ancestors`, or undefined when it is not one. */
   const resolveFunction = (name: string, ancestors: readonly AstNode[]): AstNode | undefined => {
     for (let i = ancestors.length - 1; i >= 0; i--) {
@@ -946,7 +946,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (decl && decl.kind !== 'describe' && decl.fnRef) {
         const name = str(decl.fnRef, 'name');
         const target = name ? resolveFunction(name, ancestors) : undefined;
-        if (target) testCallbackFns.set(target, decl.contextParam);
+        if (target) {
+          // one function can be registered in several forms (`test('a', body)` and
+          // `test.each(rows)('b', body)`); a parameter that is the context in any of them is one
+          const seen = testCallbackFns.get(target) ?? new Set<number>();
+          seen.add(decl.contextParam);
+          testCallbackFns.set(target, seen);
+        }
       }
     }
     ancestors.push(node);
@@ -961,14 +967,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   };
   const bindParams = (fn: AstNode): void => {
     const params = children(fn, 'params');
-    const contextParam =
+    const contextParams: ReadonlySet<number> | undefined =
       currentTest !== undefined && currentTest.fn === fn
-        ? currentTest.contextParam
+        ? new Set([currentTest.contextParam])
         : testCallbackFns.get(fn);
     params.forEach((param, index) => {
       const names: string[] = [];
       patternNames(param, names);
-      const testContext = contextParam !== undefined && contextParam === index;
+      const testContext = contextParams?.has(index) === true;
       for (const name of names) {
         scope.names.set(name, {
           mock: false,
