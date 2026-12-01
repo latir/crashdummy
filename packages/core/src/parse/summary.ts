@@ -206,6 +206,8 @@ interface Assertion {
   ref: MatcherRef;
   /** Matched by `assertFunctionNames`: an opaque helper, not a framework assertion. */
   custom?: true;
+  /** A name trusted for now but declared further down the file; see `Entry`. */
+  pendingCall?: { name: string; method?: string };
   /** The value being checked, for mock detection. */
   subject: AstNode | undefined;
 }
@@ -276,7 +278,7 @@ class AssertionFinder {
     /** Whether the file is a `node:test` file. */
     private readonly isNodeTest: () => boolean,
     /** Whether a call path names a function or method written in this file, which is followed. */
-    private readonly isLocal: (path: string[]) => boolean,
+    private readonly localState: (path: string[]) => 'none' | 'local' | 'pending',
   ) {}
 
   find(call: AstNode): Assertion | undefined {
@@ -315,10 +317,21 @@ class AssertionFinder {
       entry !== 'expect' &&
       entry !== 'assert' &&
       entry !== 'expectTypeOf' &&
-      HELPER_NAME.test(last) &&
-      !this.isLocal(path)
+      HELPER_NAME.test(last)
     ) {
-      return { ref: { name: path.join('.') }, subject: args[0], custom: true };
+      const state = this.localState(path);
+      if (state === 'local') return undefined; // followed instead
+      return {
+        ref: { name: path.join('.') },
+        subject: args[0],
+        custom: true,
+        // declared further down: what it is, a readable helper or not, is known when finished
+        ...(state === 'pending'
+          ? {
+              pendingCall: { name: path[0] ?? '', ...(path.length > 1 ? { method: path[1] } : {}) },
+            }
+          : {}),
+      };
     }
     return undefined;
   }
@@ -689,6 +702,11 @@ type Entry =
       loc: { line: number; col: number };
       subject: AstNode | undefined;
       custom: boolean;
+      /**
+       * Counted by its name for now. If the name turns out to be a helper written in this file,
+       * the helper is followed and this entry is dropped.
+       */
+      pendingCall?: { name: string; method?: string; scope: Scope };
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
@@ -775,13 +793,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     () => frameworkImports.includes('node-test'),
     (path) => {
       const binding = scope.lookup(path[0] ?? '');
-      if (!binding) return false;
-      // declared further down the file: it is read when reached, so its name is not trusted
-      if (binding.pending === true) return true;
-      return (
+      if (!binding) return 'none';
+      // declared further down the file: read when reached, so decided when the file is finished
+      if (binding.pending === true) return 'pending';
+      const local =
         binding.helper !== undefined ||
-        (path.length > 1 && binding.methods?.has(path[1] ?? '') === true)
-      );
+        (path.length > 1 && binding.methods?.has(path[1] ?? '') === true);
+      return local ? 'local' : 'none';
     },
   );
 
@@ -1088,8 +1106,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         loc: ctx.loc(node.start),
         subject: found.subject,
         custom: found.custom === true,
+        ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
       });
-      return;
+      // a name declared further down may turn out to be a helper that is followed instead
+      if (!found.pendingCall) return;
     }
 
     if (!callee) return;
@@ -1558,6 +1578,18 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     ): void => {
       for (const entry of [...entries].sort((a, b) => a.pos - b.pos)) {
         if ('ref' in entry) {
+          const pending = entry.pendingCall;
+          if (
+            pending &&
+            helperOf({
+              pos: 0,
+              call: pending.name,
+              ...(pending.method === undefined ? {} : { method: pending.method }),
+              scope: pending.scope,
+            })
+          ) {
+            continue;
+          }
           const use = toUse(entry);
           out.uses.push(use);
           out.facts.push({
