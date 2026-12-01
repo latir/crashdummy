@@ -651,6 +651,11 @@ interface Binding extends BindingInfo {
   helper?: HelperDef;
   /** `const page = { expectOk() {} }`: methods that run when called as `page.expectOk()`. */
   methods?: Map<string, HelperDef>;
+  /**
+   * `const expectOk = check` where `check` is declared further down: the same function, known
+   * once the file is finished. Followed when a helper is looked up for good.
+   */
+  alias?: Binding;
 }
 
 class Scope {
@@ -1138,7 +1143,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   /** What a value is, taken from its initializer or the right-hand side of an assignment. */
   const bindingFrom = (
     valueRaw: AstNode | undefined,
-  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods'> => {
+  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods' | 'alias'> => {
     if (!valueRaw) return { mock: false };
     const value = unwrap(valueRaw);
     const signals = subjectSignals(value, norm);
@@ -1155,6 +1160,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (value.type === 'Identifier' && source) {
         if (source.helper) out.helper = source.helper;
         if (source.methods) out.methods = source.methods;
+        // not read yet: keep the identity, so what it turns out to be is found when finished
+        if (source.pending === true) out.alias = source;
       }
     }
     return out;
@@ -1800,8 +1807,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     const helperOf = (e: Extract<Entry, { call: string }>): HelperDef | undefined => {
       if (e.def !== undefined) return e.def ?? undefined; // what the name stood for at the call
-      const binding = e.scope.lookup(e.call); // a function declared later: its final definition
-      return e.method === undefined ? binding?.helper : binding?.methods?.get(e.method);
+      // a function declared later: its final definition, through any alias of it
+      let binding = e.scope.lookup(e.call);
+      for (let guard = 0; binding && guard < 10; guard++, binding = binding.alias) {
+        const def = e.method === undefined ? binding.helper : binding.methods?.get(e.method);
+        if (def) return def;
+      }
+      return undefined;
     };
 
     /** Matchers and timeout effects of some code, with helper calls followed `follow` level(s). */
