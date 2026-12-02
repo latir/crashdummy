@@ -1164,3 +1164,16 @@ describe('files that do not parse', () => {
     ]);
   });
 });
+
+describe('findings name an untitled test', () => {
+  test('an empty test id is kept, so the finding can be joined to the test', () => {
+    const before = `import { test, expect } from 'vitest';\ntest('', () => { expect(a).toBe(1); expect(b).toBe(2); });\n`;
+    const after = `import { test, expect } from 'vitest';\ntest('', () => { expect(a).toBe(1); });\n`;
+    const { findings } = checkIntegrity([{ path: 'a.test.ts', kind: 'modified', before, after }], {
+      cwd: '/virtual',
+      exists: () => true,
+    });
+    const dropped = findings.find((f) => f.ruleId === 'integrity/assertions-dropped');
+    expect(dropped?.test).toBe('');
+  });
+});
