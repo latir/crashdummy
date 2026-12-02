@@ -40,7 +40,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 7;
+export const SUMMARY_VERSION = 8;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -229,6 +229,8 @@ interface Assertion {
   ref: MatcherRef;
   /** Matched by `assertFunctionNames`: an opaque helper, not a framework assertion. */
   custom?: true;
+  /** A name trusted for now but declared further down the file; see `Entry`. */
+  pendingCall?: { name: string; method?: string };
   /** `expectTypeOf(...)`: checks a type, so runtime rules (literals, promises) do not apply. */
   typeLevel?: true;
   /** The value being checked, for mock detection. */
@@ -274,6 +276,8 @@ const STRICT_METHODS: Record<string, string> = {
   notDeepEqual: 'notDeepStrictEqual',
 };
 
+/** A function named like a check: `expectNoViolations`, `assertValid`. Not `expected` or `assertion`. */
+const HELPER_NAME = /^(expect|assert)[A-Z_]/;
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
 
 const ASSERT_MODULES = new Set(['assert', 'node:assert']);
@@ -305,6 +309,8 @@ class AssertionFinder {
     private readonly lookup: (name: string) => BindingInfo | undefined,
     /** Whether the file is a `node:test` file. */
     private readonly isNodeTest: () => boolean,
+    /** Whether a call path names a function or method written in this file, which is followed. */
+    private readonly localState: (path: string[]) => 'none' | 'local' | 'pending',
   ) {}
 
   find(call: AstNode): Assertion | undefined {
@@ -327,6 +333,37 @@ class AssertionFinder {
 
     if (path[0] !== 'expect' && this.custom.some((re) => re.test(path.join('.')))) {
       return { ref: { name: path.join('.') }, subject: args[0], custom: true };
+    }
+    // `expectValid(x)`, `assertNoViolations(x)`: by convention a function named like this checks
+    // something. One imported from another file cannot be followed, so the name has to do. One
+    // written in this file is followed instead, so a local `expectOk` that checks nothing still
+    // counts as nothing.
+    // The written path is what the name rule reads, but a framework entry point under another
+    // name (`expect as expectCheck`, `v.expectTypeOf`) is still the framework, not a helper.
+    const last = path[path.length - 1] ?? '';
+    const entry = this.norm(path)?.[0];
+    if (
+      path[0] !== 'expect' &&
+      path[0] !== 'assert' &&
+      path[0] !== 'expectTypeOf' &&
+      entry !== 'expect' &&
+      entry !== 'assert' &&
+      entry !== 'expectTypeOf' &&
+      HELPER_NAME.test(last)
+    ) {
+      const state = this.localState(path);
+      if (state === 'local') return undefined; // followed instead
+      return {
+        ref: { name: path.join('.') },
+        subject: args[0],
+        custom: true,
+        // declared further down: what it is, a readable helper or not, is known when finished
+        ...(state === 'pending'
+          ? {
+              pendingCall: { name: path[0] ?? '', ...(path.length > 1 ? { method: path[1] } : {}) },
+            }
+          : {}),
+      };
     }
     return undefined;
   }
@@ -614,6 +651,11 @@ interface Binding extends BindingInfo {
   helper?: HelperDef;
   /** `const page = { expectOk() {} }`: methods that run when called as `page.expectOk()`. */
   methods?: Map<string, HelperDef>;
+  /**
+   * `const expectOk = check` where `check` is declared further down: the same function, known
+   * once the file is finished. Followed when a helper is looked up for good.
+   */
+  alias?: Binding;
 }
 
 class Scope {
@@ -740,6 +782,11 @@ type Entry =
       loc: { line: number; col: number };
       subject: AstNode | undefined;
       custom: boolean;
+      /**
+       * Counted by its name for now. If the name turns out to be a helper written in this file,
+       * the helper is followed and this entry is dropped.
+       */
+      pendingCall?: { name: string; method?: string; scope: Scope };
       typeLevel: boolean;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
@@ -835,6 +882,16 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     norm,
     (name) => scope.lookup(name),
     () => frameworkImports.includes('node-test'),
+    (path) => {
+      const binding = scope.lookup(path[0] ?? '');
+      if (!binding) return 'none';
+      // declared further down the file: read when reached, so decided when the file is finished
+      if (binding.pending === true) return 'pending';
+      const local =
+        binding.helper !== undefined ||
+        (path.length > 1 && binding.methods?.has(path[1] ?? '') === true);
+      return local ? 'local' : 'none';
+    },
   );
 
   const imports: string[] = [];
@@ -1086,7 +1143,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   /** What a value is, taken from its initializer or the right-hand side of an assignment. */
   const bindingFrom = (
     valueRaw: AstNode | undefined,
-  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods'> => {
+  ): Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods' | 'alias'> => {
     if (!valueRaw) return { mock: false };
     const value = unwrap(valueRaw);
     const signals = subjectSignals(value, norm);
@@ -1103,6 +1160,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (value.type === 'Identifier' && source) {
         if (source.helper) out.helper = source.helper;
         if (source.methods) out.methods = source.methods;
+        // not read yet: keep the identity, so what it turns out to be is found when finished
+        if (source.pending === true) out.alias = source;
       }
     }
     return out;
@@ -1286,9 +1345,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         loc: ctx.loc(node.start),
         subject: found.subject,
         custom: found.custom === true,
+        ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
         typeLevel: found.typeLevel === true,
       });
-      return;
+      // a name declared further down may turn out to be a helper that is followed instead
+      if (!found.pendingCall) return;
     }
 
     if (!callee) return;
@@ -1746,8 +1807,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     const helperOf = (e: Extract<Entry, { call: string }>): HelperDef | undefined => {
       if (e.def !== undefined) return e.def ?? undefined; // what the name stood for at the call
-      const binding = e.scope.lookup(e.call); // a function declared later: its final definition
-      return e.method === undefined ? binding?.helper : binding?.methods?.get(e.method);
+      // a function declared later: its final definition, through any alias of it
+      let binding = e.scope.lookup(e.call);
+      for (let guard = 0; binding && guard < 10; guard++, binding = binding.alias) {
+        const def = e.method === undefined ? binding.helper : binding.methods?.get(e.method);
+        if (def) return def;
+      }
+      return undefined;
     };
 
     /** Matchers and timeout effects of some code, with helper calls followed `follow` level(s). */
@@ -1758,6 +1824,18 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     ): void => {
       for (const entry of [...entries].sort((a, b) => a.pos - b.pos)) {
         if ('ref' in entry) {
+          const pending = entry.pendingCall;
+          if (
+            pending &&
+            helperOf({
+              pos: 0,
+              call: pending.name,
+              ...(pending.method === undefined ? {} : { method: pending.method }),
+              scope: pending.scope,
+            })
+          ) {
+            continue;
+          }
           const use = toUse(entry);
           out.uses.push(use);
           out.facts.push({
