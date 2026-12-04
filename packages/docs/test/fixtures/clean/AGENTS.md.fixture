@@ -1,0 +1,4 @@
+# Clean fixture
+
+Run `pnpm test` before every commit.
+Config loading lives in `src/index.ts`; call `parseConfig` to read it.

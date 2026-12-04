@@ -1,0 +1,3 @@
+# Architecture
+
+One module reads config, one writes output.

@@ -1,0 +1,6 @@
+---
+description: Commit message style
+alwaysApply: true
+---
+
+Use conventional commit messages.

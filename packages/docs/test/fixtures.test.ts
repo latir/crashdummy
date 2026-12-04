@@ -1,0 +1,85 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { run } from '../src/main.js';
+import {
+  FIXTURES,
+  SUFFIX,
+  fixtureNames,
+  listFiles,
+  materialize,
+  readExpected,
+} from './helpers/fixtures.js';
+
+const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
+
+// File names an agent tool would load. Used to check the expected lists are complete.
+const AGENT_FILE =
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$/;
+
+test('the five fixtures from CD-27 exist', () => {
+  expect(fixtureNames()).toEqual(NAMES);
+});
+
+test('committed fixture files are inert: everything but a README carries the suffix', () => {
+  for (const name of NAMES) {
+    for (const file of listFiles(join(FIXTURES, name))) {
+      if (file === 'README.md') continue;
+      expect(file.endsWith(SUFFIX), `${name}/${file}`).toBe(true);
+    }
+  }
+});
+
+describe.each(NAMES)('fixture %s', (name) => {
+  const expected = readExpected(name);
+  const dir = materialize(name);
+
+  test('materializes with real filenames and no README', () => {
+    const files = listFiles(dir);
+    expect(files).not.toContain('README.md');
+    expect(files.some((f) => f.endsWith(SUFFIX))).toBe(false);
+  });
+
+  test('expected files exist and are sorted', () => {
+    const paths = expected.files.map((f) => f.path);
+    expect(paths).toEqual([...paths].sort());
+    for (const p of paths) expect(existsSync(join(dir, p)), p).toBe(true);
+  });
+
+  test('every agent-facing file in the fixture is listed as expected', () => {
+    const found = listFiles(dir).filter((f) => AGENT_FILE.test(f));
+    const listed = new Set(expected.files.map((f) => f.path));
+    for (const f of found) expect(listed.has(f), f).toBe(true);
+  });
+
+  test('expected findings point at a real line containing their text', () => {
+    for (const f of expected.findings) {
+      const lines = readFileSync(join(dir, f.file), 'utf8').split('\n');
+      expect(lines[f.line - 1], `${f.file}:${f.line}`).toContain(f.text);
+    }
+  });
+
+  test('the bin runs on it and exits 0', async () => {
+    let out = '';
+    const code = await run(['--format', 'json'], {
+      cwd: dir,
+      stdout: (t) => (out += t),
+      stderr: () => {},
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out).version).toBe(1);
+    // TODO(check tickets): assert the report matches `expected` once the checks exist.
+  });
+});
+
+test('expected blocks agree with the fixtures they describe', () => {
+  expect(readExpected('empty')).toEqual({ files: [], findings: [], score: null });
+  expect(readExpected('clean').findings).toEqual([]);
+  expect(readExpected('mixed-harness').findings).toEqual([]);
+  expect(
+    readExpected('stale')
+      .findings.map((f) => f.rule)
+      .sort(),
+  ).toEqual(['stale/missing-path', 'stale/missing-script', 'stale/missing-symbol']);
+  expect(readExpected('duplicated').findings).toHaveLength(2);
+});

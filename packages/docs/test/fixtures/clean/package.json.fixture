@@ -1,0 +1,5 @@
+{
+  "name": "clean-fixture",
+  "private": true,
+  "scripts": { "test": "vitest run", "build": "tsc" }
+}

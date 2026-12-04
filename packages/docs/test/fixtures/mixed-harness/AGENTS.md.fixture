@@ -1,0 +1,5 @@
+# Acme app
+
+Run `pnpm test` before every commit.
+The entry point is `src/index.ts`.
+Package-specific rules live in the nested `AGENTS.md` files.
