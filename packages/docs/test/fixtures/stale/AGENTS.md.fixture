@@ -1,0 +1,9 @@
+# Stale fixture
+
+Run `pnpm test` before every commit.
+Run `pnpm lint` to check style.
+Config loading lives in `src/index.ts`.
+The old loader is in `src/loader.ts`.
+Call `parseConfig` to read the config.
+Call `loadConfig` for the legacy path.
+See [the architecture notes](docs/architecture.md).
