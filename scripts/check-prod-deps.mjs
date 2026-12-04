@@ -3,7 +3,11 @@
 import { readFileSync } from 'node:fs';
 
 const MAX = 5;
-const pkgs = ['packages/cli/package.json', 'packages/core/package.json'];
+const pkgs = [
+  'packages/cli/package.json',
+  'packages/core/package.json',
+  'packages/docs/package.json',
+];
 let failed = false;
 for (const file of pkgs) {
   const deps = Object.keys(JSON.parse(readFileSync(file, 'utf8')).dependencies ?? {});

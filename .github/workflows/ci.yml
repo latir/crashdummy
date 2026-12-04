@@ -36,3 +36,9 @@ jobs:
           node packages/cli/dist/cli.js --version
           # parses a real file, so the native parser is loaded; a clean file must pass (exit 0)
           node packages/cli/dist/cli.js --files fixtures/oracle/no-assertion/valid/direct.test.ts --format agent
+      - name: Smoke test crashdummy-docs bundle on Node 20
+        run: |
+          node packages/docs/dist/cli.js --version
+          # an empty folder prints an empty report in every format and exits 0
+          mkdir -p "$RUNNER_TEMP/empty"
+          for f in pretty agent json; do node packages/docs/dist/cli.js "$RUNNER_TEMP/empty" --format $f; done
