@@ -15,10 +15,15 @@
 // (`pretty-color`). The CLI colours only a TTY, so that run preloads a module that marks stdout
 // as one.
 //
+// Each run must produce a report and end with a verdict exit code (0 pass, 1 fail, 2 warn, from
+// EXIT in packages/core/src/score/score.ts). A missing bundle, a spawn error, a signal, exit 3
+// (tool error) or empty stdout aborts the script, so two broken builds cannot compare equal.
+//
 // Normalisation: `durationMs` in json is wall-clock time, so it is written as 0, and the temp repo
 // path is written as <repo>. Git runs with fixed dates and no user or system config.
 import { spawnSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -47,6 +52,12 @@ const files = (dir) =>
     });
 
 const cli = join(root, 'packages/cli/dist/cli.js');
+if (!existsSync(cli)) {
+  console.error(`fixture-outputs: ${relative(root, cli)} is missing; run \`pnpm build\` first`);
+  process.exit(3);
+}
+// pass, fail, warn; 3 (tool error) and anything else is not a verdict
+const VERDICT_EXITS = new Set([0, 1, 2]);
 const FORCE_TTY = 'data:text/javascript,Object.defineProperty(process.stdout,"isTTY",{value:true})';
 const FORMATS = [
   { name: 'json', args: ['--format', 'json'], color: false },
@@ -81,6 +92,15 @@ function capture(target, args, cwd, repo) {
       encoding: 'utf8',
       env,
     });
+    const what = `${format.name} run of crashdummy ${args.join(' ')} in ${cwd}`;
+    const fail = (why) => {
+      throw new Error(`${what}: ${why}\n--- stdout\n${run.stdout}\n--- stderr\n${run.stderr}`);
+    };
+    if (run.error) fail(`could not spawn: ${run.error.message}`);
+    if (run.signal) fail(`killed by ${run.signal}`);
+    if (!VERDICT_EXITS.has(run.status)) fail(`exit ${run.status} is not a verdict (0, 1 or 2)`);
+    // every format writes a report, so empty stdout means the CLI did not run
+    if (run.stdout.trim() === '') fail('wrote no report to stdout');
     let text = `${run.stdout}\n--- stderr\n${run.stderr}\n--- exit ${run.status}\n`;
     text = text.replace(/"durationMs": \d+/g, '"durationMs": 0');
     if (repo) text = text.replaceAll(repo, '<repo>');
