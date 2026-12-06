@@ -327,6 +327,29 @@ describe('relative markdown links', () => {
     expect(loads(dir)).toEqual({ 'AGENTS.md': 'always', 'docs/arch.md': 'on-demand' });
   });
 
+  test('reference-style links and spaced or parenthesized destinations are followed', () => {
+    const dir = tree({
+      'AGENTS.md': [
+        '[Architecture][arch], [Guide](<docs/team guide.md>), [v2](docs/guide(v2).md)',
+        '> ```',
+        '> [hidden](docs/hidden.md)',
+        '> ```',
+        '',
+        '[arch]: docs/architecture.md',
+      ].join('\n'),
+      'docs/architecture.md': '# a',
+      'docs/team guide.md': '# t',
+      'docs/guide(v2).md': '# v2',
+      'docs/hidden.md': '# h',
+    });
+    expect(loads(dir)).toEqual({
+      'AGENTS.md': 'always',
+      'docs/architecture.md': 'on-demand',
+      'docs/guide(v2).md': 'on-demand',
+      'docs/team guide.md': 'on-demand',
+    });
+  });
+
   test('not followed out of the root, into code, or to missing files', () => {
     const outer = tree({ 'outside.md': '# outside', 'root/x.md': 'x' });
     const root = join(outer, 'root');

@@ -79,3 +79,89 @@ describe('markdown links', () => {
     ]);
   });
 });
+
+describe('fences inside blockquotes', () => {
+  test('mask their content for imports and links, nested prefixes too', () => {
+    const text = [
+      '> ~~~md',
+      '> @hidden.md [h](hidden.md)',
+      '> ~~~',
+      '> > ```',
+      '> > @deep.md',
+      '> > ```',
+      '> @shown.md [s](shown.md)',
+    ].join('\n');
+    expect(findImports(text)).toEqual([['shown.md']]);
+    expect(findMarkdownLinks(text)).toEqual(['shown.md']);
+  });
+
+  test('a blockquoted fence ends with its blockquote', () => {
+    expect(findImports('> ```\n> @in.md\n@out.md')).toEqual([['out.md']]);
+  });
+});
+
+describe('code spans follow CommonMark', () => {
+  test('a backslash-escaped backtick is not an opener', () => {
+    const text = 'a \\` b `[private](private.md)` [public](public.md)';
+    expect(findMarkdownLinks(text)).toEqual(['public.md']);
+    expect(proseLines('x \\`` @a.md` @b.md')[0]).toBe(`x \\\`${' '.repeat(8)} @b.md`);
+  });
+
+  test('backslashes inside an open span stay literal', () => {
+    expect(proseLines('`a\\` @shown.md')[0]).toBe(`${' '.repeat(4)} @shown.md`);
+  });
+
+  test('10,000 code spans are masked in linear time', () => {
+    const text = `${'`a` '.repeat(10_000)}[l](x.md) ${'``b`` '.repeat(10_000)}`;
+    const start = performance.now();
+    expect(findMarkdownLinks(text)).toEqual(['x.md']);
+    expect(findImports(`${'``a`` '.repeat(10_000)}\` @y.md`)).toEqual([['y.md']]);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('link destinations', () => {
+  test('angle brackets allow spaces; balanced parentheses are kept', () => {
+    const text = [
+      '[a](<docs/team guide.md>) [b](docs/guide(v2).md) [c](<x y.md> "T")',
+      '[d](a(b(c)).md) [e](unbalanced(.md [f](esc\\_aped.md)',
+    ].join('\n');
+    expect(findMarkdownLinks(text)).toEqual([
+      'docs/team guide.md',
+      'docs/guide(v2).md',
+      'x y.md',
+      'a(b(c)).md',
+      'esc_aped.md',
+    ]);
+  });
+});
+
+describe('reference-style links', () => {
+  test('full, collapsed and shortcut forms resolve against definitions', () => {
+    const text = [
+      'See [Architecture][arch], [Style][] and [Guide].',
+      '[Missing][nope] [not a link] [Site][web]',
+      '',
+      '[ARCH]: docs/architecture.md',
+      '[style]: <docs/style guide.md> "Style"',
+      '[guide]: ./guide.md#part',
+      '[web]: https://x.dev/a.md',
+      '[arch]: second-definition-ignored.md',
+    ].join('\n');
+    expect(findMarkdownLinks(text)).toEqual([
+      'docs/architecture.md',
+      'docs/style guide.md',
+      './guide.md',
+    ]);
+  });
+
+  test('escaped brackets and footnotes are not references', () => {
+    const text = ['\\[a] [^n] [b]', '', '[a]: a.md', '[^n]: n.md', '[b]: b.md'].join('\n');
+    expect(findMarkdownLinks(text)).toEqual(['b.md']);
+  });
+
+  test('definitions and references in code are ignored', () => {
+    const text = ['`[a][x]`', '```', '[y]: hidden.md', '```', '[y] [x]', '[x]: x.md'].join('\n');
+    expect(findMarkdownLinks(text)).toEqual(['x.md']);
+  });
+});
