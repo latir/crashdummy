@@ -93,9 +93,11 @@ export function emptyReport(root: string): DocsReport {
 }
 
 /**
- * Totals as far as discovery knows them (spec §2, §4). A skill's file tokens count by its
- * `load`; its description counts by `descriptionLoad`, and nowhere when that is absent.
- * Dead tokens stay 0 until the stale and duplicate checks exist.
+ * Totals as far as discovery knows them (spec §2, §4). A file's tokens count by its `load`.
+ * A skill's description counts separately, by `descriptionLoad`, only when that is more
+ * expensive than the file's `load`; the file then adds only the rest (the body). Otherwise the
+ * description is already in the file's tokens. Dead tokens stay 0 until the stale and
+ * duplicate checks exist.
  */
 export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
   const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
@@ -105,10 +107,15 @@ export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
     else totals.onDemandTokens += tokens;
   };
   for (const file of files) {
-    add(file.load, file.tokens);
-    if (file.descriptionLoad && file.descriptionTokens) {
-      add(file.descriptionLoad, file.descriptionTokens);
-    }
+    const separate =
+      file.descriptionLoad !== undefined &&
+      file.descriptionTokens !== undefined &&
+      moreExpensive(file.descriptionLoad, file.load) !== file.load;
+    if (separate) {
+      const description = Math.min(file.descriptionTokens!, file.tokens);
+      add(file.descriptionLoad!, description);
+      add(file.load, file.tokens - description);
+    } else add(file.load, file.tokens);
   }
   return totals;
 }

@@ -404,9 +404,30 @@ test('totals: each file by load, skill descriptions by descriptionLoad', () => {
   expect(report.totals).toEqual({
     alwaysLoadedTokens: 10 + estimateTokens('twelve chars'),
     conditionalTokens: 5 + estimateTokens('eight ch'),
-    onDemandTokens: skills[0]!.tokens + skills[1]!.tokens,
+    // Skill bodies only: their descriptions are counted above.
+    onDemandTokens:
+      skills[0]!.tokens -
+      estimateTokens('twelve chars') +
+      skills[1]!.tokens -
+      estimateTokens('eight ch'),
     deadTokens: 0,
   });
   expect(report.score).toBeNull();
   expect(report.findings).toEqual([]);
+});
+
+test('totals: a skill imported by CLAUDE.md counts once, as a whole always-loaded file', () => {
+  const dir = tree({
+    'CLAUDE.md': '@.claude/skills/s/SKILL.md',
+    '.claude/skills/s/SKILL.md': fm('description: twelve chars', 'b'.repeat(40)),
+  });
+  const files = discover(dir, noGit);
+  const skill = files.find((f) => f.path === '.claude/skills/s/SKILL.md')!;
+  expect(skill).toMatchObject({ load: 'always', descriptionLoad: 'always' });
+  expect(buildReport('.', files).totals).toEqual({
+    alwaysLoadedTokens: files.find((f) => f.path === 'CLAUDE.md')!.tokens + skill.tokens,
+    conditionalTokens: 0,
+    onDemandTokens: 0,
+    deadTokens: 0,
+  });
 });
