@@ -46,6 +46,8 @@ importers:
         specifier: ^0.159.0
         version: 0.159.0
 
+  packages/docs: {}
+
 packages:
 
   '@changesets/apply-release-plan@8.1.1':
