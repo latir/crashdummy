@@ -69,16 +69,22 @@ export function parseFrontmatter(block: string): Frontmatter {
     const key = m[1]!;
     const raw = stripComment(m[2] ?? '').trim();
 
-    // A block that belongs to this key: indented lines (or `- ` items at column 0).
+    // A block that belongs to this key: indented lines (or `- ` items at column 0). Before a
+    // list or map, comment-only lines at column 0 do not end it.
     const block: string[] = [];
     while (i < lines.length) {
       const next = lines[i]!;
-      if (next.trim() === '' || /^\s/.test(next) || /^-(\s|$)/.test(next)) {
+      if (
+        next.trim() === '' ||
+        /^\s/.test(next) ||
+        /^-(\s|$)/.test(next) ||
+        (raw === '' && next.startsWith('#'))
+      ) {
         block.push(next);
         i++;
       } else break;
     }
-    while (block.length > 0 && block[block.length - 1]!.trim() === '') block.pop();
+    while (block.length > 0 && /^(\s*|#.*)$/.test(block[block.length - 1]!)) block.pop();
 
     if (raw === '') {
       const items = block.filter((l) => l.trim() !== '' && !l.trim().startsWith('#'));
@@ -176,10 +182,27 @@ function stripPlainComment(value: string, from = 0): string {
   return value;
 }
 
+/**
+ * A `#` comment after an inline `[...]` list: quoted items (with their `\"` and `''` escapes)
+ * are skipped, so a `#` inside quotes stays. A quote opens an item only at its start.
+ */
+function stripFlowComment(value: string, from: number): string {
+  for (let i = from; i < value.length; i++) {
+    const ch = value[i]!;
+    if ((ch === '"' || ch === "'") && /[[,\s]/.test(value[i - 1] ?? '[')) {
+      const end = quotedEnd(value, i);
+      if (end === -1) return value;
+      i = end;
+    } else if (ch === '#' && /\s/.test(value[i - 1] ?? ' ')) return value.slice(0, i);
+  }
+  return value;
+}
+
 /** A `#` comment after a value; a value that starts quoted is skipped up to its closing quote. */
 function stripComment(value: string): string {
   const start = value.length - value.trimStart().length;
   const q = value[start];
+  if (q === '[') return stripFlowComment(value, start + 1);
   if (q !== '"' && q !== "'") return stripPlainComment(value);
   const end = quotedEnd(value, start);
   return end === -1 ? value : stripPlainComment(value, end + 1);

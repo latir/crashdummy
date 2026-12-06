@@ -47,6 +47,24 @@ describe('frontmatter reader', () => {
     expect(fm('paths: []')).toEqual({ paths: [] });
   });
 
+  test('comment-only lines between a key and its block list do not end the list', () => {
+    expect(fm('globs:\n# TypeScript files\n  - src/**/*.ts\n# more\n- lib/*.ts\nnext: x')).toEqual({
+      globs: ['src/**/*.ts', 'lib/*.ts'],
+      next: 'x',
+    });
+    expect(fm('globs:\n# nothing here\nnext: x')).toEqual({ globs: '', next: 'x' });
+  });
+
+  test('a # inside a quoted inline list item is not a comment', () => {
+    expect(fm('applyTo: ["src # notes/**", "**"] # real comment')).toEqual({
+      applyTo: ['src # notes/**', '**'],
+    });
+    expect(fm(`a: ['it''s # x', "say \\"# y\\"", plain] # c`)).toEqual({
+      a: ["it's # x", 'say "# y"', 'plain'],
+    });
+    expect(fm('b: [x, y] # c, d')).toEqual({ b: ['x', 'y'] });
+  });
+
   test('an empty value is an empty string', () => {
     expect(fm('globs:\nalwaysApply: false')).toEqual({ globs: '', alwaysApply: false });
   });
