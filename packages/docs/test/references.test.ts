@@ -16,6 +16,27 @@ describe('code is blanked out', () => {
     expect(proseLines('a ` @b')[0]).toBe('a ` @b');
   });
 
+  test('code spans across line breaks are blanked, line numbers kept', () => {
+    const text = 'a `x\n@hidden.md [l](h.md)\ny` @shown.md\n``b\nc ` @in.md``\nz';
+    const lines = proseLines(text);
+    expect(lines).toEqual([
+      'a   ',
+      ' '.repeat(20),
+      '   @shown.md',
+      ' '.repeat(3),
+      ' '.repeat(12),
+      'z',
+    ]);
+    expect(findImports(text)).toEqual([['shown.md']]);
+    expect(findMarkdownLinks(text)).toEqual([]);
+  });
+
+  test('a span does not cross a blank line or a fence; unmatched runs stay literal', () => {
+    expect(proseLines('a `x\n\ny` @b')).toEqual(['a `x', '', 'y` @b']);
+    expect(proseLines('a `x\n```\n@f\n```\ny` @b')).toEqual(['a `x', '', '', '', 'y` @b']);
+    expect(proseLines('a ``x` @b\n` @c')).toEqual(['a ``x    ', '  @c']);
+  });
+
   test('a fence closes only on the same character and at least its length', () => {
     expect(proseLines('````\n```\n@in\n````\n@out')).toEqual(['', '', '', '', '@out']);
   });

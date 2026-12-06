@@ -4,11 +4,17 @@
  */
 
 /**
- * The text of a markdown file with fenced code blocks and inline code spans blanked out, line
- * by line, so references inside code are not seen.
+ * The text of a markdown file with fenced code blocks and inline code spans blanked out, so
+ * references inside code are not seen. One entry per line: line numbers are kept.
  */
 export function proseLines(text: string): string[] {
   const out: string[] = [];
+  // Consecutive prose lines: a code span may cross line breaks inside one, never out of it.
+  let paragraph: string[] = [];
+  const flush = () => {
+    if (paragraph.length > 0) out.push(...maskCodeSpans(paragraph.join('\n')).split('\n'));
+    paragraph = [];
+  };
   let fence: { char: string; length: number } | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (fence) {
@@ -19,14 +25,40 @@ export function proseLines(text: string): string[] {
     }
     const open = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
     if (open) {
+      flush();
       fence = { char: open[0]!, length: open.length };
       out.push('');
       continue;
     }
-    // A code span: a run of backticks up to the next run of the same length.
-    out.push(line.replace(/(`+)(?:.*?[^`])?\1(?!`)/g, (m) => ' '.repeat(m.length)));
+    if (line.trim() === '') {
+      flush();
+      out.push(line);
+      continue;
+    }
+    paragraph.push(line);
   }
+  flush();
   return out;
+}
+
+/**
+ * Code spans blanked to spaces, line breaks kept (CommonMark): a backtick run opens a span that
+ * ends at the next run of exactly the same length; a run with no match is literal text.
+ */
+function maskCodeSpans(text: string): string {
+  const runs = [...text.matchAll(/`+/g)].map((m) => ({ at: m.index, length: m[0].length }));
+  let out = '';
+  let pos = 0;
+  for (let i = 0; i < runs.length; i++) {
+    const open = runs[i]!;
+    const j = runs.findIndex((r, k) => k > i && r.length === open.length);
+    if (j === -1) continue;
+    const end = runs[j]!.at + open.length;
+    out += text.slice(pos, open.at) + text.slice(open.at, end).replace(/[^\n]/g, ' ');
+    pos = end;
+    i = j;
+  }
+  return out + text.slice(pos);
 }
 
 const TRAILING = /[.,;:!?)\]}>'"]+$/;
