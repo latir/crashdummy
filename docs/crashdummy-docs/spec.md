@@ -1,0 +1,207 @@
+# Spec: crashdummy docs v0
+
+- **Status:** proposed
+- **Intent:** [intent.md](intent.md)
+- **Vocabulary:** [CONTEXT.md](CONTEXT.md). Terms in bold there are used exactly here.
+- **Decisions:** [adr/](adr/)
+
+This spec covers v0: Linear CD-28 to CD-34, plus CD-26 as far as CD-31 needs it. Usage (CD-23) and recommendations are out of scope.
+
+## 1. CLI contract
+
+```
+crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
+```
+
+- `path` defaults to the current directory. It is the **report root**: every path in the report is relative to it, with forward slashes.
+- **Exit codes:** 0 whenever a report is printed, with or without findings. 3 on a tool error (unknown flag or format, path is not a directory, unreadable file that stops the run). There is no failing exit for findings in v0 ([ADR 0001](adr/0001-report-only.md)).
+- **No configuration in v0.** The harness registry is data in the package. If config arrives later it is plain JSON (`"crashdummyDocs"` in `package.json` or `.crashdummy/docs.json`).
+
+## 2. Report model
+
+The json format prints this object. It is the contract every ticket adds to, in `packages/docs/src/report.ts`.
+
+```ts
+type LoadType = 'always' | 'conditional' | 'on-demand';
+
+interface AgentFile {
+  path: string; // relative to the report root
+  harnesses: string[]; // registry entry ids that matched, sorted
+  load: LoadType; // most expensive across harnesses (§4)
+  bytes: number;
+  tokens: number; // estimate (§5)
+  descriptionTokens?: number; // skills only: tokens of the frontmatter description
+  descriptionLoad?: 'always' | 'conditional'; // skills only; absent when the description is never loaded
+  provisional?: true; // loading rule not yet verified (§3)
+}
+
+interface Finding {
+  rule: string; // e.g. 'stale/missing-path'
+  severity: 'info' | 'warn' | 'error';
+  file: string;
+  line?: number; // 1-based
+  message: string;
+  ref?: string; // the reference text, e.g. 'src/loader.ts'
+  related?: { file: string; line: number }; // the other copy, for duplicates
+  deadTokens?: number; // dead tokens of this finding's own text alone (§8); may overlap others
+}
+
+interface DocsReport {
+  version: 1;
+  root: string;
+  files: AgentFile[]; // sorted by path
+  findings: Finding[]; // sorted by file, line, rule
+  score: number | null; // §8
+  totals: {
+    alwaysLoadedTokens: number; // includes skill descriptions whose descriptionLoad is 'always'
+    conditionalTokens: number; // includes conditional skill descriptions
+    onDemandTokens: number; // includes skill bodies
+    deadTokens: number; // sum of per-file dead tokens (§8), never more than alwaysLoadedTokens
+  };
+}
+```
+
+The CD-24 scaffold has `load: 'always' | 'on-demand'`, a `harness` string and no `conditionalTokens`/`deadTokens`. CD-28 and CD-29 change it to the shape above. `version` stays `1` until the first publish; after that, any breaking change bumps it.
+
+## 3. Discovery and the harness registry (CD-28)
+
+Discovery walks the report root and matches paths against the **harness registry**: one data entry per format, each with path globs and a load rule. Adding a harness is adding an entry.
+
+### Registry v0
+
+| Entry id               | Paths                                                               | Load rule                                                                                                                                                                                                                                                                                           | Verified                                                              |
+| ---------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `agents-md`            | `AGENTS.md`, any depth                                              | Root: always. Nested: conditional (its subtree).                                                                                                                                                                                                                                                    | Yes (agents.md, Copilot, Claude Code docs)                            |
+| `claude-md`            | `CLAUDE.md`, `.claude/CLAUDE.md`, any depth                         | Root: always. Nested: conditional.                                                                                                                                                                                                                                                                  | Yes (Claude Code memory docs)                                         |
+| `claude-rules`         | `.claude/rules/**/*.md`                                             | No `paths` frontmatter: always. With `paths`: conditional.                                                                                                                                                                                                                                          | Yes                                                                   |
+| `claude-skills`        | `**/.claude/skills/*/SKILL.md` (any depth) and files in that folder | `SKILL.md` description: `descriptionLoad: always` for `.claude/skills` at the report root, `conditional` for a `.claude/skills` directory below it (for example `packages/api/.claude/skills/`), absent with `disable-model-invocation: true`. Body and other files: on-demand (the file's `load`). | Yes (Claude Code skills docs)                                         |
+| `gemini-md`            | `GEMINI.md`, any depth                                              | Root: always. Nested: conditional.                                                                                                                                                                                                                                                                  | Partly: Gemini docs disagree on when nested files load (see Concerns) |
+| `copilot`              | `.github/copilot-instructions.md`                                   | Always.                                                                                                                                                                                                                                                                                             | Yes (GitHub docs)                                                     |
+| `copilot-instructions` | `.github/instructions/**/*.instructions.md`                         | `applyTo` of `**` or `**/*`: always. Other `applyTo`: conditional.                                                                                                                                                                                                                                  | Yes                                                                   |
+| `cursor-legacy`        | `.cursorrules`                                                      | Always.                                                                                                                                                                                                                                                                                             | **Provisional**                                                       |
+| `cursor-rules`         | `.cursor/rules/**/*.mdc`                                            | `alwaysApply: true`: always. `globs` set: conditional. Only `description`, or nothing: on-demand.                                                                                                                                                                                                   | **Provisional**                                                       |
+| `windsurf-legacy`      | `.windsurfrules`                                                    | Always.                                                                                                                                                                                                                                                                                             | **Provisional**                                                       |
+| `windsurf-rules`       | `.windsurf/rules/*.md`                                              | `trigger: always_on`: always. `glob`: conditional. `model_decision` or `manual`: on-demand.                                                                                                                                                                                                         | **Provisional**                                                       |
+
+`CLAUDE.local.md` is not discovered: it is personal and usually gitignored.
+
+Provisional entries set `provisional: true` on the files they match. Their docs could not be read from this environment (the Cursor and Windsurf docs now redirect to other sites). CD-34 confirms or corrects them against real repos.
+
+### Followed references
+
+- **`@path` imports** (CLAUDE.md, GEMINI.md): the imported file is an agent file with the **same load type as the importer**. Imports are followed up to 4 levels deep and ignored inside code spans and fences. Imports cost the same context as inline text.
+- **Relative markdown links** to `.md` files: the target is an agent file, **on-demand**, followed one level only. Links out of the report root are not followed.
+
+### What discovery skips
+
+- Always: `.git`, `node_modules`, `dist`, `build`, `coverage`, any `fixtures/` directory, and files ending in `.fixture`.
+- When `git` is on the path and the root is inside a repository: files git reports as ignored (`git ls-files --others --ignored --exclude-standard --directory`). Shell out to the `git` binary; no git library.
+- Without git, the built-in list alone. The result must not depend on whether git is installed, except for gitignored files.
+
+## 4. Load types
+
+Each agent file gets one load type: `always`, `conditional` or `on-demand` ([ADR 0002](adr/0002-load-types.md)).
+
+- When several harnesses read the same file differently, **the most expensive wins**: always, then conditional, then on-demand. `harnesses` lists every entry that matched, so a reader can see why.
+- A skill counts in two parts. Its `load` is `on-demand` and covers the body and other files (`onDemandTokens`). Its description (`descriptionTokens`) is counted by `descriptionLoad`: in `alwaysLoadedTokens` when `always`, in `conditionalTokens` when `conditional`, and nowhere when absent (the description is never loaded).
+
+## 5. Inventory and tokens (CD-29)
+
+- `bytes`: the file's size on disk.
+- `tokens`: `ceil(characters / 4)`, from one function so a real tokenizer can be swapped in. Every format labels the number as an estimate (`~` in pretty and agent; the field name and docs in json).
+- Totals as in §2. **`alwaysLoadedTokens` is the headline number** in every format.
+
+## 6. Staleness (CD-30, CD-31)
+
+Precision over recall. A check that would flag a valid reference is narrowed or dropped. Rule ids:
+
+| Rule                   | Ticket | Flags                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ---------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stale/missing-path`   | CD-30  | A path in backticks or a markdown link that exists neither relative to the file nor to the report root. Skips URLs, globs, anchors, and paths outside the report root.                                                                                                                                                                                                                                                                                                                          |
+| `stale/missing-script` | CD-30  | `npm run x`, `pnpm x`, `pnpm run x`, `yarn x`, `bun run x` where `x` is not a script in the nearest `package.json` above the file or the root one. Skips package-manager built-in commands that are not scripts (`install`, `add`, `remove`, `exec`, `dlx`, `create`, `init`, `publish`, `version`, `why`). `npm test` needs the script. `npm start` does not when a `server.js` sits next to that `package.json` (npm's implicit `node server.js`), so it is flagged only when neither exists. |
+| `stale/missing-symbol` | CD-31  | An inline-code identifier that looks like a code symbol (`camelCase`, `PascalCase`, or `name()`) that no JS/TS file under the root exports. Uses the shared `oxc-parser` wrapper (CD-26). Skips common words, CLI flags and anything ambiguous.                                                                                                                                                                                                                                                 |
+
+Each finding carries `file`, `line`, `ref`, and `deadTokens` for its line, computed as in §8. A finding's line is dead text only where it is always-loaded.
+
+## 7. Duplication (CD-32)
+
+- **Unit:** a markdown section (a heading and its body), or a paragraph in a file without headings. A heading alone is never a duplicate.
+- **Compare:** normalize case, whitespace and markdown markup; split into sentence shingles; a pair of sections in **different** agent files is a duplicate at similarity ≥ 0.8. Duplicates within one file are ignored.
+- **Report:** one `duplicate/section` finding per file involved, at the section's first line, with `related` pointing at the other copy.
+- **Dead text:** among the always-loaded copies of a duplicated section, every copy after the first (by path order) is dead text. A copy in a conditional or on-demand file is never dead. Dead tokens are computed as in §8.
+- The 0.8 threshold is a starting value. Changes made during dogfooding are recorded here with the reason.
+
+## 8. Score (CD-33)
+
+```
+score = round(100 × (alwaysLoadedTokens − deadTokens) / alwaysLoadedTokens)
+score = null when alwaysLoadedTokens is 0
+```
+
+An integer from 0 to 100. Conditional and on-demand tokens do not change the score; they are reported alongside it ([ADR 0003](adr/0003-score.md)). The number of agent files or findings is never rewarded.
+
+### Dead tokens
+
+Token estimates are not additive across lines (`ceil` per line overcounts), and a stale line can sit inside a duplicated section. So dead tokens are computed per file, once, from character ranges:
+
+1. A file's **always-loaded text** is the whole file when its `load` is `always`, its description when it is a skill with `descriptionLoad: always`, and nothing otherwise. Its always-loaded tokens are the estimate (§5) of that text.
+2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies, intersected with its always-loaded text, and merged so overlapping text counts once.
+3. `fileDead = round(fileAlwaysTokens × deadChars / alwaysChars)`, and `fileDead = 0` when `alwaysChars` is 0 (no always-loaded text, or an empty file). It can never exceed the file's always-loaded tokens and is never `NaN`.
+4. `totals.deadTokens` is the sum of `fileDead`, so the score stays within 0 to 100.
+
+A finding's own `deadTokens` uses the same formula on its range alone, with the same zero rule. It orders findings in the agent format; findings can overlap, so their `deadTokens` are not summed.
+
+## 9. Output formats (CD-33)
+
+Same conventions as crashdummy:
+
+- **pretty** (default): always-loaded tokens and the score first, then files by load type, then findings. Colour only on a TTY without `NO_COLOR`.
+- **agent:** plain text, at most 25 lines, no colour. Score and always-loaded tokens first, then findings ordered by `deadTokens`, phrased as fixes ("Remove the duplicate Testing section from CLAUDE.md; it repeats .cursor/rules/testing.mdc:6.").
+- **json:** the `DocsReport`, sorted as in §2, byte-identical for the same input.
+
+The local formatters in `packages/docs/src/format.ts` are replaced by the shared reporter plumbing when CD-26 lands.
+
+## 10. Non-functional
+
+- **Never writes.** No file is created, changed or deleted under the report root or anywhere else ([ADR 0001](adr/0001-report-only.md)).
+- **No network, no LLM.**
+- **Speed:** under 300 ms for the largest dogfood repo, including Node startup, built bundle.
+- **Dependencies:** at most 5 production dependencies (CI `check:deps`). `oxc-parser` is the first, added with CD-26/CD-31.
+- **Separation:** no dependency on the crashdummy tests product ([ADR 0004](adr/0004-separate-product-shared-core.md)).
+
+## 11. Verification
+
+| #   | What                     | How                                                                                                                                                                                                                                                                                                                                   | Runs                       |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| 1   | Fixtures                 | Each fixture's README `## Expected` block is asserted against the json report: files, load types, findings, score.                                                                                                                                                                                                                    | CI, from each check ticket |
+| 2   | Precision on real repos  | Every finding from dogfood runs has a dogfood verdict in `packages/docs/test/dogfood/verdicts.json` (repo, commit, file, line, rule, verdict). A test re-runs the tool at those commits' recorded findings and fails if any false positive is still reported. Content of external repos is not committed: only findings and verdicts. | CI (CD-34)                 |
+| 3   | Never writes             | Hash every fixture tree before and after a run in every format; they must match. A source test fails if `packages/docs/src` imports a filesystem write API.                                                                                                                                                                           | CI, from CD-28             |
+| 4   | Deterministic and stable | Two runs give byte-identical json. A shape snapshot fails on any change to the report type without a `version` decision.                                                                                                                                                                                                              | CI, from CD-29             |
+| 5   | Fast                     | A bench runs the built bin against the 300 ms budget, using the crashdummy bench harness (CD-5).                                                                                                                                                                                                                                      | CI (CD-34)                 |
+| 6   | Outcome                  | Run on the crashdummy repo, act on the report, run again: always-loaded tokens go down and the score goes up. Recorded in CD-34.                                                                                                                                                                                                      | Once                       |
+
+Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not measured in v0.
+
+## 12. Delivery
+
+- **One PR per ticket.** Each PR's first commit is its plan, `docs/crashdummy-docs/plans/CD-xx.md` (files that change, order of work, risks, proof), followed by the implementation on the same branch. The plan is reviewed with the code.
+- **Order:** CD-28 (discovery) first: everything reads its output. Then CD-30, CD-32 and CD-26 → CD-31 in parallel. Then CD-29 and CD-33. CD-34 last. At most three PRs in flight.
+- **Gates per PR:** the full test suite, a fresh-context verifier subagent that reports only, then two Copilot review rounds with fixes in between. The human owner merges. Agents never merge or publish.
+- **Linear:** each ticket links to its section here. Linear holds status; this spec holds decisions. A change of decision updates this spec in the same PR.
+
+## 13. Changes to existing work
+
+- **CD-24 (PR #24):** report type changes as in §2 (done in CD-28/CD-29).
+- **CD-27 (PR #25):** fixture READMEs move to three load types: the nested `packages/api/AGENTS.md` and `.cursor/rules/ts-files.mdc` in `mixed-harness` become `conditional`; skill files list `descriptionTokens` behaviour.
+- **CD-28, CD-29:** scope grows by the `conditional` load type, the three extra registry entries, `@path` imports, and the skip list.
+
+## 14. Concerns
+
+1. **Cursor and Windsurf rules are unverified.** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34.
+2. **AGENTS.md means different things to different harnesses.** Claude Code skips AGENTS.md when a CLAUDE.md exists; Copilot uses the nearest one. Most-expensive-wins overstates cost for a team that uses only Claude Code. Accepted: the tool must never understate, and `harnesses` shows the reason.
+3. **Gemini CLI's docs contradict each other** on when nested GEMINI.md files load (just-in-time vs. scanned at start). We treat them as conditional.
+4. **Token estimates are rough.** `chars / 4` is off for code-heavy or non-English text. Every format says it is an estimate.
+5. **Symbol detection is ambiguous by nature.** A backticked `Config` may be a type, a word, or a symbol in another language. CD-31 keeps a narrow pattern and skips anything ambiguous; false negatives are accepted.
+6. **Skipping `fixtures/`** hides real agent files a project keeps there. Accepted for v0 (recall is not measured); revisit with config.
+7. **Dogfood verdicts depend on external repos** at pinned commits. Only findings and verdicts are committed, never their content, so licences are not an issue; a deleted upstream repo makes its verdicts unverifiable, not wrong.
+8. **The duplication threshold may not fit the fixture.** The `duplicated` fixture rewords every sentence, so exact sentence shingles may stay under 0.8. CD-32 may tune the shingling (for example word n-grams) or the threshold, and records the change in §7; it must not weaken the fixture to pass.

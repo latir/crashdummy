@@ -1,0 +1,3 @@
+# Separate product in the crashdummy monorepo, sharing a core, not the tests package
+
+crashdummy docs has its own package and bin (`packages/docs`) but lives in the crashdummy monorepo and inherits its constraints: at most 5 production dependencies, under 300 ms, `oxc-parser` as the only parser, no git library, plain JSON config, integer scores. It must not depend on the tests product; what both need (reporter plumbing, the `oxc-parser` wrapper) moves into a shared core package (CD-26). One difference: crashdummy docs must work without git, so git is optional enrichment (ignore rules), never a requirement.
