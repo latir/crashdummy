@@ -1,6 +1,5 @@
-import type { AstNode } from '../../parse/ast.js';
+import type { AstNode, Visitor } from '@crashdummy/shared';
 import type { ModuleMock, TestFacts } from '../../parse/facts.js';
-import type { Visitor } from '../../parse/walk.js';
 import type { Finding, TestSummary } from '../../types.js';
 
 export interface OracleMeta {

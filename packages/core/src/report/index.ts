@@ -1,10 +1,11 @@
+import type { ReportFormat } from '@crashdummy/shared';
 import type { Report } from '../types.js';
 import { formatAgent } from './agent.js';
 import { formatJson } from './json.js';
 import { formatPretty, type PrettyOptions } from './pretty.js';
 
-export type ReportFormat = 'pretty' | 'agent' | 'json';
-export const REPORT_FORMATS: readonly ReportFormat[] = ['pretty', 'agent', 'json'];
+// Format selection, colour and the agent line cap live in @crashdummy/shared (CD-26).
+export { AGENT_MAX_LINES, REPORT_FORMATS, useColor, type ReportFormat } from '@crashdummy/shared';
 
 export function formatReport(
   report: Report,
@@ -16,7 +17,7 @@ export function formatReport(
   return formatPretty(report, options);
 }
 
-export { formatAgent, AGENT_MAX_LINES } from './agent.js';
+export { formatAgent } from './agent.js';
 export { formatJson } from './json.js';
 export { formatPretty, type PrettyOptions } from './pretty.js';
 export { explainRule, explainMatchers, explainableRules } from './explain.js';

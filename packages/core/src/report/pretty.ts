@@ -1,3 +1,4 @@
+import { painter, type Painter } from '@crashdummy/shared';
 import type { Finding, Report } from '../types.js';
 
 export interface PrettyOptions {
@@ -6,18 +7,6 @@ export interface PrettyOptions {
 }
 
 const TOP = 3;
-
-function painter(color: boolean) {
-  const wrap = (open: number, close: number) => (s: string) =>
-    color ? `\u001b[${open}m${s}\u001b[${close}m` : s;
-  return {
-    bold: wrap(1, 22),
-    dim: wrap(2, 22),
-    red: wrap(31, 39),
-    yellow: wrap(33, 39),
-    green: wrap(32, 39),
-  };
-}
 
 /** A terminal report: a score per file out of 100, and the top three findings of each. */
 export function formatPretty(report: Report, options: PrettyOptions = {}): string {
@@ -73,7 +62,7 @@ export function formatPretty(report: Report, options: PrettyOptions = {}): strin
   return out.join('\n');
 }
 
-function findingLines(f: Finding, c: ReturnType<typeof painter>): string[] {
+function findingLines(f: Finding, c: Painter): string[] {
   const mark = f.gate ? c.red('✖') : c.yellow('!');
   const where = f.loc ? `line ${f.loc.line}` : 'file';
   const lines = [`  ${mark} ${where}  ${f.message}  ${c.dim(f.ruleId)}`];

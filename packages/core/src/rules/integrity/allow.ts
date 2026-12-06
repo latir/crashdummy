@@ -1,5 +1,4 @@
-import type { ParsedFile } from '../../parse/oxc.js';
-import { children, type AstNode } from '../../parse/ast.js';
+import { children, type AstNode, type ParsedFile } from '@crashdummy/shared';
 
 /** A `// crashdummy-allow <rule>[, <rule>]: <reason>` comment. */
 export interface AllowDirective {

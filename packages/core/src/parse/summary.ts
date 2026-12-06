@@ -23,9 +23,10 @@ import {
   str,
   unwrap,
   type AstNode,
-} from './ast.js';
+  type Visitor,
+  type WalkContext,
+} from '@crashdummy/shared';
 import type { AssertionFact, ModuleMock, TestFacts } from './facts.js';
-import type { Visitor, WalkContext } from './walk.js';
 
 export type TestModifier = NonNullable<TestCase['modifier']>;
 
