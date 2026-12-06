@@ -34,8 +34,16 @@ describe('painter', () => {
   });
 });
 
-test('stableJson keeps key order and a two-space indent', () => {
-  expect(stableJson({ b: 1, a: [2] })).toBe('{\n  "b": 1,\n  "a": [\n    2\n  ]\n}');
+describe('stableJson', () => {
+  test('keeps key order and a two-space indent', () => {
+    expect(stableJson({ b: 1, a: [2] })).toBe('{\n  "b": 1,\n  "a": [\n    2\n  ]\n}');
+  });
+
+  test('throws when the value has no JSON form, instead of returning undefined', () => {
+    for (const value of [undefined, () => 1, Symbol('x'), { toJSON: () => undefined }]) {
+      expect(() => stableJson(value)).toThrow(TypeError);
+    }
+  });
 });
 
 describe('capLines', () => {
