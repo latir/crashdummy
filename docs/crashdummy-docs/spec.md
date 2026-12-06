@@ -30,7 +30,8 @@ interface AgentFile {
   load: LoadType; // most expensive across harnesses (§4)
   bytes: number;
   tokens: number; // estimate (§5)
-  descriptionTokens?: number; // skills only: the always-loaded part
+  descriptionTokens?: number; // skills only: tokens of the frontmatter description
+  descriptionLoad?: 'always' | 'conditional'; // skills only; absent when the description is never loaded
   provisional?: true; // loading rule not yet verified (§3)
 }
 
@@ -42,7 +43,7 @@ interface Finding {
   message: string;
   ref?: string; // the reference text, e.g. 'src/loader.ts'
   related?: { file: string; line: number }; // the other copy, for duplicates
-  deadTokens?: number; // always-loaded tokens this finding makes dead
+  deadTokens?: number; // dead tokens of this finding's own text alone (§8); may overlap others
 }
 
 interface DocsReport {
@@ -52,10 +53,10 @@ interface DocsReport {
   findings: Finding[]; // sorted by file, line, rule
   score: number | null; // §8
   totals: {
-    alwaysLoadedTokens: number; // includes skill descriptions
-    conditionalTokens: number;
+    alwaysLoadedTokens: number; // includes skill descriptions whose descriptionLoad is 'always'
+    conditionalTokens: number; // includes conditional skill descriptions
     onDemandTokens: number; // includes skill bodies
-    deadTokens: number;
+    deadTokens: number; // sum of per-file dead tokens (§8), never more than alwaysLoadedTokens
   };
 }
 ```
@@ -68,19 +69,19 @@ Discovery walks the report root and matches paths against the **harness registry
 
 ### Registry v0
 
-| Entry id               | Paths                                                | Load rule                                                                                                                                                                                                                           | Verified                                                              |
-| ---------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `agents-md`            | `AGENTS.md`, any depth                               | Root: always. Nested: conditional (its subtree).                                                                                                                                                                                    | Yes (agents.md, Copilot, Claude Code docs)                            |
-| `claude-md`            | `CLAUDE.md`, `.claude/CLAUDE.md`, any depth          | Root: always. Nested: conditional.                                                                                                                                                                                                  | Yes (Claude Code memory docs)                                         |
-| `claude-rules`         | `.claude/rules/**/*.md`                              | No `paths` frontmatter: always. With `paths`: conditional.                                                                                                                                                                          | Yes                                                                   |
-| `claude-skills`        | `.claude/skills/*/SKILL.md` and files in that folder | `SKILL.md` description: always (as `descriptionTokens`). Body and other files: on-demand. Skill folders below the root: description is conditional. A skill with `disable-model-invocation: true` has no always-loaded description. | Yes (Claude Code skills docs)                                         |
-| `gemini-md`            | `GEMINI.md`, any depth                               | Root: always. Nested: conditional.                                                                                                                                                                                                  | Partly: Gemini docs disagree on when nested files load (see Concerns) |
-| `copilot`              | `.github/copilot-instructions.md`                    | Always.                                                                                                                                                                                                                             | Yes (GitHub docs)                                                     |
-| `copilot-instructions` | `.github/instructions/**/*.instructions.md`          | `applyTo` of `**` or `**/*`: always. Other `applyTo`: conditional.                                                                                                                                                                  | Yes                                                                   |
-| `cursor-legacy`        | `.cursorrules`                                       | Always.                                                                                                                                                                                                                             | **Provisional**                                                       |
-| `cursor-rules`         | `.cursor/rules/**/*.mdc`                             | `alwaysApply: true`: always. `globs` set: conditional. Only `description`, or nothing: on-demand.                                                                                                                                   | **Provisional**                                                       |
-| `windsurf-legacy`      | `.windsurfrules`                                     | Always.                                                                                                                                                                                                                             | **Provisional**                                                       |
-| `windsurf-rules`       | `.windsurf/rules/*.md`                               | `trigger: always_on`: always. `glob`: conditional. `model_decision` or `manual`: on-demand.                                                                                                                                         | **Provisional**                                                       |
+| Entry id               | Paths                                                | Load rule                                                                                                                                                                                                  | Verified                                                              |
+| ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `agents-md`            | `AGENTS.md`, any depth                               | Root: always. Nested: conditional (its subtree).                                                                                                                                                           | Yes (agents.md, Copilot, Claude Code docs)                            |
+| `claude-md`            | `CLAUDE.md`, `.claude/CLAUDE.md`, any depth          | Root: always. Nested: conditional.                                                                                                                                                                         | Yes (Claude Code memory docs)                                         |
+| `claude-rules`         | `.claude/rules/**/*.md`                              | No `paths` frontmatter: always. With `paths`: conditional.                                                                                                                                                 | Yes                                                                   |
+| `claude-skills`        | `.claude/skills/*/SKILL.md` and files in that folder | `SKILL.md` description: `descriptionLoad: always` at the root, `conditional` in skill folders below it, absent with `disable-model-invocation: true`. Body and other files: on-demand (the file's `load`). | Yes (Claude Code skills docs)                                         |
+| `gemini-md`            | `GEMINI.md`, any depth                               | Root: always. Nested: conditional.                                                                                                                                                                         | Partly: Gemini docs disagree on when nested files load (see Concerns) |
+| `copilot`              | `.github/copilot-instructions.md`                    | Always.                                                                                                                                                                                                    | Yes (GitHub docs)                                                     |
+| `copilot-instructions` | `.github/instructions/**/*.instructions.md`          | `applyTo` of `**` or `**/*`: always. Other `applyTo`: conditional.                                                                                                                                         | Yes                                                                   |
+| `cursor-legacy`        | `.cursorrules`                                       | Always.                                                                                                                                                                                                    | **Provisional**                                                       |
+| `cursor-rules`         | `.cursor/rules/**/*.mdc`                             | `alwaysApply: true`: always. `globs` set: conditional. Only `description`, or nothing: on-demand.                                                                                                          | **Provisional**                                                       |
+| `windsurf-legacy`      | `.windsurfrules`                                     | Always.                                                                                                                                                                                                    | **Provisional**                                                       |
+| `windsurf-rules`       | `.windsurf/rules/*.md`                               | `trigger: always_on`: always. `glob`: conditional. `model_decision` or `manual`: on-demand.                                                                                                                | **Provisional**                                                       |
 
 `CLAUDE.local.md` is not discovered: it is personal and usually gitignored.
 
@@ -102,7 +103,7 @@ Provisional entries set `provisional: true` on the files they match. Their docs 
 Each agent file gets one load type: `always`, `conditional` or `on-demand` ([ADR 0002](adr/0002-load-types.md)).
 
 - When several harnesses read the same file differently, **the most expensive wins**: always, then conditional, then on-demand. `harnesses` lists every entry that matched, so a reader can see why.
-- A skill counts twice: its description in `alwaysLoadedTokens` (as `descriptionTokens`), the rest of its `SKILL.md` and its other files in `onDemandTokens`.
+- A skill counts in two parts. Its `load` is `on-demand` and covers the body and other files (`onDemandTokens`). Its description (`descriptionTokens`) is counted by `descriptionLoad`: in `alwaysLoadedTokens` when `always`, in `conditionalTokens` when `conditional`, and nowhere when absent (the description is never loaded).
 
 ## 5. Inventory and tokens (CD-29)
 
@@ -120,14 +121,14 @@ Precision over recall. A check that would flag a valid reference is narrowed or 
 | `stale/missing-script` | CD-30  | `npm run x`, `pnpm x`, `pnpm run x`, `yarn x`, `bun run x` where `x` is not a script in the nearest `package.json` above the file or the root one. Skips package-manager built-in commands that are not scripts (`install`, `add`, `remove`, `exec`, `dlx`, `create`, `init`, `publish`, `version`, `why`). `npm test` and `npm start` do need the script. |
 | `stale/missing-symbol` | CD-31  | An inline-code identifier that looks like a code symbol (`camelCase`, `PascalCase`, or `name()`) that no JS/TS file under the root exports. Uses the shared `oxc-parser` wrapper (CD-26). Skips common words, CLI flags and anything ambiguous.                                                                                                            |
 
-Each finding carries `file`, `line`, `ref`, and `deadTokens` (the tokens of that line, counted once per line however many findings it has, and only if the file is always-loaded).
+Each finding carries `file`, `line`, `ref`, and `deadTokens` for its line, computed as in §8. A finding's line is dead text only where it is always-loaded.
 
 ## 7. Duplication (CD-32)
 
 - **Unit:** a markdown section (a heading and its body), or a paragraph in a file without headings. A heading alone is never a duplicate.
 - **Compare:** normalize case, whitespace and markdown markup; split into sentence shingles; a pair of sections in **different** agent files is a duplicate at similarity ≥ 0.8. Duplicates within one file are ignored.
 - **Report:** one `duplicate/section` finding per file involved, at the section's first line, with `related` pointing at the other copy.
-- **Dead tokens:** among the always-loaded copies of a duplicated section, every copy after the first (by path order) is dead. A copy in a conditional or on-demand file is never dead.
+- **Dead text:** among the always-loaded copies of a duplicated section, every copy after the first (by path order) is dead text. A copy in a conditional or on-demand file is never dead. Dead tokens are computed as in §8.
 - The 0.8 threshold is a starting value. Changes made during dogfooding are recorded here with the reason.
 
 ## 8. Score (CD-33)
@@ -137,7 +138,18 @@ score = round(100 × (alwaysLoadedTokens − deadTokens) / alwaysLoadedTokens)
 score = null when alwaysLoadedTokens is 0
 ```
 
-An integer out of 100. Conditional and on-demand tokens do not change the score; they are reported alongside it ([ADR 0003](adr/0003-score.md)). The number of agent files or findings is never rewarded.
+An integer from 0 to 100. Conditional and on-demand tokens do not change the score; they are reported alongside it ([ADR 0003](adr/0003-score.md)). The number of agent files or findings is never rewarded.
+
+### Dead tokens
+
+Token estimates are not additive across lines (`ceil` per line overcounts), and a stale line can sit inside a duplicated section. So dead tokens are computed per file, once, from character ranges:
+
+1. A file's **always-loaded text** is the whole file when its `load` is `always`, its description when it is a skill with `descriptionLoad: always`, and nothing otherwise. Its always-loaded tokens are the estimate (§5) of that text.
+2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies, intersected with its always-loaded text, and merged so overlapping text counts once.
+3. `fileDead = round(fileAlwaysTokens × deadChars / alwaysChars)`. It can never exceed the file's always-loaded tokens.
+4. `totals.deadTokens` is the sum of `fileDead`, so the score stays within 0 to 100.
+
+A finding's own `deadTokens` uses the same formula on its range alone. It orders findings in the agent format; findings can overlap, so their `deadTokens` are not summed.
 
 ## 9. Output formats (CD-33)
 
@@ -192,3 +204,4 @@ Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not m
 5. **Symbol detection is ambiguous by nature.** A backticked `Config` may be a type, a word, or a symbol in another language. CD-31 keeps a narrow pattern and skips anything ambiguous; false negatives are accepted.
 6. **Skipping `fixtures/`** hides real agent files a project keeps there. Accepted for v0 (recall is not measured); revisit with config.
 7. **Dogfood verdicts depend on external repos** at pinned commits. Only findings and verdicts are committed, never their content, so licences are not an issue; a deleted upstream repo makes its verdicts unverifiable, not wrong.
+8. **The duplication threshold may not fit the fixture.** The `duplicated` fixture rewords every sentence, so exact sentence shingles may stay under 0.8. CD-32 may tune the shingling (for example word n-grams) or the threshold, and records the change in §7; it must not weaken the fixture to pass.

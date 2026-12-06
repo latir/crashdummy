@@ -19,7 +19,7 @@ The data that says, per harness, which paths are agent files and how each is loa
 _Avoid_: config, globs
 
 **Skill**:
-A folder with a SKILL.md whose short description is always visible to the agent and whose body and other files are read only when the skill is used.
+A folder with a SKILL.md whose short description the agent can see without using the skill, and whose body and other files are read only when the skill is used.
 
 ### Loading and cost
 
