@@ -217,6 +217,72 @@ describe('@path imports', () => {
     expect(Object.keys(loads(dir))).toEqual(['CLAUDE.md', 'l1.md', 'l2.md', 'l3.md', 'l4.md']);
   });
 
+  test('imports without a markdown extension continue the chain; binary files do not', () => {
+    const dir = tree({
+      'CLAUDE.md': '@GUIDE @data.bin',
+      GUIDE: 'See @docs/style.txt',
+      'docs/style.txt': '@deep.md',
+      'docs/deep.md': '# deep',
+      'data.bin': '\u0000\u0001 @hidden.md',
+      'hidden.md': '# hidden',
+    });
+    expect(loads(dir)).toEqual({
+      'CLAUDE.md': 'always',
+      GUIDE: 'always',
+      'data.bin': 'always',
+      'docs/deep.md': 'always',
+      'docs/style.txt': 'always',
+    });
+  });
+
+  test.each(['B', 'D'])(
+    'loads do not depend on path order or on loads raised mid-pass (nested dir %s)',
+    (n) => {
+      const dir = tree({
+        'CLAUDE.md': '@i1.md',
+        'i1.md': '@i2.md',
+        'i2.md': '@i3.md',
+        'i3.md': `@${n}/CLAUDE.md`,
+        [`${n}/CLAUDE.md`]: '@x.md',
+        [`${n}/x.md`]: '# x',
+      });
+      // x.md is 5 imports from the root CLAUDE.md, 1 from the nested seed (conditional).
+      expect(loads(dir)).toEqual({
+        'CLAUDE.md': 'always',
+        'i1.md': 'always',
+        'i2.md': 'always',
+        'i3.md': 'always',
+        [`${n}/CLAUDE.md`]: 'always',
+        [`${n}/x.md`]: 'conditional',
+      });
+    },
+  );
+
+  test('depth counts from each seed; reached files take every reaching seed', () => {
+    const dir = tree({
+      'CLAUDE.md': '@a.md',
+      'a.md': '@b.md',
+      'b.md': '@c.md',
+      'c.md': '@d.md',
+      'd.md': '@e.md',
+      'e.md': '# five deep',
+      'GEMINI.md': '@c.md',
+    });
+    const files = Object.fromEntries(
+      discover(dir, noGit).map((f) => [f.path, [f.load, f.harnesses.join()]]),
+    );
+    expect(files).toEqual({
+      'CLAUDE.md': ['always', 'claude-md'],
+      'GEMINI.md': ['always', 'gemini-md'],
+      'a.md': ['always', 'claude-md'],
+      'b.md': ['always', 'claude-md'],
+      'c.md': ['always', 'claude-md,gemini-md'],
+      'd.md': ['always', 'claude-md,gemini-md'],
+      // 5 from CLAUDE.md, 3 from GEMINI.md: reached by GEMINI.md only.
+      'e.md': ['always', 'gemini-md'],
+    });
+  });
+
   test('cycles end', () => {
     const dir = tree({ 'CLAUDE.md': '@a.md', 'a.md': '@b.md', 'b.md': '@a.md @CLAUDE.md' });
     expect(Object.keys(loads(dir))).toEqual(['CLAUDE.md', 'a.md', 'b.md']);
@@ -269,6 +335,32 @@ describe('relative markdown links', () => {
       '[out](../outside.md) [in-out](sub/../../outside.md) `[c](x.md)` [gone](nope.md)',
     );
     expect(loads(root)).toEqual({ 'AGENTS.md': 'always' });
+  });
+
+  test('link targets inherit provisional from the linking file', () => {
+    const dir = tree({
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [x](../../docs/x.md).'),
+      'docs/x.md': '# x',
+    });
+    expect(discover(dir, noGit).find((f) => f.path === 'docs/x.md')).toMatchObject({
+      load: 'on-demand',
+      harnesses: ['cursor-rules'],
+      provisional: true,
+    });
+  });
+
+  test('a link target takes the harnesses its linking file had before links', () => {
+    const dir = tree({
+      'AGENTS.md': '[c](CLAUDE.md)',
+      'CLAUDE.md': '[n](notes.md)',
+      'notes.md': '# n',
+    });
+    const files = discover(dir, noGit);
+    expect(files.find((f) => f.path === 'CLAUDE.md')?.harnesses).toEqual([
+      'agents-md',
+      'claude-md',
+    ]);
+    expect(files.find((f) => f.path === 'notes.md')?.harnesses).toEqual(['claude-md']);
   });
 
   test('links from imported files are followed', () => {

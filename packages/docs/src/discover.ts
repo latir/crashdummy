@@ -101,6 +101,11 @@ function isMarkdownLike(path: string): boolean {
   return /\.(md|mdc|markdown)$/i.test(path) || /(^|\/)\.(cursorrules|windsurfrules)$/.test(path);
 }
 
+/** Text, not binary: no NUL character. Only text files are searched for references. */
+function isText(content: string): boolean {
+  return !content.includes('\0');
+}
+
 /** Find the agent files under `root`. Paths are relative to it, with forward slashes. */
 export function discover(root: string, options: DiscoverOptions = {}): AgentFile[] {
   const files = walk(root, options);
@@ -152,40 +157,64 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
     }
   }
 
-  // 2. `@path` imports from entries that support them: same load as the importer, 4 levels.
-  const importers = REGISTRY.filter((e) => e.imports).map((e: RegistryEntry) => e.id);
-  const follow = (
-    from: string,
-    load: LoadType,
-    harnesses: string[],
-    depth: number,
-    chain: Set<string>,
-  ) => {
-    for (const candidates of findImports(text(from))) {
-      const target = candidates
-        .map((c) => resolveImport(root, from, c))
-        .find((p): p is string => p !== null && isFile(p));
-      if (!target || chain.has(target)) continue;
-      merge(target, load, harnesses, found.get(from)?.provisional ?? false);
-      if (depth < MAX_IMPORT_DEPTH && isMarkdownLike(target)) {
-        follow(target, load, harnesses, depth + 1, new Set([...chain, target]));
+  // 2. `@path` imports. The import graph: edges from each text file's imports, any extension.
+  const edges = new Map<string, string[]>();
+  const importsOf = (from: string): string[] => {
+    let out = edges.get(from);
+    if (out !== undefined) return out;
+    out = [];
+    if (isText(text(from))) {
+      for (const candidates of findImports(text(from))) {
+        const target = candidates
+          .map((c) => resolveImport(root, from, c))
+          .find((p): p is string => p !== null && isFile(p));
+        if (target !== undefined && !out.includes(target)) out.push(target);
       }
     }
+    edges.set(from, out);
+    return out;
   };
-  // A snapshot: files added below must not start their own chain (depth and one-level limits).
-  for (const [path, f] of Array.from(found)) {
-    const via = importers.filter((id) => f.harnesses.has(id));
-    if (via.length > 0 && isMarkdownLike(path)) follow(path, f.load, via, 1, new Set([path]));
+  // Each registry match whose entry follows imports is a seed. A breadth-first walk from it
+  // gives every file within 4 imports the seed's own registry load, harnesses and provisional
+  // flag. Seeds are read as values before any merge, so results do not depend on path order.
+  const importers = REGISTRY.filter((e) => e.imports).map((e: RegistryEntry) => e.id);
+  const seeds = Array.from(found, ([path, f]) => ({
+    path,
+    load: f.load,
+    via: importers.filter((id) => f.harnesses.has(id)),
+    provisional: f.provisional,
+  })).filter((s) => s.via.length > 0);
+  const imported = new Set<string>();
+  for (const seed of seeds) {
+    const seen = new Set([seed.path]);
+    let frontier = [seed.path];
+    for (let depth = 1; depth <= MAX_IMPORT_DEPTH && frontier.length > 0; depth++) {
+      const next: string[] = [];
+      for (const from of frontier) {
+        for (const target of importsOf(from)) {
+          if (seen.has(target)) continue;
+          seen.add(target);
+          next.push(target);
+          imported.add(target);
+          merge(target, seed.load, seed.via, seed.provisional);
+        }
+      }
+      frontier = next;
+    }
   }
 
-  // 3. Relative markdown links: on-demand, one level, never out of the root.
-  // A snapshot: files added below must not start their own chain (depth and one-level limits).
-  for (const [path, f] of Array.from(found)) {
-    if (!isMarkdownLike(path)) continue;
+  // 3. Relative markdown links: on-demand, one level, never out of the root. Each linking
+  // file passes on its harnesses and provisional flag as they were before any link.
+  const linkers = Array.from(found, ([path, f]) => ({
+    path,
+    harnesses: [...f.harnesses],
+    provisional: f.provisional,
+  })).filter((l) => (isMarkdownLike(l.path) || imported.has(l.path)) && isText(text(l.path)));
+  for (const { path, harnesses, provisional } of linkers) {
     for (const link of findMarkdownLinks(text(path))) {
       const target = resolveRelative(path, link);
       if (target !== null && target !== path && isFile(target)) {
-        merge(target, 'on-demand', f.harnesses, false);
+        merge(target, 'on-demand', harnesses, provisional);
       }
     }
   }
