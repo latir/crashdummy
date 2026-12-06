@@ -1,0 +1,4 @@
+# API package
+
+Handlers return plain objects, never framework responses.
+Keep each handler under 40 lines.

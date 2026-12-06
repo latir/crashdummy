@@ -1,0 +1,117 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { run } from '../src/main.js';
+import {
+  FIXTURE_LOADS,
+  FIXTURES,
+  SUFFIX,
+  fixtureNames,
+  listFiles,
+  materialize,
+  readExpected,
+} from './helpers/fixtures.js';
+
+const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
+
+// File names an agent tool would load. Used to check the expected lists are complete.
+const AGENT_FILE =
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$/;
+
+// Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
+// on-demand). Their targets are agent files too, so the completeness check must see them.
+function linkedMarkdown(dir: string, file: string): string[] {
+  const text = readFileSync(join(dir, file), 'utf8');
+  const out: string[] = [];
+  for (const m of text.matchAll(/\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g)) {
+    const target = m[1]!;
+    if (/^[a-z]+:/i.test(target) || target.startsWith('/')) continue;
+    const rel = normalize(join(dirname(file), target))
+      .split('\\')
+      .join('/');
+    if (!rel.startsWith('..') && existsSync(join(dir, rel))) out.push(rel);
+  }
+  return out;
+}
+
+test('the five fixtures from CD-27 exist', () => {
+  expect(fixtureNames()).toEqual(NAMES);
+});
+
+test('committed fixture files are inert: everything but a README carries the suffix', () => {
+  for (const name of NAMES) {
+    for (const file of listFiles(join(FIXTURES, name))) {
+      if (file === 'README.md') continue;
+      expect(file.endsWith(SUFFIX), `${name}/${file}`).toBe(true);
+    }
+  }
+});
+
+describe.each(NAMES)('fixture %s', (name) => {
+  const expected = readExpected(name);
+  const dir = materialize(name);
+
+  test('materializes with real filenames and no README', () => {
+    const files = listFiles(dir);
+    expect(files).not.toContain('README.md');
+    expect(files.some((f) => f.endsWith(SUFFIX))).toBe(false);
+  });
+
+  test('expected files exist, are sorted and use a known load type', () => {
+    const paths = expected.files.map((f) => f.path);
+    expect(paths).toEqual([...paths].sort());
+    for (const p of paths) expect(existsSync(join(dir, p)), p).toBe(true);
+    for (const f of expected.files) expect(FIXTURE_LOADS, f.path).toContain(f.load);
+  });
+
+  test('every agent-facing file in the fixture, including linked markdown, is listed as expected', () => {
+    const direct = listFiles(dir).filter((f) => AGENT_FILE.test(f));
+    const found = new Set([...direct, ...direct.flatMap((f) => linkedMarkdown(dir, f))]);
+    const listed = new Set(expected.files.map((f) => f.path));
+    for (const f of found) expect(listed.has(f), f).toBe(true);
+  });
+
+  test('expected findings point at a real line containing their text', () => {
+    for (const f of expected.findings) {
+      const lines = readFileSync(join(dir, f.file), 'utf8').split('\n');
+      expect(lines[f.line - 1], `${f.file}:${f.line}`).toContain(f.text);
+    }
+  });
+
+  test('the bin runs on it and exits 0', async () => {
+    let out = '';
+    const code = await run(['--format', 'json'], {
+      cwd: dir,
+      stdout: (t) => (out += t),
+      stderr: () => {},
+    });
+    expect(code).toBe(0);
+    expect(JSON.parse(out).version).toBe(1);
+    // TODO(check tickets): assert the report matches `expected` once the checks exist.
+  });
+});
+
+test('expected blocks agree with the fixtures they describe', () => {
+  expect(readExpected('empty')).toEqual({ files: [], findings: [], score: null });
+  expect(readExpected('clean').findings).toEqual([]);
+  expect(readExpected('mixed-harness').findings).toEqual([]);
+  expect(
+    readExpected('mixed-harness')
+      .files.filter((f) => f.load === 'conditional')
+      .map((f) => f.path),
+  ).toEqual(['.cursor/rules/ts-files.mdc', 'packages/api/AGENTS.md']);
+  expect(
+    readExpected('stale')
+      .findings.map((f) => f.rule)
+      .sort(),
+  ).toEqual(['stale/missing-path', 'stale/missing-script', 'stale/missing-symbol']);
+  expect(readExpected('duplicated').findings).toHaveLength(2);
+});
+
+test('linked markdown targets are found, so dropping one from a README fails', () => {
+  const skill = materialize('mixed-harness');
+  expect(linkedMarkdown(skill, '.claude/skills/release/SKILL.md')).toEqual([
+    '.claude/skills/release/reference/checklist.md',
+  ]);
+  expect(linkedMarkdown(materialize('stale'), 'AGENTS.md')).toEqual(['docs/architecture.md']);
+});

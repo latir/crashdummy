@@ -1,0 +1,14 @@
+---
+description: Testing rules
+alwaysApply: true
+---
+
+## Testing
+
+Write a failing test before the fix. Run the full suite before committing.
+Do not skip tests to make the build green: fix the underlying cause.
+Keep each test small and name it after the behaviour it checks.
+
+## Commits
+
+Use conventional commit messages.

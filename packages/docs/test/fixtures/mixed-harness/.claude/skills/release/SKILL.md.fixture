@@ -1,0 +1,8 @@
+---
+name: release
+description: Cut a release. Use when asked to publish a new version.
+---
+
+# Release
+
+Follow [the checklist](reference/checklist.md) step by step.
