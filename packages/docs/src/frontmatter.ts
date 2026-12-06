@@ -77,7 +77,7 @@ export function parseFrontmatter(block: string): Frontmatter {
       continue;
     }
     // A plain scalar may continue on indented lines (folded into one line).
-    const continuation = block.map((l) => l.trim()).filter((l) => l !== '');
+    const continuation = block.map((l) => stripPlainComment(l).trim()).filter((l) => l !== '');
     const quoted = raw.startsWith('"') || raw.startsWith("'");
     out[key] = scalar(quoted ? raw : [raw, ...continuation].join(' '));
   }
@@ -110,10 +110,12 @@ function splitInlineList(inner: string): string[] {
   const items: string[] = [];
   let current = '';
   let quote: string | null = null;
-  for (const ch of inner) {
+  for (let i = 0; i < inner.length; i++) {
+    const ch = inner[i]!;
     if (quote) {
       current += ch;
-      if (ch === quote) quote = null;
+      if (quote === '"' && ch === '\\' && i + 1 < inner.length) current += inner[++i];
+      else if (ch === quote) quote = null; // `''` closes and reopens: same text
     } else if (ch === '"' || ch === "'") {
       quote = ch;
       current += ch;
@@ -126,20 +128,38 @@ function splitInlineList(inner: string): string[] {
   return items.map(scalarString);
 }
 
-/** A `#` comment after a value, outside quotes. */
-function stripComment(value: string): string {
-  let quote: string | null = null;
-  for (let i = 0; i < value.length; i++) {
-    const ch = value[i]!;
-    if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      if (i === 0 || /\s/.test(value[i - 1]!)) quote = ch;
-    } else if (ch === '#' && (i === 0 || /\s/.test(value[i - 1]!))) {
-      return value.slice(0, i);
+/**
+ * Index of the quote that closes the quoted scalar opening at `start`, or -1. Skips `\x`
+ * escapes in double quotes and `''` in single quotes.
+ */
+function quotedEnd(value: string, start: number): number {
+  const q = value[start];
+  for (let i = start + 1; i < value.length; i++) {
+    const ch = value[i];
+    if (q === '"' && ch === '\\') i++;
+    else if (ch === q) {
+      if (q === "'" && value[i + 1] === "'") i++;
+      else return i;
     }
   }
+  return -1;
+}
+
+/** A `#` comment in plain text: a `#` at the start or after whitespace, to the end. */
+function stripPlainComment(value: string, from = 0): string {
+  for (let i = from; i < value.length; i++) {
+    if (value[i] === '#' && (i === 0 || /\s/.test(value[i - 1]!))) return value.slice(0, i);
+  }
   return value;
+}
+
+/** A `#` comment after a value; a value that starts quoted is skipped up to its closing quote. */
+function stripComment(value: string): string {
+  const start = value.length - value.trimStart().length;
+  const q = value[start];
+  if (q !== '"' && q !== "'") return stripPlainComment(value);
+  const end = quotedEnd(value, start);
+  return end === -1 ? value : stripPlainComment(value, end + 1);
 }
 
 function foldBlock(lines: readonly string[], folded: boolean, chomp: string): string {

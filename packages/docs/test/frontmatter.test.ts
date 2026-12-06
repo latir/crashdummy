@@ -68,6 +68,32 @@ describe('frontmatter reader', () => {
     expect(fm('metadata:\n  owner: x\n  team: y\nname: r')).toEqual({ name: 'r' });
   });
 
+  test('comments on plain-scalar continuation lines are dropped, not in block scalars', () => {
+    expect(fm('alwaysApply: true\n  # always on, see docs\nnext: x')).toEqual({
+      alwaysApply: true,
+      next: 'x',
+    });
+    expect(fm('disable-model-invocation: true\n    # manual only')).toEqual({
+      'disable-model-invocation': true,
+    });
+    expect(fm('description: Cut a release\n  when asked # trailing\n  # whole line')).toEqual({
+      description: 'Cut a release when asked',
+    });
+    expect(fm('description: |\n  keep # this\n  # and this')).toEqual({
+      description: 'keep # this\n# and this\n',
+    });
+  });
+
+  test('escaped quotes do not end a quoted scalar', () => {
+    expect(fm(`description: 'It''s # important' # note`)).toEqual({
+      description: "It's # important",
+    });
+    expect(fm(`description: "say \\"hi # there\\"" # note`)).toEqual({
+      description: 'say "hi # there"',
+    });
+    expect(fm(`paths: ['it''s, here', "a\\", b"]`)).toEqual({ paths: ["it's, here", 'a", b'] });
+  });
+
   test('CRLF line endings and a byte order mark', () => {
     expect(readFrontmatter('﻿---\r\nalwaysApply: true\r\nglobs: "*.ts"\r\n---\r\nbody')).toEqual({
       alwaysApply: true,
