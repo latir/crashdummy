@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { REPORT_FORMATS, painter, stableJson, useColor } from '../src/index.js';
+import {
+  AGENT_MAX_LINES,
+  REPORT_FORMATS,
+  capLines,
+  painter,
+  stableJson,
+  useColor,
+} from '../src/index.js';
 
 describe('useColor', () => {
   test('colour only on a TTY without NO_COLOR', () => {
@@ -29,6 +36,26 @@ describe('painter', () => {
 
 test('stableJson keeps key order and a two-space indent', () => {
   expect(stableJson({ b: 1, a: [2] })).toBe('{\n  "b": 1,\n  "a": [\n    2\n  ]\n}');
+});
+
+describe('capLines', () => {
+  const lines = (n: number) => Array.from({ length: n }, (_, i) => `line ${i + 1}`);
+  const more = (hidden: number) => `${hidden} more`;
+
+  test('leaves a report within the cap unchanged', () => {
+    expect(capLines(lines(AGENT_MAX_LINES), more)).toEqual(lines(AGENT_MAX_LINES));
+  });
+
+  test('cuts a long report to the cap, ending with what was hidden', () => {
+    const out = capLines(lines(30), more);
+    expect(out).toHaveLength(AGENT_MAX_LINES);
+    expect(out[AGENT_MAX_LINES - 2]).toBe('line 24');
+    expect(out.at(-1)).toBe('6 more');
+  });
+
+  test('takes a smaller cap', () => {
+    expect(capLines(lines(5), more, 3)).toEqual(['line 1', 'line 2', '3 more']);
+  });
 });
 
 test('the formats both CLIs accept', () => {

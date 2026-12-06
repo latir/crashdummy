@@ -27,5 +27,5 @@ export {
 } from './parse/ast.js';
 export { REPORT_FORMATS, type ReportFormat } from './report/format.js';
 export { painter, useColor, type Painter } from './report/color.js';
-export { AGENT_MAX_LINES } from './report/agent.js';
+export { AGENT_MAX_LINES, capLines } from './report/agent.js';
 export { stableJson } from './report/json.js';
