@@ -8,7 +8,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import { readFrontmatter, type Frontmatter } from './frontmatter.js';
 import { findImports, findMarkdownLinks } from './references.js';
-import { REGISTRY, applyEntry, entryMatches, type RegistryEntry } from './registry.js';
+import { REGISTRY, applyEntry, entryClaims, entryMatches, type RegistryEntry } from './registry.js';
 import { moreExpensive, type AgentFile, type LoadType } from './report.js';
 import { estimateTokens } from './tokens.js';
 
@@ -161,7 +161,8 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   // 1. Registry matches.
   for (const path of files) {
     for (const entry of REGISTRY) {
-      if (!entryMatches(entry, path)) continue;
+      // Claimed before read: an unclaimed file is never read, so it cannot stop the run.
+      if (!entryMatches(entry, path) || !entryClaims(entry, path, isFile)) continue;
       const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path));
       if (!hit) continue;
       merge(path, hit.load, [entry.id], entry.provisional === true);

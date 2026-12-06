@@ -226,6 +226,20 @@ export function skillDir(path: string): string | null {
 }
 
 /**
+ * Whether an entry claims a file it matches, from paths alone, so it is decided before the file
+ * is read: a skill entry claims only files in a `.claude/skills/<name>/` folder with a `SKILL.md`.
+ */
+export function entryClaims(
+  entry: RegistryEntry,
+  path: string,
+  isFile: (path: string) => boolean,
+): boolean {
+  if (entry.load.kind !== 'skill') return true;
+  const dir = skillDir(path);
+  return dir !== null && isFile(`${dir}/SKILL.md`);
+}
+
+/**
  * Apply an entry's load rule to a file it matches. Returns null when the entry does not claim
  * the file after all (a file in a `.claude/skills/<name>/` folder without a `SKILL.md`).
  * `isFile` tells whether a root-relative path is a discovered file. `text` is the file's text,
@@ -249,8 +263,8 @@ export function applyEntry(
       return { load: hit ? hit.load : rule.otherwise };
     }
     case 'skill': {
-      const dir = skillDir(path);
-      if (dir === null || !isFile(`${dir}/SKILL.md`)) return null;
+      if (!entryClaims(entry, path, isFile)) return null;
+      const dir = skillDir(path)!;
       if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
       const own = frontmatter.description;
       const description = typeof own === 'string' && own !== '' ? own : firstParagraph(text);
