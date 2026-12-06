@@ -64,6 +64,18 @@ describe('capLines', () => {
   test('takes a smaller cap', () => {
     expect(capLines(lines(5), more, 3)).toEqual(['line 1', 'line 2', '3 more']);
   });
+
+  test('a cap of one keeps only the summary line', () => {
+    expect(capLines(lines(5), more, 1)).toEqual(['5 more']);
+  });
+
+  test('rejects a cap that is not a positive integer', () => {
+    for (const max of [0, -1, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => capLines(lines(5), more, max), String(max)).toThrow(RangeError);
+    }
+    // even when the input already fits
+    expect(() => capLines([], more, 0)).toThrow(RangeError);
+  });
 });
 
 test('the formats both CLIs accept', () => {
