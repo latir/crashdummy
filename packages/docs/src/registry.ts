@@ -1,0 +1,257 @@
+/**
+ * The harness registry (spec §3): which paths are agent files and how each harness loads them.
+ * It is data: adding a harness is adding an entry to `REGISTRY`, not changing discovery.
+ */
+import type { Frontmatter } from './frontmatter.js';
+import type { LoadType } from './report.js';
+
+/** One frontmatter test of a `frontmatter` load rule. The first case that holds wins. */
+export interface FrontmatterCase {
+  key: string;
+  /**
+   * `true`: the value is the boolean `true`.
+   * `set`: a non-empty string or a non-empty list.
+   * `oneOf`: the value, or any comma-separated part or list item of it, is one of these.
+   */
+  test: 'true' | 'set' | { oneOf: readonly string[] };
+  load: LoadType;
+}
+
+export type LoadRule =
+  /** The same load for every matched file. */
+  | { kind: 'fixed'; load: LoadType }
+  /** `always` for the listed root paths, `conditional` (its subtree) anywhere else. */
+  | { kind: 'root-or-nested'; root: readonly string[] }
+  /** Decided by frontmatter cases, in order; `otherwise` when none holds. */
+  | { kind: 'frontmatter'; cases: readonly FrontmatterCase[]; otherwise: LoadType }
+  /**
+   * A skill folder (`<dir>/.claude/skills/<name>/`, only when it holds a `SKILL.md`). Every file
+   * in it is on-demand. `SKILL.md`'s description is loaded always at the root, conditional
+   * below it, and never with `disable-model-invocation: true`.
+   */
+  | { kind: 'skill' };
+
+export interface RegistryEntry {
+  /** Stable id, reported in `AgentFile.harnesses`. */
+  id: string;
+  /** Globs relative to the report root: `**` any depth, `*` within one path segment. */
+  paths: readonly string[];
+  load: LoadRule;
+  /** Its files follow `@path` imports (spec §3). */
+  imports?: true;
+  /** Loading rule not yet verified against the harness's docs or real repos (spec §3, §14.1). */
+  provisional?: true;
+  /** The doc the loading rule comes from. */
+  source: string;
+}
+
+export const REGISTRY: readonly RegistryEntry[] = [
+  {
+    // https://agents.md/ (nearest AGENTS.md applies to its subtree)
+    id: 'agents-md',
+    paths: ['**/AGENTS.md'],
+    load: { kind: 'root-or-nested', root: ['AGENTS.md'] },
+    source: 'https://agents.md/',
+  },
+  {
+    // https://code.claude.com/docs/en/memory (project memory, nested CLAUDE.md, @imports)
+    id: 'claude-md',
+    paths: ['**/CLAUDE.md', '**/.claude/CLAUDE.md'],
+    load: { kind: 'root-or-nested', root: ['CLAUDE.md', '.claude/CLAUDE.md'] },
+    imports: true,
+    source: 'https://code.claude.com/docs/en/memory',
+  },
+  {
+    // https://code.claude.com/docs/en/memory (".claude/rules/", path-specific rules)
+    id: 'claude-rules',
+    paths: ['.claude/rules/**/*.md'],
+    load: {
+      kind: 'frontmatter',
+      cases: [{ key: 'paths', test: 'set', load: 'conditional' }],
+      otherwise: 'always',
+    },
+    source: 'https://code.claude.com/docs/en/memory',
+  },
+  {
+    // https://code.claude.com/docs/en/skills (description in context, body loaded on use)
+    id: 'claude-skills',
+    paths: ['**/.claude/skills/*/**'],
+    load: { kind: 'skill' },
+    source: 'https://code.claude.com/docs/en/skills',
+  },
+  {
+    // https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
+    // Nested files: the docs disagree on when they load (spec §14.3); treated as conditional.
+    id: 'gemini-md',
+    paths: ['**/GEMINI.md'],
+    load: { kind: 'root-or-nested', root: ['GEMINI.md'] },
+    imports: true,
+    source: 'https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md',
+  },
+  {
+    // https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
+    id: 'copilot',
+    paths: ['.github/copilot-instructions.md'],
+    load: { kind: 'fixed', load: 'always' },
+    source:
+      'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
+  },
+  {
+    // https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
+    // ("path-specific custom instructions"). Without `applyTo` a file is not applied
+    // automatically, only when attached by hand: on-demand.
+    id: 'copilot-instructions',
+    paths: ['.github/instructions/**/*.instructions.md'],
+    load: {
+      kind: 'frontmatter',
+      cases: [
+        { key: 'applyTo', test: { oneOf: ['**', '**/*'] }, load: 'always' },
+        { key: 'applyTo', test: 'set', load: 'conditional' },
+      ],
+      otherwise: 'on-demand',
+    },
+    source:
+      'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
+  },
+  {
+    // https://docs.cursor.com/context/rules (legacy .cursorrules); unverified, see spec §14.1
+    id: 'cursor-legacy',
+    paths: ['.cursorrules'],
+    load: { kind: 'fixed', load: 'always' },
+    provisional: true,
+    source: 'https://docs.cursor.com/context/rules',
+  },
+  {
+    // https://docs.cursor.com/context/rules (rule types: Always, Auto Attached, Agent Requested,
+    // Manual); unverified, see spec §14.1
+    id: 'cursor-rules',
+    paths: ['.cursor/rules/**/*.mdc'],
+    load: {
+      kind: 'frontmatter',
+      cases: [
+        { key: 'alwaysApply', test: 'true', load: 'always' },
+        { key: 'globs', test: 'set', load: 'conditional' },
+      ],
+      otherwise: 'on-demand',
+    },
+    provisional: true,
+    source: 'https://docs.cursor.com/context/rules',
+  },
+  {
+    // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,
+    // see spec §14.1
+    id: 'windsurf-legacy',
+    paths: ['.windsurfrules'],
+    load: { kind: 'fixed', load: 'always' },
+    provisional: true,
+    source: 'https://docs.windsurf.com/windsurf/cascade/memories',
+  },
+  {
+    // https://docs.windsurf.com/windsurf/cascade/memories (rule activation modes); unverified,
+    // see spec §14.1. No or an unknown `trigger` is not specified: counted as always, so the
+    // cost is never understated (spec §4).
+    id: 'windsurf-rules',
+    paths: ['.windsurf/rules/*.md'],
+    load: {
+      kind: 'frontmatter',
+      cases: [
+        { key: 'trigger', test: { oneOf: ['always_on'] }, load: 'always' },
+        { key: 'trigger', test: { oneOf: ['glob'] }, load: 'conditional' },
+        { key: 'trigger', test: { oneOf: ['model_decision', 'manual'] }, load: 'on-demand' },
+      ],
+      otherwise: 'always',
+    },
+    provisional: true,
+    source: 'https://docs.windsurf.com/windsurf/cascade/memories',
+  },
+];
+
+/** A glob as a regex over a root-relative path: `**` spans segments, `*` stays inside one. */
+export function globToRegExp(glob: string): RegExp {
+  let re = '';
+  for (let i = 0; i < glob.length; i++) {
+    const ch = glob[i]!;
+    if (glob.startsWith('**/', i)) {
+      re += '(?:.*/)?';
+      i += 2;
+    } else if (glob.startsWith('**', i)) {
+      re += '.*';
+      i += 1;
+    } else if (ch === '*') re += '[^/]*';
+    else if (ch === '?') re += '[^/]';
+    else re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+}
+
+const compiled = new Map<string, RegExp>();
+function matcher(glob: string): RegExp {
+  let re = compiled.get(glob);
+  if (!re) compiled.set(glob, (re = globToRegExp(glob)));
+  return re;
+}
+
+export function entryMatches(entry: RegistryEntry, path: string): boolean {
+  return entry.paths.some((glob) => matcher(glob).test(path));
+}
+
+function caseHolds(test: FrontmatterCase['test'], value: Frontmatter[string] | undefined): boolean {
+  if (value === undefined) return false;
+  if (test === 'true') return value === true;
+  const parts = (Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [])
+    .map((p) => p.trim())
+    .filter((p) => p !== '');
+  if (test === 'set') return parts.length > 0;
+  return parts.some((p) => test.oneOf.includes(p));
+}
+
+/** What an entry says about one matched file. */
+export interface EntryLoad {
+  load: LoadType;
+  /** Skills only: the description's load; absent when it is never loaded. */
+  descriptionLoad?: 'always' | 'conditional';
+  /** Skills only: the description text. */
+  description?: string;
+}
+
+/** The skill folder a path belongs to (`<dir>/.claude/skills/<name>`), or null. */
+export function skillDir(path: string): string | null {
+  const m = /^((?:.*\/)?\.claude\/skills\/[^/]+)\//.exec(path);
+  return m ? m[1]! : null;
+}
+
+/**
+ * Apply an entry's load rule to a file it matches. Returns null when the entry does not claim
+ * the file after all (a file in a `.claude/skills/<name>/` folder without a `SKILL.md`).
+ * `isFile` tells whether a root-relative path is a discovered file.
+ */
+export function applyEntry(
+  entry: RegistryEntry,
+  path: string,
+  frontmatter: Frontmatter,
+  isFile: (path: string) => boolean,
+): EntryLoad | null {
+  const rule = entry.load;
+  switch (rule.kind) {
+    case 'fixed':
+      return { load: rule.load };
+    case 'root-or-nested':
+      return { load: rule.root.includes(path) ? 'always' : 'conditional' };
+    case 'frontmatter': {
+      const hit = rule.cases.find((c) => caseHolds(c.test, frontmatter[c.key]));
+      return { load: hit ? hit.load : rule.otherwise };
+    }
+    case 'skill': {
+      const dir = skillDir(path);
+      if (dir === null || !isFile(`${dir}/SKILL.md`)) return null;
+      if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
+      const description =
+        typeof frontmatter.description === 'string' ? frontmatter.description : '';
+      if (frontmatter['disable-model-invocation'] === true) {
+        return { load: 'on-demand', description };
+      }
+      const atRoot = dir.startsWith('.claude/skills/');
+      return { load: 'on-demand', descriptionLoad: atRoot ? 'always' : 'conditional', description };
+    }
+  }
+}
