@@ -1,23 +1,44 @@
 /**
- * The report every docs check adds to. Kept in its own module: later tickets extend these
- * types (new finding kinds, new totals) without touching the CLI or the formatters.
+ * The report every docs check adds to (spec §2, docs/crashdummy-docs/spec.md). Kept in its own
+ * module: later tickets extend these types (new finding kinds, new totals) without touching the
+ * CLI or the formatters.
  */
 
-/** `always`: loaded on every run. `on-demand`: loaded only when the agent reaches for it. */
-export type LoadType = 'always' | 'on-demand';
+/**
+ * When an agent file's text enters the agent's context (spec §4, ADR 0002).
+ * `always`: every session. `conditional`: only when the agent works in a matching part of the
+ * repo (a subtree or a glob). `on-demand`: only when the agent or user chooses to open it.
+ */
+export type LoadType = 'always' | 'conditional' | 'on-demand';
+
+/** Most expensive first: when harnesses disagree about a file, the earlier one wins. */
+export const LOAD_ORDER: readonly LoadType[] = ['always', 'conditional', 'on-demand'];
+
+/** The more expensive of two load types (spec §4). */
+export function moreExpensive(a: LoadType, b: LoadType): LoadType {
+  return LOAD_ORDER.indexOf(a) <= LOAD_ORDER.indexOf(b) ? a : b;
+}
 
 export type Severity = 'info' | 'warn' | 'error';
 
-/** One agent-facing text file found under the root. */
+/** One agent file found under the report root. */
 export interface AgentFile {
   /** Path relative to the report root, with forward slashes. */
   path: string;
-  /** Which agent tool's convention matched it, for example `agents-md` or `cursor-rules`. */
-  harness: string;
+  /** Registry entry ids that matched it, sorted. */
+  harnesses: string[];
+  /** Most expensive load across the harnesses that matched. */
   load: LoadType;
+  /** Size on disk. */
   bytes: number;
-  /** Approximate tokens. */
+  /** Estimated tokens of the whole file (an estimate, never an exact count). */
   tokens: number;
+  /** Skills only: estimated tokens of the frontmatter description. */
+  descriptionTokens?: number;
+  /** Skills only: when the description is loaded; absent when it is never loaded. */
+  descriptionLoad?: 'always' | 'conditional';
+  /** The loading rule that matched it is not yet verified (spec §3). */
+  provisional?: true;
 }
 
 export interface Finding {
@@ -29,20 +50,34 @@ export interface Finding {
   /** 1-based line, when the finding points at one. */
   line?: number;
   message: string;
+  /** The reference text, for example `src/loader.ts`. */
+  ref?: string;
+  /** The other copy, for duplicates. */
+  related?: { file: string; line: number };
+  /** Dead tokens of this finding's own text alone (spec §8); may overlap other findings. */
+  deadTokens?: number;
 }
 
 export interface DocsReport {
-  /** Bumped on a breaking change to this shape. */
+  /** Bumped on a breaking change to this shape, once published. */
   version: 1;
   /** The path that was audited, as given on the command line. */
   root: string;
+  /** Sorted by path. */
   files: AgentFile[];
+  /** Sorted by file, line, rule. */
   findings: Finding[];
-  /** Context-efficiency out of 100, or null when there is nothing to score. Null is not 0. */
+  /** Share of always-loaded tokens that are live, out of 100, or null when nothing is always loaded. */
   score: number | null;
   totals: {
+    /** Includes skill descriptions whose `descriptionLoad` is `always`. */
     alwaysLoadedTokens: number;
+    /** Includes skill descriptions whose `descriptionLoad` is `conditional`. */
+    conditionalTokens: number;
+    /** Includes skill bodies. */
     onDemandTokens: number;
+    /** Sum of per-file dead tokens (spec §8); never more than `alwaysLoadedTokens`. */
+    deadTokens: number;
   };
 }
 
@@ -53,6 +88,33 @@ export function emptyReport(root: string): DocsReport {
     files: [],
     findings: [],
     score: null,
-    totals: { alwaysLoadedTokens: 0, onDemandTokens: 0 },
+    totals: { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 },
   };
+}
+
+/**
+ * Totals as far as discovery knows them (spec §2, §4). A skill's file tokens count by its
+ * `load`; its description counts by `descriptionLoad`, and nowhere when that is absent.
+ * Dead tokens stay 0 until the stale and duplicate checks exist.
+ */
+export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
+  const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
+  const add = (load: LoadType, tokens: number) => {
+    if (load === 'always') totals.alwaysLoadedTokens += tokens;
+    else if (load === 'conditional') totals.conditionalTokens += tokens;
+    else totals.onDemandTokens += tokens;
+  };
+  for (const file of files) {
+    add(file.load, file.tokens);
+    if (file.descriptionLoad && file.descriptionTokens) {
+      add(file.descriptionLoad, file.descriptionTokens);
+    }
+  }
+  return totals;
+}
+
+/** The report for a set of discovered files. Score stays null until CD-33. */
+export function buildReport(root: string, files: readonly AgentFile[]): DocsReport {
+  const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return { ...emptyReport(root), files: sorted, totals: totalsOf(sorted) };
 }
