@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
 import {
+  FIXTURE_LOADS,
   FIXTURES,
   SUFFIX,
   fixtureNames,
@@ -40,10 +41,11 @@ describe.each(NAMES)('fixture %s', (name) => {
     expect(files.some((f) => f.endsWith(SUFFIX))).toBe(false);
   });
 
-  test('expected files exist and are sorted', () => {
+  test('expected files exist, are sorted and use a known load type', () => {
     const paths = expected.files.map((f) => f.path);
     expect(paths).toEqual([...paths].sort());
     for (const p of paths) expect(existsSync(join(dir, p)), p).toBe(true);
+    for (const f of expected.files) expect(FIXTURE_LOADS, f.path).toContain(f.load);
   });
 
   test('every agent-facing file in the fixture is listed as expected', () => {
@@ -76,6 +78,11 @@ test('expected blocks agree with the fixtures they describe', () => {
   expect(readExpected('empty')).toEqual({ files: [], findings: [], score: null });
   expect(readExpected('clean').findings).toEqual([]);
   expect(readExpected('mixed-harness').findings).toEqual([]);
+  expect(
+    readExpected('mixed-harness')
+      .files.filter((f) => f.load === 'conditional')
+      .map((f) => f.path),
+  ).toEqual(['.cursor/rules/ts-files.mdc', 'packages/api/AGENTS.md']);
   expect(
     readExpected('stale')
       .findings.map((f) => f.rule)

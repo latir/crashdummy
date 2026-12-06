@@ -12,13 +12,18 @@
 | 8 | symbol `loadConfig` | no: nothing exports it |
 | 9 | link `docs/architecture.md` | yes |
 
+`docs/architecture.md` is an agent file too: a relative markdown link to a `.md` file makes its target on-demand.
+
 Exactly three findings, none for the valid references. Precision matters more than recall: a valid reference must never be flagged.
 
 ## Expected
 
 ```json
 {
-  "files": [{ "path": "AGENTS.md", "load": "always" }],
+  "files": [
+    { "path": "AGENTS.md", "load": "always" },
+    { "path": "docs/architecture.md", "load": "on-demand" }
+  ],
   "findings": [
     { "rule": "stale/missing-script", "file": "AGENTS.md", "line": 4, "text": "pnpm lint" },
     { "rule": "stale/missing-path", "file": "AGENTS.md", "line": 6, "text": "src/loader.ts" },

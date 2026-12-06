@@ -15,7 +15,9 @@ import { afterAll } from 'vitest';
 export const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 export const SUFFIX = '.fixture';
 
-export type FixtureLoad = 'always' | 'on-demand';
+/** Load types from the spec (docs/crashdummy-docs/spec.md §4). */
+export type FixtureLoad = 'always' | 'conditional' | 'on-demand';
+export const FIXTURE_LOADS: readonly FixtureLoad[] = ['always', 'conditional', 'on-demand'];
 
 export interface Expected {
   files: { path: string; load: FixtureLoad }[];
