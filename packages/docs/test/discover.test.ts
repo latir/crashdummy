@@ -483,6 +483,40 @@ test('symlinked files are read, symlinked directories are not followed', () => {
   });
 });
 
+test('symlinks whose real path is outside the root are never read', () => {
+  const outer = tree({ 'secret.md': '# secret', 'dir/CLAUDE.md': '# c', 'root/AGENTS.md': '# a' });
+  const root = join(outer, 'root');
+  writeFileSync(join(root, 'GEMINI.md'), '@notes.md [s](secret-link.md)');
+  symlinkSync(join(outer, 'secret.md'), join(root, 'CLAUDE.md'));
+  symlinkSync(join(outer, 'secret.md'), join(root, 'notes.md'));
+  symlinkSync(join(outer, 'secret.md'), join(root, 'secret-link.md'));
+  symlinkSync(join(outer, 'dir'), join(root, 'linked'));
+  expect(walk(root, noGit)).toEqual(['AGENTS.md', 'GEMINI.md']);
+  expect(loads(root)).toEqual({ 'AGENTS.md': 'always', 'GEMINI.md': 'always' });
+});
+
+test('the skip list does not apply inside harness config directories', () => {
+  const dir = tree({
+    '.claude/skills/build/SKILL.md': fm('description: Build it.'),
+    '.claude/skills/build/dist/notes.md': '# n',
+    'pkg/.claude/skills/coverage/SKILL.md': fm('description: Cover it.'),
+    '.cursor/rules/fixtures/a.mdc': fm('alwaysApply: true'),
+    '.github/instructions/dist/a.instructions.md': fm('applyTo: "**/*.ts"'),
+    '.windsurf/rules/build.md': fm('trigger: always_on'),
+    '.claude/skills/build/node_modules/x/SKILL.md': '# never',
+    '.claude/skills/build/.git/HEAD.md': '# never',
+    'build/CLAUDE.md': '# skipped',
+  });
+  expect(loads(dir)).toEqual({
+    '.claude/skills/build/SKILL.md': 'on-demand',
+    '.claude/skills/build/dist/notes.md': 'on-demand',
+    '.cursor/rules/fixtures/a.mdc': 'always',
+    '.github/instructions/dist/a.instructions.md': 'conditional',
+    '.windsurf/rules/build.md': 'always',
+    'pkg/.claude/skills/coverage/SKILL.md': 'on-demand',
+  });
+});
+
 test('totals: each file by load, skill descriptions by descriptionLoad', () => {
   const dir = tree({
     'AGENTS.md': 'a'.repeat(40),

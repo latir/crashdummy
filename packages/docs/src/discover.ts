@@ -4,7 +4,7 @@
  * expensive across the harnesses that read it (spec §4). Reads only: it never writes.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import { readFrontmatter, type Frontmatter } from './frontmatter.js';
 import { findImports, findMarkdownLinks } from './references.js';
@@ -12,7 +12,7 @@ import { REGISTRY, applyEntry, entryMatches, type RegistryEntry } from './regist
 import { moreExpensive, type AgentFile, type LoadType } from './report.js';
 import { estimateTokens } from './tokens.js';
 
-/** Directory names discovery never enters, at any depth (spec §3). */
+/** Directory names discovery does not enter, at any depth outside `HARNESS_DIRS` (spec §3). */
 export const SKIP_DIRS: ReadonlySet<string> = new Set([
   '.git',
   'node_modules',
@@ -20,6 +20,18 @@ export const SKIP_DIRS: ReadonlySet<string> = new Set([
   'build',
   'coverage',
   'fixtures',
+]);
+/** Skipped even inside harness config directories. */
+export const ALWAYS_SKIP_DIRS: ReadonlySet<string> = new Set(['.git', 'node_modules']);
+/**
+ * Harness config directories, at any depth: inside them only `ALWAYS_SKIP_DIRS` apply, so a
+ * skill named `build` is still found.
+ */
+export const HARNESS_DIRS: ReadonlySet<string> = new Set([
+  '.claude',
+  '.cursor',
+  '.github',
+  '.windsurf',
 ]);
 /** Committed fixture files carry this suffix and are never agent files (ADR 0005). */
 export const SKIP_SUFFIX = '.fixture';
@@ -63,28 +75,36 @@ function gitIgnored(root: string, git: GitRunner): ReadonlySet<string> {
 /** Every file under `root` that discovery may consider, relative to it, sorted. */
 export function walk(root: string, options: DiscoverOptions = {}): string[] {
   const ignored = gitIgnored(root, options.git ?? runGit);
+  const realRoot = realpathSync(root);
   const files: string[] = [];
-  const visit = (rel: string) => {
+  const visit = (rel: string, inHarnessDir: boolean) => {
     const entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
       let isFile = entry.isFile();
       if (entry.isSymbolicLink()) {
-        // Symlinked files are read; symlinked directories are not followed (no loops).
+        // Symlinked files are read when their real path is inside the root; symlinked
+        // directories are not followed (no loops, never out of the root).
         try {
+          const real = relative(realRoot, realpathSync(join(root, path)));
+          if (real === '' || real.startsWith('..') || isAbsolute(real)) continue;
           isFile = statSync(join(root, path)).isFile();
         } catch {
           continue; // a broken link
         }
       } else if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !ignored.has(`${path}/`)) visit(path);
+        const skipped =
+          ALWAYS_SKIP_DIRS.has(entry.name) || (!inHarnessDir && SKIP_DIRS.has(entry.name));
+        if (!skipped && !ignored.has(`${path}/`)) {
+          visit(path, inHarnessDir || HARNESS_DIRS.has(entry.name));
+        }
         continue;
       }
       if (isFile && !entry.name.endsWith(SKIP_SUFFIX) && !ignored.has(path)) files.push(path);
     }
   };
-  visit('');
+  visit('', false);
   return files;
 }
 
