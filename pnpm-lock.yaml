@@ -50,7 +50,15 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
-  packages/docs: {}
+  packages/docs:
+    dependencies:
+      oxc-parser:
+        specifier: ^0.159.0
+        version: 0.159.0
+    devDependencies:
+      '@crashdummy/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared:
     dependencies:
