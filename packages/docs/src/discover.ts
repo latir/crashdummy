@@ -1,0 +1,225 @@
+/**
+ * Discovery (spec §3): walk the report root, match paths against the harness registry, follow
+ * `@path` imports and relative markdown links, and give each agent file one load type, the most
+ * expensive across the harnesses that read it (spec §4). Reads only: it never writes.
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { isAbsolute, join, posix, relative, sep } from 'node:path';
+import { readFrontmatter, type Frontmatter } from './frontmatter.js';
+import { findImports, findMarkdownLinks } from './references.js';
+import { REGISTRY, applyEntry, entryMatches, type RegistryEntry } from './registry.js';
+import { moreExpensive, type AgentFile, type LoadType } from './report.js';
+import { estimateTokens } from './tokens.js';
+
+/** Directory names discovery never enters, at any depth (spec §3). */
+export const SKIP_DIRS: ReadonlySet<string> = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'build',
+  'coverage',
+  'fixtures',
+]);
+/** Committed fixture files carry this suffix and are never agent files (ADR 0005). */
+export const SKIP_SUFFIX = '.fixture';
+
+/** `@path` imports are followed this many levels deep (spec §3). */
+export const MAX_IMPORT_DEPTH = 4;
+
+/**
+ * Runs `git` with `args` in `cwd` and returns stdout, or null when git is missing or fails
+ * (for example outside a repository). Injected in tests.
+ */
+export type GitRunner = (args: readonly string[], cwd: string) => string | null;
+
+/** Shell out to the `git` binary on the path; no git library. */
+export const runGit: GitRunner = (args, cwd) => {
+  const r = spawnSync('git', [...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return r.error || r.status !== 0 ? null : r.stdout;
+};
+
+export interface DiscoverOptions {
+  /** How to run git. Default: the `git` binary on the path. */
+  git?: GitRunner;
+}
+
+/** Paths git reports as ignored under `root`, relative to it. Directories end with `/`. */
+function gitIgnored(root: string, git: GitRunner): ReadonlySet<string> {
+  const out = git(
+    ['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'],
+    root,
+  );
+  if (out === null) return new Set();
+  // `./` would mean the root itself is ignored: it was asked for explicitly, so it is audited.
+  return new Set(out.split('\0').filter((p) => p !== '' && p !== './'));
+}
+
+/** Every file under `root` that discovery may consider, relative to it, sorted. */
+export function walk(root: string, options: DiscoverOptions = {}): string[] {
+  const ignored = gitIgnored(root, options.git ?? runGit);
+  const files: string[] = [];
+  const visit = (rel: string) => {
+    const entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
+      let isFile = entry.isFile();
+      if (entry.isSymbolicLink()) {
+        // Symlinked files are read; symlinked directories are not followed (no loops).
+        try {
+          isFile = statSync(join(root, path)).isFile();
+        } catch {
+          continue; // a broken link
+        }
+      } else if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name) && !ignored.has(`${path}/`)) visit(path);
+        continue;
+      }
+      if (isFile && !entry.name.endsWith(SKIP_SUFFIX) && !ignored.has(path)) files.push(path);
+    }
+  };
+  visit('');
+  return files;
+}
+
+interface Found {
+  load: LoadType;
+  harnesses: Set<string>;
+  provisional: boolean;
+  descriptionLoad?: 'always' | 'conditional';
+  description?: string;
+}
+
+/** Files whose text can hold references: markdown and the legacy single-file rules. */
+function isMarkdownLike(path: string): boolean {
+  return /\.(md|mdc|markdown)$/i.test(path) || /(^|\/)\.(cursorrules|windsurfrules)$/.test(path);
+}
+
+/** Find the agent files under `root`. Paths are relative to it, with forward slashes. */
+export function discover(root: string, options: DiscoverOptions = {}): AgentFile[] {
+  const files = walk(root, options);
+  const known = new Set(files);
+  const isFile = (path: string) => known.has(path);
+
+  const texts = new Map<string, string>();
+  const text = (path: string): string => {
+    let t = texts.get(path);
+    if (t === undefined) texts.set(path, (t = readFileSync(join(root, path), 'utf8')));
+    return t;
+  };
+  const frontmatter = (path: string): Frontmatter =>
+    isMarkdownLike(path) ? readFrontmatter(text(path)) : {};
+
+  const found = new Map<string, Found>();
+  const merge = (
+    path: string,
+    load: LoadType,
+    harnesses: Iterable<string>,
+    provisional: boolean,
+  ) => {
+    const f = found.get(path);
+    if (!f) {
+      found.set(path, { load, harnesses: new Set(harnesses), provisional });
+      return;
+    }
+    f.load = moreExpensive(f.load, load);
+    for (const h of harnesses) f.harnesses.add(h);
+    f.provisional ||= provisional;
+  };
+
+  // 1. Registry matches.
+  for (const path of files) {
+    for (const entry of REGISTRY) {
+      if (!entryMatches(entry, path)) continue;
+      const hit = applyEntry(entry, path, frontmatter(path), isFile);
+      if (!hit) continue;
+      merge(path, hit.load, [entry.id], entry.provisional === true);
+      if (hit.description !== undefined) {
+        const f = found.get(path)!;
+        f.description = hit.description;
+        if (hit.descriptionLoad) {
+          f.descriptionLoad = f.descriptionLoad
+            ? (moreExpensive(f.descriptionLoad, hit.descriptionLoad) as 'always' | 'conditional')
+            : hit.descriptionLoad;
+        }
+      }
+    }
+  }
+
+  // 2. `@path` imports from entries that support them: same load as the importer, 4 levels.
+  const importers = REGISTRY.filter((e) => e.imports).map((e: RegistryEntry) => e.id);
+  const follow = (
+    from: string,
+    load: LoadType,
+    harnesses: string[],
+    depth: number,
+    chain: Set<string>,
+  ) => {
+    for (const candidates of findImports(text(from))) {
+      const target = candidates
+        .map((c) => resolveImport(root, from, c))
+        .find((p): p is string => p !== null && isFile(p));
+      if (!target || chain.has(target)) continue;
+      merge(target, load, harnesses, found.get(from)?.provisional ?? false);
+      if (depth < MAX_IMPORT_DEPTH && isMarkdownLike(target)) {
+        follow(target, load, harnesses, depth + 1, new Set([...chain, target]));
+      }
+    }
+  };
+  // A snapshot: files added below must not start their own chain (depth and one-level limits).
+  for (const [path, f] of Array.from(found)) {
+    const via = importers.filter((id) => f.harnesses.has(id));
+    if (via.length > 0 && isMarkdownLike(path)) follow(path, f.load, via, 1, new Set([path]));
+  }
+
+  // 3. Relative markdown links: on-demand, one level, never out of the root.
+  // A snapshot: files added below must not start their own chain (depth and one-level limits).
+  for (const [path, f] of Array.from(found)) {
+    if (!isMarkdownLike(path)) continue;
+    for (const link of findMarkdownLinks(text(path))) {
+      const target = resolveRelative(path, link);
+      if (target !== null && target !== path && isFile(target)) {
+        merge(target, 'on-demand', f.harnesses, false);
+      }
+    }
+  }
+
+  return [...found]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([path, f]) => {
+      const file: AgentFile = {
+        path,
+        harnesses: [...f.harnesses].sort(),
+        load: f.load,
+        bytes: statSync(join(root, path)).size,
+        tokens: estimateTokens(text(path)),
+      };
+      if (f.description !== undefined) file.descriptionTokens = estimateTokens(f.description);
+      if (f.descriptionLoad) file.descriptionLoad = f.descriptionLoad;
+      if (f.provisional) file.provisional = true;
+      return file;
+    });
+}
+
+/** `target` relative to the file `from`, as a root-relative path, or null when outside the root. */
+function resolveRelative(from: string, target: string): string | null {
+  const path = posix.normalize(posix.join(posix.dirname(from), target));
+  return path === '..' || path.startsWith('../') || posix.isAbsolute(path) ? null : path;
+}
+
+/** An `@path` import as a root-relative path, or null (home paths, outside the root). */
+function resolveImport(root: string, from: string, target: string): string | null {
+  if (target.startsWith('~')) return null;
+  if (isAbsolute(target)) {
+    const rel = relative(root, target);
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return null;
+    return rel.split(sep).join('/');
+  }
+  return resolveRelative(from, target);
+}
