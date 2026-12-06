@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
-import { emptyReport } from '../src/report.js';
+import { emptyReport, type DocsReport } from '../src/report.js';
+import { materialize } from './helpers/fixtures.js';
 
 let empty: string;
 beforeAll(() => {
@@ -79,4 +80,30 @@ test('--help and --version exit 0', async () => {
   const v = await exec(['--version']);
   expect(v.code).toBe(0);
   expect(v.out.trim()).toMatch(/^\d+\.\d+\.\d+/);
+});
+
+describe('a repo with agent files', () => {
+  test('every format reports the discovered files and the new totals', async () => {
+    const dir = materialize('mixed-harness');
+    const json = JSON.parse((await exec(['--format', 'json'], dir)).out) as DocsReport;
+    expect(json.files).toHaveLength(8);
+    expect(json.score).toBeNull();
+    const { alwaysLoadedTokens, conditionalTokens, onDemandTokens, deadTokens } = json.totals;
+    expect(alwaysLoadedTokens).toBeGreaterThan(0);
+    expect(conditionalTokens).toBeGreaterThan(0);
+    expect(onDemandTokens).toBeGreaterThan(0);
+    expect(deadTokens).toBe(0);
+
+    const pretty = (await exec([], dir)).out;
+    expect(pretty).toContain('8 agent-facing files');
+    expect(pretty).toContain(`always loaded  ${alwaysLoadedTokens} tokens`);
+    expect(pretty).toContain(`conditional    ${conditionalTokens} tokens`);
+    expect(pretty).toContain(`on demand      ${onDemandTokens} tokens`);
+    expect(pretty).toContain('dead           0 tokens');
+
+    const agent = (await exec(['--format', 'agent'], dir)).out;
+    expect(agent.trim().split('\n')).toHaveLength(1);
+    expect(agent).toContain(`${alwaysLoadedTokens} always-loaded tokens`);
+    expect(agent).toContain(`${conditionalTokens} conditional`);
+  });
 });

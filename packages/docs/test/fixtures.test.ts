@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
+import type { DocsReport } from '../src/report.js';
 import {
   FIXTURE_LOADS,
   FIXTURES,
@@ -16,7 +17,7 @@ const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
 
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
-  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$/;
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
 
 // Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
 // on-demand). Their targets are agent files too, so the completeness check must see them.
@@ -78,7 +79,7 @@ describe.each(NAMES)('fixture %s', (name) => {
     }
   });
 
-  test('the bin runs on it and exits 0', async () => {
+  test('the json report lists exactly the expected files and load types', async () => {
     let out = '';
     const code = await run(['--format', 'json'], {
       cwd: dir,
@@ -86,8 +87,10 @@ describe.each(NAMES)('fixture %s', (name) => {
       stderr: () => {},
     });
     expect(code).toBe(0);
-    expect(JSON.parse(out).version).toBe(1);
-    // TODO(check tickets): assert the report matches `expected` once the checks exist.
+    const report = JSON.parse(out) as DocsReport;
+    expect(report.version).toBe(1);
+    expect(report.files.map((f) => ({ path: f.path, load: f.load }))).toEqual(expected.files);
+    // TODO(CD-30, CD-31, CD-32, CD-33): assert findings and score once those checks exist.
   });
 });
 
