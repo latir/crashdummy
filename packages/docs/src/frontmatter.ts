@@ -26,6 +26,29 @@ export function frontmatterBlock(text: string): string | null {
   return lines.slice(1, end).join('\n');
 }
 
+/** The text after the frontmatter block (all of `text` when there is none). */
+export function bodyOf(text: string): string {
+  const body = text.startsWith('﻿') ? text.slice(1) : text;
+  const lines = body.split(/\r?\n/);
+  if (lines[0]?.trimEnd() !== '---') return body;
+  const end = lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line));
+  return end === -1 ? body : lines.slice(end + 1).join('\n');
+}
+
+/**
+ * The first paragraph of the markdown body: its first run of non-blank lines that are not
+ * headings. Empty when there is none. Claude Code uses it when a skill has no `description`.
+ */
+export function firstParagraph(text: string): string {
+  const lines: string[] = [];
+  for (const line of bodyOf(text).split('\n')) {
+    const blank = line.trim() === '' || /^ {0,3}#{1,6}(\s|$)/.test(line);
+    if (!blank) lines.push(line.trim());
+    else if (lines.length > 0) break;
+  }
+  return lines.join('\n');
+}
+
 /** Parse the frontmatter at the start of `text`. Empty object when there is none. */
 export function readFrontmatter(text: string): Frontmatter {
   const block = frontmatterBlock(text);

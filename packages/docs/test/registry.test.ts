@@ -22,7 +22,7 @@ const matching = (path: string) => REGISTRY.filter((e) => entryMatches(e, path))
 
 /** Apply entry `id` to `path` with the given file text (frontmatter) and sibling files. */
 function load(id: string, path: string, text = '', files: string[] = [path]): EntryLoad | null {
-  return applyEntry(entry(id), path, readFrontmatter(text), (p) => files.includes(p));
+  return applyEntry(entry(id), path, readFrontmatter(text), (p) => files.includes(p), text);
 }
 
 const fm = (body: string) => `---\n${body}\n---\n\nBody.\n`;
@@ -171,6 +171,10 @@ describe('cursor-rules: alwaysApply, globs, description', () => {
     ['globs: src/**/*.ts, lib/**', 'conditional'],
     ['description: TypeScript style', 'on-demand'],
     ['description: x\nglobs:\nalwaysApply: false', 'on-demand'],
+    ['alwaysApply: "true"', 'always'],
+    ["alwaysApply: 'TRUE'", 'always'],
+    ['alwaysApply: true\n  # always on', 'always'],
+    ['alwaysApply: "false"\nglobs: "*.ts"', 'conditional'],
   ])('%s is %s', (body, expected) => {
     expect(load('cursor-rules', p, fm(body))).toEqual({ load: expected });
   });
@@ -242,11 +246,30 @@ describe('claude-skills', () => {
     expect(load('claude-skills', stray, '# Notes\n', [stray])).toBeNull();
   });
 
-  test('a skill without a description has an empty one', () => {
-    expect(load('claude-skills', skill, fm('name: release'))).toEqual({
+  test('a skill without a description falls back to the first paragraph of the body', () => {
+    const text =
+      '---\nname: release\n---\n\n# Release\n\nCut a release.\nUse when asked.\n\nMore.\n';
+    expect(load('claude-skills', skill, text)).toEqual({
       load: 'on-demand',
       descriptionLoad: 'always',
-      description: '',
+      description: 'Cut a release.\nUse when asked.',
     });
+    expect(load('claude-skills', skill, '# Only a title\n')).toMatchObject({ description: '' });
+    expect(load('claude-skills', skill, 'No frontmatter.\n\nx')).toMatchObject({
+      description: 'No frontmatter.',
+    });
+  });
+
+  test('quoted "true" counts as true for disable-model-invocation', () => {
+    for (const v of ['"true"', "'TRUE'", '"True"']) {
+      const hit = load(
+        'claude-skills',
+        skill,
+        fm(`description: x\ndisable-model-invocation: ${v}`),
+      );
+      expect(hit).not.toHaveProperty('descriptionLoad');
+    }
+    const off = fm('description: x\ndisable-model-invocation: "false"');
+    expect(load('claude-skills', skill, off)).toMatchObject({ descriptionLoad: 'always' });
   });
 });

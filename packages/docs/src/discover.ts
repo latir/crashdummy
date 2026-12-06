@@ -137,7 +137,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   for (const path of files) {
     for (const entry of REGISTRY) {
       if (!entryMatches(entry, path)) continue;
-      const hit = applyEntry(entry, path, frontmatter(path), isFile);
+      const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path));
       if (!hit) continue;
       merge(path, hit.load, [entry.id], entry.provisional === true);
       if (hit.description !== undefined) {

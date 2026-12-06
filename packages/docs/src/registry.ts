@@ -2,7 +2,7 @@
  * The harness registry (spec §3): which paths are agent files and how each harness loads them.
  * It is data: adding a harness is adding an entry to `REGISTRY`, not changing discovery.
  */
-import type { Frontmatter } from './frontmatter.js';
+import { firstParagraph, type Frontmatter } from './frontmatter.js';
 import type { LoadType } from './report.js';
 
 /** One frontmatter test of a `frontmatter` load rule. The first case that holds wins. */
@@ -195,9 +195,14 @@ export function entryMatches(entry: RegistryEntry, path: string): boolean {
   return entry.paths.some((glob) => matcher(glob).test(path));
 }
 
+/** A boolean `true`, or a quoted `"true"` in any case: never understate a load (spec §4). */
+export function isTrue(value: Frontmatter[string] | undefined): boolean {
+  return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
+}
+
 function caseHolds(test: FrontmatterCase['test'], value: Frontmatter[string] | undefined): boolean {
   if (value === undefined) return false;
-  if (test === 'true') return value === true;
+  if (test === 'true') return isTrue(value);
   const parts = (Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : [])
     .map((p) => p.trim())
     .filter((p) => p !== '');
@@ -223,13 +228,15 @@ export function skillDir(path: string): string | null {
 /**
  * Apply an entry's load rule to a file it matches. Returns null when the entry does not claim
  * the file after all (a file in a `.claude/skills/<name>/` folder without a `SKILL.md`).
- * `isFile` tells whether a root-relative path is a discovered file.
+ * `isFile` tells whether a root-relative path is a discovered file. `text` is the file's text,
+ * for a skill without a `description` (its first paragraph stands in, as in Claude Code).
  */
 export function applyEntry(
   entry: RegistryEntry,
   path: string,
   frontmatter: Frontmatter,
   isFile: (path: string) => boolean,
+  text = '',
 ): EntryLoad | null {
   const rule = entry.load;
   switch (rule.kind) {
@@ -245,9 +252,9 @@ export function applyEntry(
       const dir = skillDir(path);
       if (dir === null || !isFile(`${dir}/SKILL.md`)) return null;
       if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
-      const description =
-        typeof frontmatter.description === 'string' ? frontmatter.description : '';
-      if (frontmatter['disable-model-invocation'] === true) {
+      const own = frontmatter.description;
+      const description = typeof own === 'string' && own !== '' ? own : firstParagraph(text);
+      if (isTrue(frontmatter['disable-model-invocation'])) {
         return { load: 'on-demand', description };
       }
       const atRoot = dir.startsWith('.claude/skills/');
