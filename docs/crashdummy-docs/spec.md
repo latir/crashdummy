@@ -116,7 +116,7 @@ Read only in `.md`, `.mdc`, `.markdown`, `.cursorrules` and `.windsurfrules` fil
 | Double-quoted | One line. Escapes `\"`, `\\`, `\/`, `\n`, `\t`; any other escape stays as written. Never a boolean.                                                                               |
 | Single-quoted | One line. `''` is a quote. Never a boolean.                                                                                                                                       |
 | Lists         | Inline `[a, "b", 'c']` (quoted items may hold `,` and `#`) or block `- item` lines, indented or at column 0. Items are strings. `[]` is an empty list.                            |
-| Block scalars | `\|` and `>`, with optional `-` or `+` chomping. Indentation is the least-indented line.                                                                                          |
+| Block scalars | `\|` and `>`, with optional `-` chomping. `+` is accepted but clips like the default; trailing blank lines are not kept. Indentation is the least-indented line.                  |
 | Comments      | `#` at line start or after whitespace, outside quotes. Comment-only lines between a key and its block list. Inside block scalars `#` is text.                                     |
 | Empty value   | `key:` with nothing after it: the empty string.                                                                                                                                   |
 
@@ -156,11 +156,11 @@ Unsupported, read as plain prose (references in them are seen):
 
 #### Review policy
 
-A review finding about input outside this subset is declined with a link to this section, unless it shows a crash, a non-deterministic result, or a false positive on a file in the dogfood set (this repository). Adding a construct is a spec change first: this section, then the reader and its tests.
+A review finding about input outside this subset is declined with a link to this section, unless it shows a crash, a non-deterministic result, or a false positive on a file in the labelled dogfood set (§11). Adding a construct is a spec change first: this section, then the reader and its tests.
 
 #### Performance
 
-Every reader is linear in input size. A regression test masks 10,000 code spans of two lengths within 500 ms (`packages/docs/test/references.test.ts`). A super-linear reader is a bug, whatever the input.
+Every reader must be linear in input size. A super-linear reader is a bug, whatever the input. Today one regression test covers code-span masking only: 10,000 code spans of two lengths within 500 ms (`packages/docs/test/references.test.ts`). Link scanning has no such test yet.
 
 ## 4. Load types
 
