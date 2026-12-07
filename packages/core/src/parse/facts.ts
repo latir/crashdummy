@@ -1,4 +1,4 @@
-import type { AstNode } from './ast.js';
+import type { AstNode } from '@crashdummy/shared';
 
 /**
  * What a rule can see about one assertion. Built while the summary is, so rules never redo its

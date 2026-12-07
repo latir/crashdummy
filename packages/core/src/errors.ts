@@ -1,4 +1,4 @@
-import type { ParseDiagnostic } from './parse/oxc.js';
+import type { ParseDiagnostic } from '@crashdummy/shared';
 
 /** The user's config is invalid. The message names the offending key. */
 export class ConfigError extends Error {

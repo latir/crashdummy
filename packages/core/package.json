@@ -29,5 +29,8 @@
   },
   "dependencies": {
     "oxc-parser": "^0.159.0"
+  },
+  "devDependencies": {
+    "@crashdummy/shared": "workspace:*"
   }
 }

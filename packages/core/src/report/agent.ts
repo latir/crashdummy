@@ -1,7 +1,6 @@
+import { AGENT_MAX_LINES } from '@crashdummy/shared';
 import type { FileScore, Finding, Report } from '../types.js';
 
-/** The agent format is capped here so a hook never floods the model's context. */
-export const AGENT_MAX_LINES = 25;
 const PER_FILE = 3;
 
 const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);

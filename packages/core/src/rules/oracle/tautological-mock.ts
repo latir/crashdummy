@@ -8,7 +8,7 @@ import {
   unwrap,
   sourceText,
   type AstNode,
-} from '../../parse/ast.js';
+} from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 
