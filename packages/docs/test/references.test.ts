@@ -165,3 +165,51 @@ describe('reference-style links', () => {
     expect(findMarkdownLinks(text)).toEqual(['x.md']);
   });
 });
+
+describe('a link needs its opening bracket', () => {
+  test('a `](` without an unescaped `[` is not a link', () => {
+    const text = 'not-a-link](ghost.md) \\[private](private.md) \\\\\\[odd](odd.md) [ok](ok.md)';
+    expect(findMarkdownLinks(text)).toEqual(['ok.md']);
+  });
+
+  test('nested brackets in link text, escapes in it, and images', () => {
+    const text = [
+      '[a [b] c](nested.md) [x \\] y](escaped.md) ![shot](image.md) ![a](i.png)',
+      '![outer [inner](inner.md)](outer.md) [out [in](in.md)](not-a-link.md)',
+    ].join('\n');
+    expect(findMarkdownLinks(text)).toEqual([
+      'nested.md',
+      'escaped.md',
+      'image.md',
+      'inner.md',
+      'outer.md',
+      'in.md',
+    ]);
+  });
+
+  test('10,000 `](` and unclosed destinations are scanned in linear time', () => {
+    const lines = [
+      `${'](x.md) '.repeat(10_000)}[l](a.md)`,
+      '[a](<'.repeat(10_000),
+      '[a](x('.repeat(10_000),
+      '[a](x "'.repeat(10_000),
+      `${'[a]('.repeat(10_000)}[l](b.md)`,
+      `${'[[[['.repeat(10_000)}[l](c.md)`,
+    ];
+    const start = performance.now();
+    expect(findMarkdownLinks(lines.join('\n'))).toEqual(['a.md', 'b.md', 'c.md']);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
+describe('escapes count backslashes', () => {
+  test('an even run of backslashes leaves the bracket unescaped', () => {
+    const text = ['\\\\[Guide] and \\\\[x](x.md)', '', '[Guide]: guide.md'].join('\n');
+    expect(findMarkdownLinks(text)).toEqual(['guide.md', 'x.md']);
+  });
+
+  test('an odd run escapes it', () => {
+    const text = ['\\\\\\[Guide] \\[Guide]', '', '[Guide]: guide.md'].join('\n');
+    expect(findMarkdownLinks(text)).toEqual([]);
+  });
+});
