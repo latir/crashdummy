@@ -38,17 +38,13 @@ function declarationNames(decl: AstNode): string[] {
 }
 
 /**
- * The names a JS/TS module exports, sorted and without duplicates. Type-only exports count:
- * docs can name a type. A default export is `default`. `export * from './x'` adds nothing,
- * because its names live in another file that is not followed here.
- *
- * Undefined when the file has a syntax error: its exports are unknown, not empty.
+ * The names a parsed JS/TS module exports, sorted and without duplicates. Type-only exports
+ * count: docs can name a type. A default export is `default`. `export * from './x'` adds
+ * nothing, because its names live in another file that is not followed here.
  */
-export function listExports(path: string, source: string): string[] | undefined {
-  const file = parseFile(path, source);
-  if (file.errors.length > 0) return undefined;
+export function exportsOf(program: AstNode): string[] {
   const names = new Set<string>();
-  for (const node of children(file.program, 'body')) {
+  for (const node of children(program, 'body')) {
     if (node.type === 'ExportNamedDeclaration') {
       const decl = child(node, 'declaration');
       if (decl) for (const name of declarationNames(decl)) names.add(name);
@@ -64,4 +60,15 @@ export function listExports(path: string, source: string): string[] | undefined 
     }
   }
   return [...names].sort();
+}
+
+/**
+ * The names a JS/TS module exports (`exportsOf`), parsed from its source.
+ *
+ * Undefined when the file has a syntax error: its exports are unknown, not empty.
+ */
+export function listExports(path: string, source: string): string[] | undefined {
+  const file = parseFile(path, source);
+  if (file.errors.length > 0) return undefined;
+  return exportsOf(file.program);
 }
