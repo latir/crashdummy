@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, type GitRunner } from './discover.js';
-import { buildReport } from './report.js';
+import { checks } from './checks/index.js';
+import type { CheckContext } from './checks/context.js';
+import { buildReport, type Finding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
@@ -53,6 +55,27 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 }
 
+/** Every check over the discovered files, one shared read cache, sorted (spec §2). */
+function runChecks(root: string, files: CheckContext['files']): Finding[] {
+  const texts = new Map<string, string>();
+  const ctx: CheckContext = {
+    root,
+    files,
+    read(path) {
+      let text = texts.get(path);
+      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
+      return text;
+    },
+  };
+  return checks.flatMap((check) => check(ctx)).sort(compareFindings);
+}
+
+/** By file, then line (a finding without one first), then rule. */
+function compareFindings(a: Finding, b: Finding): number {
+  const by = (x: string | number, y: string | number) => (x < y ? -1 : x > y ? 1 : 0);
+  return by(a.file, b.file) || by(a.line ?? 0, b.line ?? 0) || by(a.rule, b.rule);
+}
+
 function dispatch(argv: readonly string[], io: Io): number {
   let parsed;
   try {
@@ -95,8 +118,9 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  // Discovery only so far (CD-28): findings and the score land with the check tickets.
+  // The score lands with CD-33.
   const report = buildReport(root, discover(abs, io.git ? { git: io.git } : {}));
+  report.findings = runChecks(abs, report.files);
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }
