@@ -194,10 +194,19 @@ Each finding carries `file`, `line`, `ref`, and `deadTokens` for its line, compu
 ## 7. Duplication (CD-32)
 
 - **Unit:** a markdown section (a heading and its body), or a paragraph in a file without headings. A heading alone is never a duplicate.
+  - Frontmatter and fenced code (as in §3) are skipped. A heading is an ATX heading (`#` to `######`, indented 0 to 3 spaces, outside fences); setext headings are prose. Text before the first heading is a section without a heading. A section's lines run from its heading to its last non-blank line before the next heading.
+  - The heading text and fenced code are boilerplate: never compared. Sections with fewer than **8** distinct content words are not compared (too little text to tell a rule from a common phrase).
 - **Compare:** normalize case, whitespace and markdown markup; split into sentence shingles; a pair of sections in **different** agent files is a duplicate at similarity ≥ 0.8. Duplicates within one file are ignored.
-- **Report:** one `duplicate/section` finding per file involved, at the section's first line, with `related` pointing at the other copy.
-- **Dead text:** among the always-loaded copies of a duplicated section, every copy after the first (by path order) is dead text. A copy in a conditional or on-demand file is never dead. Dead tokens are computed as in §8.
+  - **Normalize:** lower case; link and image destinations, link definitions and HTML tags dropped (link text kept); code-span text kept without backticks; emphasis, blockquote, list and table markers dropped.
+  - **Sentence shingles:** sentences end at `.` `!` `?` `;` `:` followed by a space or the end, at blank lines, and before list items and table rows (a hard line wrap does not end one). Each sentence is the set of its content words: stopwords dropped, words stemmed by a light English suffix stemmer (`-s`, `-ies`/`-ied`, `-ed`, `-ing`, final `-e`, doubled final consonant).
+  - **Sentence match:** two sentences match when the Jaccard index of their word sets is ≥ **0.5**. Matches are paired one to one, best score first, then by position.
+  - **Section similarity:** the Jaccard index over sentences, with matched sentences counted as shared: `m / (|A| + |B| − m)` for `m` matched pairs. Duplicate at ≥ **0.8**.
+  - **Scale:** candidates come from an inverted index over sentence prefixes (prefix filtering on a rare-first word order), which finds every sentence pair with Jaccard ≥ 0.5 without comparing all pairs.
+- **Report:** one `duplicate/section` finding per file involved, at the section's first line, with `related` pointing at the other copy (with more than two copies, the first other copy by path, then line). Severity `warn`.
+- **Dead text:** among the always-loaded copies of a duplicated section, every copy after the first (by path order) is dead text. A copy in a conditional or on-demand file is never dead. Dead tokens are computed as in §8. Copies are grouped transitively (a copy of a copy is in the same group); a finding's `deadTokens` covers its section's lines, and is 0 for a live copy.
 - The 0.8 threshold is a starting value. Changes made during dogfooding are recorded here with the reason.
+
+**Tuning (CD-32, concern 8).** Exact sentence shingles fail the `duplicated` fixture, which rewords every sentence: no two sentences are equal. Plain word-set Jaccard over whole sections scores the fixture pair 0.69, below 0.8, while unrelated sections reach 0.50, so no threshold separates them safely. So the shingles stay sentences, made fuzzy: a sentence is a set of stemmed content words, and two sentences match at word Jaccard ≥ 0.5. The section threshold stays 0.8. Measured with this rule: the fixture pair scores 1.0 (all four sentence pairs match). Over the 35 tracked markdown files of this repo plus one CLAUDE.md/AGENTS.md pair from elsewhere, all read as agent files (270 sections, 32,581 cross-file pairs), the highest unrelated pair scores 0.29, and the real duplicates (the byte-identical CLAUDE.md/AGENTS.md pair, ten sections) score 1.0.
 
 ## 8. Score (CD-33)
 
