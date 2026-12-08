@@ -13,18 +13,21 @@ function formatJson(report: DocsReport): string {
 
 function formatPretty(report: DocsReport): string {
   const { files, findings, totals } = report;
-  if (files.length === 0) {
-    return [
-      `crashdummy-docs: no agent-facing files found in ${report.root}`,
-      '',
-      `  always loaded  ${totals.alwaysLoadedTokens} tokens`,
-      `  on demand      ${totals.onDemandTokens} tokens`,
-      `  findings       ${findings.length}`,
-      '  score          n/a',
-    ].join('\n');
-  }
-  // TODO(CD-24 follow-ups): the real inventory, findings and score land with the check tickets.
-  return `crashdummy-docs: ${files.length} agent-facing file${files.length === 1 ? '' : 's'} in ${report.root}`;
+  const head =
+    files.length === 0
+      ? `crashdummy-docs: no agent-facing files found in ${report.root}`
+      : `crashdummy-docs: ${files.length} agent-facing file${files.length === 1 ? '' : 's'} in ${report.root}`;
+  // TODO(CD-29, CD-33): the real inventory by load type, findings and score land with those tickets.
+  return [
+    head,
+    '',
+    `  always loaded  ${totals.alwaysLoadedTokens} tokens`,
+    `  conditional    ${totals.conditionalTokens} tokens`,
+    `  on demand      ${totals.onDemandTokens} tokens`,
+    `  dead           ${totals.deadTokens} tokens`,
+    `  findings       ${findings.length}`,
+    `  score          ${report.score === null ? 'n/a' : `${report.score}/100`}`,
+  ].join('\n');
 }
 
 /** Plain one-line-per-fact text for a coding agent: no colours, no box drawing. */
@@ -32,7 +35,7 @@ function formatAgent(report: DocsReport): string {
   const { files, findings, totals } = report;
   if (files.length === 0) return 'crashdummy-docs: no agent-facing files found.';
   const score = report.score === null ? 'n/a' : `${report.score}/100`;
-  return `crashdummy-docs: ${files.length} file${files.length === 1 ? '' : 's'}, ${totals.alwaysLoadedTokens} always-loaded tokens, ${findings.length} finding${findings.length === 1 ? '' : 's'}, score ${score}.`;
+  return `crashdummy-docs: ${files.length} file${files.length === 1 ? '' : 's'}, ${totals.alwaysLoadedTokens} always-loaded tokens, ${totals.conditionalTokens} conditional, ${totals.onDemandTokens} on demand, ${totals.deadTokens} dead, ${findings.length} finding${findings.length === 1 ? '' : 's'}, score ${score}.`;
 }
 
 export function formatReport(report: DocsReport, format: ReportFormat): string {

@@ -2,11 +2,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
-import { emptyReport } from './report.js';
+import { discover, type GitRunner } from './discover.js';
+import { buildReport } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
   cwd: string;
+  /** How to run git for ignored paths. Default: the `git` binary on the path. */
+  git?: GitRunner;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -92,7 +95,8 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  // No checks exist yet (CD-24 is the scaffold): every run reports an empty inventory.
-  io.stdout(`${formatReport(emptyReport(root), format)}\n`);
+  // Discovery only so far (CD-28): findings and the score land with the check tickets.
+  const report = buildReport(root, discover(abs, io.git ? { git: io.git } : {}));
+  io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }

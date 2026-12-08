@@ -1,0 +1,594 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
+import { discover, runGit, walk, type DiscoverOptions } from '../src/discover.js';
+import { buildReport } from '../src/report.js';
+import { estimateTokens } from '../src/tokens.js';
+
+const made: string[] = [];
+afterAll(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A temp directory holding `files` (path to content). */
+function tree(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'crashdummy-docs-discover-'));
+  made.push(dir);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), content);
+  }
+  return dir;
+}
+
+const noGit: DiscoverOptions = { git: () => null };
+
+/** path -> load, for compact assertions. */
+function loads(dir: string, options: DiscoverOptions = noGit): Record<string, string> {
+  return Object.fromEntries(discover(dir, options).map((f) => [f.path, f.load]));
+}
+
+const fm = (body: string, text = 'Body.') => `---\n${body}\n---\n\n${text}\n`;
+
+const hasGit = spawnSync('git', ['--version']).status === 0;
+
+describe('registry matching', () => {
+  test('one file per format, with its load', () => {
+    const dir = tree({
+      'AGENTS.md': '# a',
+      'web/AGENTS.md': '# a',
+      'CLAUDE.md': '# c',
+      'web/CLAUDE.md': '# c',
+      '.claude/rules/always.md': '# r',
+      '.claude/rules/ts.md': fm('paths:\n  - "**/*.ts"'),
+      'GEMINI.md': '# g',
+      'lib/GEMINI.md': '# g',
+      '.github/copilot-instructions.md': '# c',
+      '.github/instructions/all.instructions.md': fm('applyTo: "**"'),
+      '.github/instructions/ts.instructions.md': fm('applyTo: "**/*.ts"'),
+      '.cursorrules': 'x',
+      '.cursor/rules/a.mdc': fm('alwaysApply: true'),
+      '.cursor/rules/g.mdc': fm('globs: "*.ts"'),
+      '.cursor/rules/d.mdc': fm('description: only when asked'),
+      '.windsurfrules': 'x',
+      '.windsurf/rules/on.md': fm('trigger: always_on'),
+      '.windsurf/rules/glob.md': fm('trigger: glob'),
+      '.windsurf/rules/manual.md': fm('trigger: manual'),
+      'CLAUDE.local.md': '# personal',
+      'README.md': '# readme',
+      'src/index.ts': 'export {}',
+    });
+    expect(loads(dir)).toEqual({
+      '.claude/rules/always.md': 'always',
+      '.claude/rules/ts.md': 'conditional',
+      '.cursor/rules/a.mdc': 'always',
+      '.cursor/rules/d.mdc': 'on-demand',
+      '.cursor/rules/g.mdc': 'conditional',
+      '.cursorrules': 'always',
+      '.github/copilot-instructions.md': 'always',
+      '.github/instructions/all.instructions.md': 'always',
+      '.github/instructions/ts.instructions.md': 'conditional',
+      '.windsurf/rules/glob.md': 'conditional',
+      '.windsurf/rules/manual.md': 'on-demand',
+      '.windsurf/rules/on.md': 'always',
+      '.windsurfrules': 'always',
+      'AGENTS.md': 'always',
+      'CLAUDE.md': 'always',
+      'GEMINI.md': 'always',
+      'lib/GEMINI.md': 'conditional',
+      'web/AGENTS.md': 'conditional',
+      'web/CLAUDE.md': 'conditional',
+    });
+  });
+
+  test('provisional entries mark their files', () => {
+    const dir = tree({ 'AGENTS.md': '# a', '.cursorrules': 'x', '.windsurf/rules/a.md': 'x' });
+    const byPath = Object.fromEntries(discover(dir, noGit).map((f) => [f.path, f]));
+    expect(byPath['.cursorrules']?.provisional).toBe(true);
+    expect(byPath['.windsurf/rules/a.md']?.provisional).toBe(true);
+    expect(byPath['AGENTS.md']).not.toHaveProperty('provisional');
+  });
+
+  test('a cursor rule whose alwaysApply cannot be read is always and provisional', () => {
+    const dir = tree({
+      '.cursor/rules/odd.mdc': fm('alwaysApply: yes\nglobs: "*.ts"'),
+      '.cursor/rules/map.mdc': fm('alwaysApply:\n  on: true'),
+      '.cursor/rules/off.mdc': fm('alwaysApply: false\nglobs: "*.ts"'),
+    });
+    const byPath = Object.fromEntries(discover(dir, noGit).map((f) => [f.path, f]));
+    expect(byPath['.cursor/rules/odd.mdc']).toMatchObject({ load: 'always', provisional: true });
+    expect(byPath['.cursor/rules/map.mdc']).toMatchObject({ load: 'always', provisional: true });
+    expect(byPath['.cursor/rules/off.mdc']).toMatchObject({ load: 'conditional' });
+  });
+
+  test('bytes on disk and tokens from the one estimate', () => {
+    const text = '# Ünïcode ✓\n\nfour';
+    const [file] = discover(tree({ 'AGENTS.md': text }), noGit);
+    expect(file).toEqual({
+      path: 'AGENTS.md',
+      harnesses: ['agents-md'],
+      load: 'always',
+      bytes: Buffer.byteLength(text),
+      tokens: estimateTokens(text),
+    });
+    expect(estimateTokens(text)).toBe(Math.ceil([...text].length / 4));
+    expect(estimateTokens('')).toBe(0);
+  });
+});
+
+describe('skills', () => {
+  const skill = fm(
+    'name: s\ndescription: Do the thing. Use when asked.',
+    '# Skill\n\nSee [ref](ref.md).',
+  );
+
+  test('root skill: every file on-demand, description always', () => {
+    const dir = tree({
+      '.claude/skills/s/SKILL.md': skill,
+      '.claude/skills/s/ref.md': '# ref',
+      '.claude/skills/s/scripts/run.sh': 'echo hi',
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load])).toEqual([
+      ['.claude/skills/s/SKILL.md', 'on-demand'],
+      ['.claude/skills/s/ref.md', 'on-demand'],
+      ['.claude/skills/s/scripts/run.sh', 'on-demand'],
+    ]);
+    expect(files[0]).toMatchObject({
+      harnesses: ['claude-skills'],
+      descriptionLoad: 'always',
+      descriptionTokens: estimateTokens('Do the thing. Use when asked.'),
+    });
+    expect(files[1]).not.toHaveProperty('descriptionTokens');
+  });
+
+  test('nested skill folder: description conditional', () => {
+    const dir = tree({ 'packages/api/.claude/skills/s/SKILL.md': skill });
+    expect(discover(dir, noGit)[0]).toMatchObject({
+      load: 'on-demand',
+      descriptionLoad: 'conditional',
+    });
+  });
+
+  test('disable-model-invocation: description never loaded, tokens still reported', () => {
+    const dir = tree({
+      '.claude/skills/s/SKILL.md': fm('description: Manual.\ndisable-model-invocation: true'),
+    });
+    const [file] = discover(dir, noGit);
+    expect(file).not.toHaveProperty('descriptionLoad');
+    expect(file?.descriptionTokens).toBe(estimateTokens('Manual.'));
+    expect(buildReport('.', discover(dir, noGit)).totals).toEqual({
+      alwaysLoadedTokens: 0,
+      conditionalTokens: 0,
+      onDemandTokens: file!.tokens,
+      deadTokens: 0,
+    });
+  });
+
+  test('a folder under .claude/skills without SKILL.md is not a skill', () => {
+    expect(loads(tree({ '.claude/skills/notes/README.md': '# x' }))).toEqual({});
+  });
+});
+
+describe('most expensive load wins across harnesses', () => {
+  test('a nested AGENTS.md inside a skill folder is conditional, both harnesses listed', () => {
+    const dir = tree({
+      '.claude/skills/s/SKILL.md': fm('description: x'),
+      '.claude/skills/s/AGENTS.md': '# a',
+    });
+    const file = discover(dir, noGit).find((f) => f.path === '.claude/skills/s/AGENTS.md');
+    expect(file).toMatchObject({ load: 'conditional', harnesses: ['agents-md', 'claude-skills'] });
+  });
+
+  test('a link never lowers a load, but adds the linking harness', () => {
+    const dir = tree({ 'AGENTS.md': 'See [claude](CLAUDE.md).', 'CLAUDE.md': '# c' });
+    const file = discover(dir, noGit).find((f) => f.path === 'CLAUDE.md');
+    expect(file).toMatchObject({ load: 'always', harnesses: ['agents-md', 'claude-md'] });
+  });
+
+  test('an import raises a nested file to the importer load', () => {
+    const dir = tree({ 'CLAUDE.md': '@web/CLAUDE.md', 'web/CLAUDE.md': '# nested' });
+    expect(loads(dir)['web/CLAUDE.md']).toBe('always');
+  });
+});
+
+describe('@path imports', () => {
+  test('imported files take the importer load and harness', () => {
+    const dir = tree({
+      'CLAUDE.md': 'Read @docs/style.md and @GUIDE first.',
+      'docs/style.md': '# style',
+      GUIDE: 'guide',
+      'web/CLAUDE.md': 'See @notes.md.',
+      'web/notes.md': '# notes',
+      'GEMINI.md': '@docs/gemini.md',
+      'docs/gemini.md': '# g',
+    });
+    const files = discover(dir, noGit);
+    expect(Object.fromEntries(files.map((f) => [f.path, [f.load, f.harnesses.join()]]))).toEqual({
+      'CLAUDE.md': ['always', 'claude-md'],
+      GUIDE: ['always', 'claude-md'],
+      'GEMINI.md': ['always', 'gemini-md'],
+      'docs/gemini.md': ['always', 'gemini-md'],
+      'docs/style.md': ['always', 'claude-md'],
+      'web/CLAUDE.md': ['conditional', 'claude-md'],
+      'web/notes.md': ['conditional', 'claude-md'],
+    });
+  });
+
+  test('followed 4 levels deep, not 5', () => {
+    const dir = tree({
+      'CLAUDE.md': '@l1.md',
+      'l1.md': '@l2.md',
+      'l2.md': '@l3.md',
+      'l3.md': '@l4.md',
+      'l4.md': '@l5.md',
+      'l5.md': '# too deep',
+    });
+    expect(Object.keys(loads(dir))).toEqual(['CLAUDE.md', 'l1.md', 'l2.md', 'l3.md', 'l4.md']);
+  });
+
+  test('imports without a markdown extension continue the chain; binary files do not', () => {
+    const dir = tree({
+      'CLAUDE.md': '@GUIDE @data.bin',
+      GUIDE: 'See @docs/style.txt',
+      'docs/style.txt': '@deep.md',
+      'docs/deep.md': '# deep',
+      'data.bin': '\u0000\u0001 @hidden.md',
+      'hidden.md': '# hidden',
+    });
+    expect(loads(dir)).toEqual({
+      'CLAUDE.md': 'always',
+      GUIDE: 'always',
+      'data.bin': 'always',
+      'docs/deep.md': 'always',
+      'docs/style.txt': 'always',
+    });
+  });
+
+  test.each(['B', 'D'])(
+    'loads do not depend on path order or on loads raised mid-pass (nested dir %s)',
+    (n) => {
+      const dir = tree({
+        'CLAUDE.md': '@i1.md',
+        'i1.md': '@i2.md',
+        'i2.md': '@i3.md',
+        'i3.md': `@${n}/CLAUDE.md`,
+        [`${n}/CLAUDE.md`]: '@x.md',
+        [`${n}/x.md`]: '# x',
+      });
+      // x.md is 5 imports from the root CLAUDE.md, 1 from the nested seed (conditional).
+      expect(loads(dir)).toEqual({
+        'CLAUDE.md': 'always',
+        'i1.md': 'always',
+        'i2.md': 'always',
+        'i3.md': 'always',
+        [`${n}/CLAUDE.md`]: 'always',
+        [`${n}/x.md`]: 'conditional',
+      });
+    },
+  );
+
+  test('depth counts from each seed; reached files take every reaching seed', () => {
+    const dir = tree({
+      'CLAUDE.md': '@a.md',
+      'a.md': '@b.md',
+      'b.md': '@c.md',
+      'c.md': '@d.md',
+      'd.md': '@e.md',
+      'e.md': '# five deep',
+      'GEMINI.md': '@c.md',
+    });
+    const files = Object.fromEntries(
+      discover(dir, noGit).map((f) => [f.path, [f.load, f.harnesses.join()]]),
+    );
+    expect(files).toEqual({
+      'CLAUDE.md': ['always', 'claude-md'],
+      'GEMINI.md': ['always', 'gemini-md'],
+      'a.md': ['always', 'claude-md'],
+      'b.md': ['always', 'claude-md'],
+      'c.md': ['always', 'claude-md,gemini-md'],
+      'd.md': ['always', 'claude-md,gemini-md'],
+      // 5 from CLAUDE.md, 3 from GEMINI.md: reached by GEMINI.md only.
+      'e.md': ['always', 'gemini-md'],
+    });
+  });
+
+  test('cycles end', () => {
+    const dir = tree({ 'CLAUDE.md': '@a.md', 'a.md': '@b.md', 'b.md': '@a.md @CLAUDE.md' });
+    expect(Object.keys(loads(dir))).toEqual(['CLAUDE.md', 'a.md', 'b.md']);
+  });
+
+  test('ignored inside code spans and fences, in e-mails, and for missing files', () => {
+    const dir = tree({
+      'CLAUDE.md': ['`@span.md`', '```', '@fence.md', '```', 'me@mail.md', '@missing.md'].join(
+        '\n',
+      ),
+      'span.md': 'x',
+      'fence.md': 'x',
+      'mail.md': 'x',
+    });
+    expect(Object.keys(loads(dir))).toEqual(['CLAUDE.md']);
+  });
+
+  test('not followed out of the root, from home paths, or from files without imports', () => {
+    const outer = tree({ 'outside.md': '# outside', 'root/inner.md': '# inner' });
+    const root = join(outer, 'root');
+    writeFileSync(
+      join(root, 'CLAUDE.md'),
+      `@../outside.md @~/x.md @${join(outer, 'outside.md')} @${join(root, 'inner.md')}`,
+    );
+    writeFileSync(join(root, 'AGENTS.md'), '@agents-only.md');
+    writeFileSync(join(root, 'agents-only.md'), 'x');
+    expect(loads(root)).toEqual({
+      'AGENTS.md': 'always',
+      'CLAUDE.md': 'always',
+      'inner.md': 'always',
+    });
+  });
+});
+
+describe('relative markdown links', () => {
+  test('on-demand, one level only', () => {
+    const dir = tree({
+      'AGENTS.md': 'See [arch](docs/arch.md) and [site](https://x.dev/a.md).',
+      'docs/arch.md': 'Then [deeper](deeper.md).',
+      'docs/deeper.md': '# deeper',
+    });
+    expect(loads(dir)).toEqual({ 'AGENTS.md': 'always', 'docs/arch.md': 'on-demand' });
+  });
+
+  test('reference-style links and spaced or parenthesized destinations are followed', () => {
+    const dir = tree({
+      'AGENTS.md': [
+        '[Architecture][arch], [Guide](<docs/team guide.md>), [v2](docs/guide(v2).md)',
+        '> ```',
+        '> [hidden](docs/hidden.md)',
+        '> ```',
+        '',
+        '[arch]: docs/architecture.md',
+      ].join('\n'),
+      'docs/architecture.md': '# a',
+      'docs/team guide.md': '# t',
+      'docs/guide(v2).md': '# v2',
+      'docs/hidden.md': '# h',
+    });
+    expect(loads(dir)).toEqual({
+      'AGENTS.md': 'always',
+      'docs/architecture.md': 'on-demand',
+      'docs/guide(v2).md': 'on-demand',
+      'docs/team guide.md': 'on-demand',
+    });
+  });
+
+  test('not followed out of the root, into code, or to missing files', () => {
+    const outer = tree({ 'outside.md': '# outside', 'root/x.md': 'x' });
+    const root = join(outer, 'root');
+    writeFileSync(
+      join(root, 'AGENTS.md'),
+      '[out](../outside.md) [in-out](sub/../../outside.md) `[c](x.md)` [gone](nope.md)',
+    );
+    expect(loads(root)).toEqual({ 'AGENTS.md': 'always' });
+  });
+
+  test('link targets inherit provisional from the linking file', () => {
+    const dir = tree({
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [x](../../docs/x.md).'),
+      'docs/x.md': '# x',
+    });
+    expect(discover(dir, noGit).find((f) => f.path === 'docs/x.md')).toMatchObject({
+      load: 'on-demand',
+      harnesses: ['cursor-rules'],
+      provisional: true,
+    });
+  });
+
+  test('a link target takes the harnesses its linking file had before links', () => {
+    const dir = tree({
+      'AGENTS.md': '[c](CLAUDE.md)',
+      'CLAUDE.md': '[n](notes.md)',
+      'notes.md': '# n',
+    });
+    const files = discover(dir, noGit);
+    expect(files.find((f) => f.path === 'CLAUDE.md')?.harnesses).toEqual([
+      'agents-md',
+      'claude-md',
+    ]);
+    expect(files.find((f) => f.path === 'notes.md')?.harnesses).toEqual(['claude-md']);
+  });
+
+  test('links from imported files are followed', () => {
+    const dir = tree({ 'CLAUDE.md': '@a.md', 'a.md': '[b](b.md)', 'b.md': '# b' });
+    expect(loads(dir)).toEqual({ 'CLAUDE.md': 'always', 'a.md': 'always', 'b.md': 'on-demand' });
+  });
+});
+
+describe('skip list', () => {
+  const files = {
+    'AGENTS.md': [
+      '[nm](node_modules/pkg/README.md)',
+      '[fx](test/fixtures/README.md)',
+      '[ok](docs/ok.md)',
+    ].join('\n'),
+    'docs/ok.md': '# ok',
+    'node_modules/pkg/AGENTS.md': 'x',
+    'node_modules/pkg/README.md': 'x',
+    'dist/CLAUDE.md': 'x',
+    'build/CLAUDE.md': 'x',
+    'coverage/CLAUDE.md': 'x',
+    '.git/CLAUDE.md': 'x',
+    'test/fixtures/AGENTS.md': 'x',
+    'test/fixtures/README.md': 'x',
+    'pkg/fixtures/deep/CLAUDE.md': 'x',
+    'pkg/AGENTS.md.fixture': 'x',
+    'pkg/CLAUDE.md': 'x',
+  };
+
+  test('built-in directories and .fixture files are never entered or matched', () => {
+    expect(loads(tree(files))).toEqual({
+      'AGENTS.md': 'always',
+      'docs/ok.md': 'on-demand',
+      'pkg/CLAUDE.md': 'conditional',
+    });
+  });
+
+  test('the walk asks git once, from the root, for ignored paths', () => {
+    const dir = tree(files);
+    const calls: [readonly string[], string][] = [];
+    walk(dir, {
+      git: (args, cwd) => {
+        calls.push([args, cwd]);
+        return null;
+      },
+    });
+    expect(calls).toEqual([
+      [['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--directory'], dir],
+    ]);
+  });
+
+  test('an injected git runner: ignored files and directories are skipped', () => {
+    const dir = tree({ 'AGENTS.md': '[n](notes.md)', 'notes.md': 'x', 'secret/CLAUDE.md': 'x' });
+    const git = () => 'notes.md\0secret/\0';
+    expect(loads(dir, { git })).toEqual({ 'AGENTS.md': 'always' });
+    expect(loads(dir)).toEqual({
+      'AGENTS.md': 'always',
+      'notes.md': 'on-demand',
+      'secret/CLAUDE.md': 'conditional',
+    });
+  });
+
+  describe.skipIf(!hasGit)('with the real git binary', () => {
+    function repo() {
+      const outer = tree({
+        '.gitignore': 'sub/secret/\nnotes.md\n',
+        'sub/AGENTS.md': '[n](notes.md)',
+        'sub/notes.md': '# notes',
+        'sub/secret/CLAUDE.md': '# secret',
+      });
+      const r = spawnSync('git', ['init', '-q'], { cwd: outer });
+      expect(r.status).toBe(0);
+      return join(outer, 'sub');
+    }
+
+    test('ignored paths are skipped, paths relative to a root below the repo top', () => {
+      expect(loads(repo(), {})).toEqual({ 'AGENTS.md': 'always' });
+    });
+
+    test('without git (injected), only the built-in list applies', () => {
+      expect(loads(repo(), noGit)).toEqual({
+        'AGENTS.md': 'always',
+        'notes.md': 'on-demand',
+        'secret/CLAUDE.md': 'conditional',
+      });
+    });
+
+    test('without git on PATH, only the built-in list applies', () => {
+      const root = repo();
+      const saved = process.env.PATH;
+      process.env.PATH = '';
+      try {
+        expect(runGit(['--version'], root)).toBeNull();
+        expect(loads(root, {})).toEqual({
+          'AGENTS.md': 'always',
+          'notes.md': 'on-demand',
+          'secret/CLAUDE.md': 'conditional',
+        });
+      } finally {
+        process.env.PATH = saved;
+      }
+    });
+
+    test('outside a repository git fails and nothing extra is skipped', () => {
+      const dir = tree({ 'AGENTS.md': '# a' });
+      expect(loads(dir, {})).toEqual({ 'AGENTS.md': 'always' });
+    });
+  });
+});
+
+test('symlinked files are read, symlinked directories are not followed', () => {
+  const dir = tree({ 'AGENTS.md': '# shared', 'real/CLAUDE.md': '# c' });
+  symlinkSync(join(dir, 'AGENTS.md'), join(dir, 'CLAUDE.md'));
+  symlinkSync(join(dir, 'real'), join(dir, 'linked'));
+  symlinkSync(join(dir, 'missing.md'), join(dir, 'GEMINI.md'));
+  expect(loads(dir)).toEqual({
+    'AGENTS.md': 'always',
+    'CLAUDE.md': 'always',
+    'real/CLAUDE.md': 'conditional',
+  });
+});
+
+test('symlinks whose real path is outside the root are never read', () => {
+  const outer = tree({ 'secret.md': '# secret', 'dir/CLAUDE.md': '# c', 'root/AGENTS.md': '# a' });
+  const root = join(outer, 'root');
+  writeFileSync(join(root, 'GEMINI.md'), '@notes.md [s](secret-link.md)');
+  symlinkSync(join(outer, 'secret.md'), join(root, 'CLAUDE.md'));
+  symlinkSync(join(outer, 'secret.md'), join(root, 'notes.md'));
+  symlinkSync(join(outer, 'secret.md'), join(root, 'secret-link.md'));
+  symlinkSync(join(outer, 'dir'), join(root, 'linked'));
+  expect(walk(root, noGit)).toEqual(['AGENTS.md', 'GEMINI.md']);
+  expect(loads(root)).toEqual({ 'AGENTS.md': 'always', 'GEMINI.md': 'always' });
+});
+
+test('the skip list does not apply inside harness config directories', () => {
+  const dir = tree({
+    '.claude/skills/build/SKILL.md': fm('description: Build it.'),
+    '.claude/skills/build/dist/notes.md': '# n',
+    'pkg/.claude/skills/coverage/SKILL.md': fm('description: Cover it.'),
+    '.cursor/rules/fixtures/a.mdc': fm('alwaysApply: true'),
+    '.github/instructions/dist/a.instructions.md': fm('applyTo: "**/*.ts"'),
+    '.windsurf/rules/build.md': fm('trigger: always_on'),
+    '.claude/skills/build/node_modules/x/SKILL.md': '# never',
+    '.claude/skills/build/.git/HEAD.md': '# never',
+    'build/CLAUDE.md': '# skipped',
+  });
+  expect(loads(dir)).toEqual({
+    '.claude/skills/build/SKILL.md': 'on-demand',
+    '.claude/skills/build/dist/notes.md': 'on-demand',
+    '.cursor/rules/fixtures/a.mdc': 'always',
+    '.github/instructions/dist/a.instructions.md': 'conditional',
+    '.windsurf/rules/build.md': 'always',
+    'pkg/.claude/skills/coverage/SKILL.md': 'on-demand',
+  });
+});
+
+test('totals: each file by load, skill descriptions by descriptionLoad', () => {
+  const dir = tree({
+    'AGENTS.md': 'a'.repeat(40),
+    'web/AGENTS.md': 'b'.repeat(20),
+    '.claude/skills/s/SKILL.md': fm('description: twelve chars'),
+    'pkg/.claude/skills/t/SKILL.md': fm('description: eight ch'),
+  });
+  const files = discover(dir, noGit);
+  const skills = files.filter((f) => f.path.endsWith('SKILL.md'));
+  const report = buildReport('.', files);
+  expect(report.totals).toEqual({
+    alwaysLoadedTokens: 10 + estimateTokens('twelve chars'),
+    conditionalTokens: 5 + estimateTokens('eight ch'),
+    // Skill bodies only: their descriptions are counted above.
+    onDemandTokens:
+      skills[0]!.tokens -
+      estimateTokens('twelve chars') +
+      skills[1]!.tokens -
+      estimateTokens('eight ch'),
+    deadTokens: 0,
+  });
+  expect(report.score).toBeNull();
+  expect(report.findings).toEqual([]);
+});
+
+test('totals: a skill imported by CLAUDE.md counts once, as a whole always-loaded file', () => {
+  const dir = tree({
+    'CLAUDE.md': '@.claude/skills/s/SKILL.md',
+    '.claude/skills/s/SKILL.md': fm('description: twelve chars', 'b'.repeat(40)),
+  });
+  const files = discover(dir, noGit);
+  const skill = files.find((f) => f.path === '.claude/skills/s/SKILL.md')!;
+  expect(skill).toMatchObject({ load: 'always', descriptionLoad: 'always' });
+  expect(buildReport('.', files).totals).toEqual({
+    alwaysLoadedTokens: files.find((f) => f.path === 'CLAUDE.md')!.tokens + skill.tokens,
+    conditionalTokens: 0,
+    onDemandTokens: 0,
+    deadTokens: 0,
+  });
+});
