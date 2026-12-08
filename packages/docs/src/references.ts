@@ -4,7 +4,7 @@
  */
 
 /** Blockquote markers at the start of a line (`> `, nested `> > `): their count and length. */
-function quotePrefix(line: string): { depth: number; length: number } {
+export function quotePrefix(line: string): { depth: number; length: number } {
   const m = /^(?: {0,3}> ?)*/.exec(line)![0];
   return { depth: (m.match(/>/g) ?? []).length, length: m.length };
 }
@@ -272,7 +272,7 @@ function normalizeLabel(label: string): string {
 const DEFINITION = /^ {0,3}\[((?:\\.|[^\\[\]])+)\]:[ \t]*/;
 
 /** `[label]: destination "title"` on one line, or null. */
-function parseDefinition(content: string): { label: string; dest: string } | null {
+export function parseDefinition(content: string): { label: string; dest: string } | null {
   const m = DEFINITION.exec(content);
   // `[^x]:` is a footnote (GFM), not a link definition.
   if (!m || normalizeLabel(m[1]!) === '' || m[1]!.startsWith('^')) return null;
@@ -333,7 +333,7 @@ function referenceLabel(ix: LineIndex, from: number, to: number): string | null 
  * kept on a stack; a `]` closes the latest one. A link cannot contain a link (CommonMark): once
  * one forms, `[` openers before it are inactive. Images can, so `![` openers stay active.
  */
-function lineLinks(line: string, definitions: ReadonlyMap<string, string>): string[] {
+export function lineLinks(line: string, definitions: ReadonlyMap<string, string>): string[] {
   const ix = new LineIndex(line);
   const out: string[] = [];
   const openers: { at: number; image: boolean }[] = [];

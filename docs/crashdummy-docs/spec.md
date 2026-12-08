@@ -191,6 +191,12 @@ Precision over recall. A check that would flag a valid reference is narrowed or 
 
 Each finding carries `file`, `line`, `ref`, and `deadTokens` for its line, computed as in §8. A finding's line is dead text only where it is always-loaded.
 
+How CD-30 narrows its two rules for precision (each skip is a possibly valid reference):
+
+- **Paths in code spans** count only on one line, with a `/`, path characters only (no globs, placeholders, `...`, `scheme:`, leading `@ ~ / - #`), and are flagged only when their first segment exists (so `owner/repo` is skipped) and no repo path ends with them (so `rules/lattice.json` for `packages/core/src/rules/lattice.json` is skipped). Bare names (`index.ts`) are ambiguous and skipped. Fenced code is not read for paths.
+- **Both path sources** skip build and install directories (`dist`, `build`, `node_modules`, …), placeholder names (`CD-xx.md`, `foo`, `my-rule`), paths git ignores, and a committed `name.fixture` counts as `name` (ADR 0005).
+- **Scripts** are read in code spans and in fences with no info string or a shell one. A command after `cd`, or with a flag before the script (`pnpm -r build`), is skipped. A script defined by any other `package.json` under the root is ambiguous and skipped. `pnpm x`, `yarn x` and `bun run x` are also skipped when `x` is a built-in command or a binary (a known list, `node_modules/.bin`, dependency names, workspace `bin` names). A `package.json` that is not JSON means unknown: nothing is flagged.
+
 ## 7. Duplication (CD-32)
 
 - **Unit:** a markdown section (a heading and its body), or a paragraph in a file without headings. A heading alone is never a duplicate.
