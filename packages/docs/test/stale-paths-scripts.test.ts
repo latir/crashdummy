@@ -1,0 +1,436 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
+import { codeSpans, fencedLines, linkDestinations } from '../src/checks/markdown.js';
+import { linkCandidate, spanCandidate } from '../src/checks/missing-path.js';
+import { scriptRefs } from '../src/checks/missing-script.js';
+import { run } from '../src/main.js';
+import type { DocsReport, Finding } from '../src/report.js';
+
+const made: string[] = [];
+afterAll(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A temp repo (no git) with these files. */
+function repo(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), 'crashdummy-docs-stale-'));
+  made.push(dir);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+async function report(dir: string): Promise<DocsReport> {
+  let out = '';
+  const code = await run(['--format', 'json'], {
+    cwd: dir,
+    git: () => null,
+    stdout: (t) => (out += t),
+    stderr: () => {},
+  });
+  expect(code).toBe(0);
+  return JSON.parse(out) as DocsReport;
+}
+
+async function refs(files: Record<string, string>, rule: string): Promise<string[]> {
+  const r = await report(repo(files));
+  return r.findings.filter((f) => f.rule === rule).map((f) => `${f.file}:${f.line} ${f.ref}`);
+}
+
+const PKG = JSON.stringify({ scripts: { test: 'vitest', build: 'tsc', 'check:deps': 'x' } });
+
+describe('markdown sources', () => {
+  test('code spans on one line, with line numbers; not in fences, not across lines', () => {
+    const text = 'a `x/y.ts` and ``b ` c``\n```\n`in/fence.ts`\n```\nstart `open\nclose` `z/w`\n';
+    expect(codeSpans(text)).toEqual([
+      { line: 1, text: 'x/y.ts' },
+      { line: 1, text: 'b ` c' },
+      { line: 6, text: 'z/w' },
+    ]);
+  });
+
+  test('an escaped backtick does not open a span (CommonMark pairs the next two)', () => {
+    expect(codeSpans('a \\`not/a.ts` b `c/d.ts')).toEqual([{ line: 1, text: 'b' }]);
+  });
+
+  test('fenced lines carry their info string and fence index', () => {
+    const text = '```bash\npnpm a\n```\n\n~~~\nb\n~~~\n> ```sh\n> c\n> ```\n';
+    expect(fencedLines(text)).toEqual([
+      { line: 2, text: 'pnpm a', info: 'bash', fence: 0 },
+      { line: 6, text: 'b', info: '', fence: 1 },
+      { line: 9, text: 'c', info: 'sh', fence: 2 },
+    ]);
+  });
+
+  test('link destinations: inline, image, reference; definitions are not links', () => {
+    const text = '[a](x.md) ![i](img.png)\n[r][lbl]\n\n[lbl]: docs/r.md\n`[c](in-code.md)`\n';
+    expect(linkDestinations(text)).toEqual([
+      { line: 1, text: 'x.md' },
+      { line: 1, text: 'img.png' },
+      { line: 2, text: 'docs/r.md' },
+    ]);
+  });
+});
+
+describe('path candidates', () => {
+  test.each([
+    'src/index.ts',
+    './src/a.ts',
+    '../x/y.md',
+    'packages/core/',
+    'src/a.ts:12',
+    'src/a.ts:12:3',
+    'docs/a.md#intro',
+  ])('%s is a candidate', (s) => expect(spanCandidate(s)).not.toBeNull());
+
+  test.each([
+    'index.ts',
+    'package.json',
+    'pnpm test',
+    'src/**/*.ts',
+    'src/*.ts',
+    'src/{a,b}.ts',
+    'src/<name>.ts',
+    'src/$NAME.ts',
+    'https://example.com/a.ts',
+    'node:fs/promises',
+    '@scope/pkg',
+    '~/notes/a.md',
+    '/etc/hosts',
+    '--out-dir/x',
+    'a/b/...',
+    'fn(a/b)',
+    'dist/cli.js',
+    'packages/x/node_modules/y/z.js',
+    'plans/CD-xx.md',
+    'src/foo.ts',
+    'src/my-rule.ts',
+    '',
+  ])('%j is not a candidate', (s) => expect(spanCandidate(s)).toBeNull());
+
+  test.each(['https://x.dev/a.md', 'mailto:a@b.c', '/abs.md', '#anchor', '', 'docs/*.md'])(
+    'link %j is not a candidate',
+    (s) => expect(linkCandidate(s)).toBeNull(),
+  );
+
+  test('link destinations are decoded and lose anchor and query', () => {
+    expect(linkCandidate('docs/a%2Db.md#x?y')?.path).toBe('docs/a-b.md');
+    expect(linkCandidate('docs/my%20file.md')).toBeNull(); // spaces: outside the path pattern
+    expect(linkCandidate('docs/a.md?raw')?.path).toBe('docs/a.md');
+  });
+});
+
+describe('stale/missing-path', () => {
+  const rule = 'stale/missing-path';
+
+  test('flags a missing file next to existing ones, with ref, message and dead tokens', async () => {
+    const r = await report(
+      repo({
+        'AGENTS.md': 'Entry `src/index.ts`.\nOld `src/loader.ts`.\nDir `src/`.\n',
+        'src/index.ts': '',
+      }),
+    );
+    expect(r.findings).toEqual<Finding[]>([
+      {
+        rule,
+        severity: 'warn',
+        file: 'AGENTS.md',
+        line: 2,
+        message: 'src/loader.ts does not exist relative to AGENTS.md or to the report root.',
+        ref: 'src/loader.ts',
+        deadTokens: expect.any(Number) as number,
+      },
+    ]);
+    expect(r.findings[0]!.deadTokens).toBeGreaterThan(0);
+  });
+
+  test('resolves relative to the file first, then to the root', async () => {
+    expect(
+      await refs(
+        {
+          'packages/api/AGENTS.md': '`lib/h.ts` `src/root.ts` `lib/gone.ts` `../api/lib/h.ts`\n',
+          'packages/api/lib/h.ts': '',
+          'src/root.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['packages/api/AGENTS.md:1 lib/gone.ts']);
+  });
+
+  test('a nested file only counts conditional text as zero dead tokens', async () => {
+    const r = await report(
+      repo({
+        'AGENTS.md': 'x\n',
+        'packages/a/AGENTS.md': '`src/gone.ts`\n',
+        'packages/a/src/x': '',
+      }),
+    );
+    expect(r.findings.map((f) => [f.file, f.deadTokens])).toEqual([['packages/a/AGENTS.md', 0]]);
+  });
+
+  test('unanchored paths are skipped: owner/repo, mime types, branch names', async () => {
+    expect(
+      await refs({ 'AGENTS.md': '`latir/crashdummy` `application/json` `feat/x-y`\n' }, rule),
+    ).toEqual([]);
+  });
+
+  test('an abbreviation of an existing path is not stale', async () => {
+    expect(
+      await refs(
+        {
+          'CLAUDE.md': 'Data in `rules/lattice.json`, also `core/src/`.\n',
+          'packages/core/src/rules/lattice.json': '{}',
+          'rules/README': '',
+          'core/x': '',
+        },
+        rule,
+      ),
+    ).toEqual([]);
+  });
+
+  test('committed fixture twins count as existing (ADR 0005)', async () => {
+    expect(
+      await refs(
+        { 'AGENTS.md': '`test/fixtures/a/CLAUDE.md`\n', 'test/fixtures/a/CLAUDE.md.fixture': '' },
+        rule,
+      ),
+    ).toEqual([]);
+  });
+
+  test('build outputs, paths out of the root, fences and multi-line spans are skipped', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md':
+            '`dist/cli.js` `src/../../out.ts` `src/build/x.js`\n```\n`src/fenced.ts`\nsrc/f.ts\n```\nA `src/multi\nline.ts` b\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual([]);
+  });
+
+  test('links: missing targets of any kind are flagged; URLs, anchors and outside are not', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            '[ok](docs/a.md) [gone](docs/gone.md) [img](img/gone.png)',
+            '[web](https://x.dev/y.md) [top](#top) [out](../../x.md) [abs](/x.md)',
+            '[ref][r] [`src/a.ts`](src/a.ts)',
+            '',
+            '[r]: docs/old.md',
+          ].join('\n'),
+          'docs/a.md': '',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 docs/gone.md', 'AGENTS.md:1 img/gone.png', 'AGENTS.md:3 docs/old.md']);
+  });
+
+  test('the same path twice on one line is one finding', async () => {
+    expect(
+      await refs({ 'AGENTS.md': '[`src/x.ts`](src/x.ts) and `src/x.ts`\n', 'src/a': '' }, rule),
+    ).toEqual(['AGENTS.md:1 src/x.ts']);
+  });
+
+  test('gitignored paths are not stale', async () => {
+    const dir = repo({
+      'AGENTS.md': 'Local `.claude/settings.local.json`; gone `.claude/old.json`.\n',
+      '.claude/settings.json': '{}',
+      '.gitignore': '.claude/settings.local.json\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.map((f) => f.ref)).toEqual(['.claude/old.json']);
+  });
+
+  test('a skill body is scanned but its dead tokens are 0 (only its description is always)', async () => {
+    const r = await report(
+      repo({
+        '.claude/skills/rel/SKILL.md':
+          '---\ndescription: Release.\n---\n\nSee `scripts/gone.sh`.\n',
+        'scripts/x.sh': '',
+      }),
+    );
+    expect(r.findings.map((f) => [f.file, f.line, f.ref, f.deadTokens])).toEqual([
+      ['.claude/skills/rel/SKILL.md', 5, 'scripts/gone.sh', 0],
+    ]);
+  });
+});
+
+describe('script references', () => {
+  test.each<[string, string[]]>([
+    ['npm run build', ['npm run build:build']],
+    ['npm run-script lint', ['npm run-script lint:lint']],
+    ['npm test', ['npm test:test']],
+    ['npm t', ['npm t:test']],
+    ['npm start', ['npm start:start']],
+    ['npm install', []],
+    ['npm ci && npm run x', ['npm run x:x']],
+    ['pnpm lint', ['pnpm lint:lint']],
+    ['pnpm run lint', ['pnpm run lint:lint']],
+    ['pnpm check:deps', ['pnpm check:deps:check:deps']],
+    ['pnpm install', []],
+    ['pnpm add -D x', []],
+    ['pnpm exec tsc', []],
+    ['pnpm dlx x', []],
+    ['pnpm -r build', []],
+    ['pnpm --filter a build', []],
+    ['pnpm run --filter a build', []],
+    ['yarn lint', ['yarn lint:lint']],
+    ['yarn workspace a build', []],
+    ['bun run dev', ['bun run dev:dev']],
+    ['bun run src/index.ts', []],
+    ['bun test', []],
+    ['$ pnpm lint', ['pnpm lint:lint']],
+    ['CI=1 pnpm lint', ['pnpm lint:lint']],
+    ['cd packages/a && pnpm lint', []],
+    ['pnpm build; pnpm lint | tee x', ['pnpm build:build', 'pnpm lint:lint']],
+    ['npx vitest', []],
+    ['echo pnpm lint', []],
+    ['pnpm', []],
+  ])('%j', (line, expected) => {
+    expect(scriptRefs(line).map((r) => `${r.ref}:${r.name}`)).toEqual(expected);
+  });
+
+  test('cd carries through the rest of a fence via the state', () => {
+    const state = { cd: false };
+    expect(scriptRefs('cd x', state)).toEqual([]);
+    expect(scriptRefs('pnpm lint', state)).toEqual([]);
+  });
+});
+
+describe('stale/missing-script', () => {
+  const rule = 'stale/missing-script';
+
+  test('flags a missing script next to a valid one, with message', async () => {
+    const r = await report(
+      repo({ 'AGENTS.md': 'Run `pnpm test`.\nRun `pnpm lint`.\n', 'package.json': PKG }),
+    );
+    expect(r.findings).toEqual<Finding[]>([
+      {
+        rule,
+        severity: 'warn',
+        file: 'AGENTS.md',
+        line: 2,
+        message: 'pnpm lint: "lint" is not a script in package.json.',
+        ref: 'pnpm lint',
+        deadTokens: expect.any(Number) as number,
+      },
+    ]);
+  });
+
+  test('every form against the root package.json', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            '`npm run build` `npm run gone1` `npm test` `pnpm run check:deps` `pnpm run gone2`',
+            '`yarn build` `yarn gone3` `yarn run gone4` `bun run build` `bun run gone5`',
+          ].join('\n'),
+          'package.json': PKG,
+        },
+        rule,
+      ),
+    ).toEqual([
+      'AGENTS.md:1 npm run gone1',
+      'AGENTS.md:1 pnpm run gone2',
+      'AGENTS.md:2 bun run gone5',
+      'AGENTS.md:2 yarn gone3',
+      'AGENTS.md:2 yarn run gone4',
+    ]);
+  });
+
+  test('npm test needs the script', async () => {
+    expect(
+      await refs({ 'AGENTS.md': '`npm test`\n', 'package.json': '{"scripts":{}}' }, rule),
+    ).toEqual(['AGENTS.md:1 npm test']);
+  });
+
+  test('npm start is fine with a server.js next to package.json, flagged without', async () => {
+    const files = { 'AGENTS.md': '`npm start`\n', 'package.json': '{"scripts":{}}' };
+    expect(await refs({ ...files, 'server.js': '' }, rule)).toEqual([]);
+    expect(await refs(files, rule)).toEqual(['AGENTS.md:1 npm start']);
+  });
+
+  test('binaries: known names, node_modules/.bin, dependencies, workspace bins', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': '`pnpm vitest` `pnpm mytool` `pnpm depbin` `pnpm wsbin` `pnpm gone`\n',
+          'package.json': JSON.stringify({ scripts: {}, devDependencies: { '@x/depbin': '1' } }),
+          'node_modules/.bin/mytool': '',
+          'packages/a/package.json': JSON.stringify({ name: 'a', bin: { wsbin: 'x.js' } }),
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 pnpm gone']);
+  });
+
+  test('workspace-aware: nearest package.json plus the root', async () => {
+    expect(
+      await refs(
+        {
+          'package.json': JSON.stringify({ scripts: { lint: 'x' } }),
+          'packages/a/package.json': JSON.stringify({ scripts: { dev: 'x' } }),
+          'packages/a/AGENTS.md': '`pnpm dev` `pnpm lint` `pnpm gone`\n',
+        },
+        rule,
+      ),
+    ).toEqual(['packages/a/AGENTS.md:1 pnpm gone']);
+  });
+
+  test('a script of another workspace package is ambiguous and skipped', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': '`pnpm dev`\n',
+          'package.json': '{"scripts":{}}',
+          'packages/b/package.json': JSON.stringify({ scripts: { dev: 'x' } }),
+        },
+        rule,
+      ),
+    ).toEqual([]);
+  });
+
+  test('no package.json, or one that is not JSON: unknown, nothing flagged', async () => {
+    expect(await refs({ 'AGENTS.md': '`pnpm lint`\n' }, rule)).toEqual([]);
+    expect(await refs({ 'AGENTS.md': '`pnpm lint`\n', 'package.json': '{' }, rule)).toEqual([]);
+  });
+
+  test('shell fences are read, other fences and prose are not; cd skips the rest of a fence', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Prose pnpm gone0 is not code.',
+            '```bash',
+            'pnpm gone1',
+            '```',
+            '```js',
+            "exec('pnpm gone2')",
+            '```',
+            '```',
+            'cd packages/a',
+            'pnpm gone3',
+            '```',
+            '```sh',
+            'pnpm gone4',
+            '```',
+          ].join('\n'),
+          'package.json': PKG,
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:3 pnpm gone1', 'AGENTS.md:13 pnpm gone4']);
+  });
+});

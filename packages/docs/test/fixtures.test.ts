@@ -15,6 +15,9 @@ import {
 
 const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
 
+/** Rules whose fixture findings are asserted exactly. */
+const CHECKED_RULES = ['stale/missing-path', 'stale/missing-script'];
+
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
   /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
@@ -90,7 +93,14 @@ describe.each(NAMES)('fixture %s', (name) => {
     const report = JSON.parse(out) as DocsReport;
     expect(report.version).toBe(1);
     expect(report.files.map((f) => ({ path: f.path, load: f.load }))).toEqual(expected.files);
-    // TODO(CD-30, CD-31, CD-32, CD-33): assert findings and score once those checks exist.
+    // Findings of the checks that exist so far; each check ticket adds its rules here.
+    const rules = new Set(CHECKED_RULES);
+    expect(
+      report.findings
+        .filter((f) => rules.has(f.rule))
+        .map((f) => ({ rule: f.rule, file: f.file, line: f.line, text: f.ref })),
+    ).toEqual(expected.findings.filter((f) => rules.has(f.rule)));
+    // TODO(CD-31, CD-32, CD-33): the other rules and the score.
   });
 });
 
