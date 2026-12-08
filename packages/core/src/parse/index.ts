@@ -1,11 +1,16 @@
 import { ParseError } from '../errors.js';
 import type { TestSummary } from '../types.js';
 import { SummaryCache, cacheKey } from './cache.js';
-import { parseFile, type ParseDiagnostic, type ParsedFile } from './oxc.js';
+import {
+  parseFile,
+  walk,
+  type ParseDiagnostic,
+  type ParsedFile,
+  type Visitor,
+} from '@crashdummy/shared';
 import { resolveImports, type ResolveOptions } from './resolve.js';
 import type { ModuleMock, TestFacts } from './facts.js';
 import { createSummaryCollector, hashText, type SummaryOptions } from './summary.js';
-import { walk, type Visitor } from './walk.js';
 
 export interface AnalyzeOptions extends SummaryOptions {
   /**
@@ -91,8 +96,12 @@ export function summarizeTestFile(
 export { SummaryCache, DEFAULT_CACHE_FILE, cacheKey, isTestSummary } from './cache.js';
 export { resolveImport, resolveImports, type ResolveOptions } from './resolve.js';
 export { hashNode, hashText, SUMMARY_VERSION, type SummaryOptions } from './summary.js';
-export { walk, type Handler, type Visitor, type WalkContext } from './walk.js';
+// The parser wrapper, AST adapter and walk live in @crashdummy/shared (CD-26); core keeps its API.
 export {
+  walk,
+  type Handler,
+  type Visitor,
+  type WalkContext,
   child,
   children,
   isFunction,
@@ -104,6 +113,8 @@ export {
   str,
   unwrap,
   type AstNode,
-} from './ast.js';
-export type { ParsedComment, ParsedFile, ParseDiagnostic } from './oxc.js';
+  type ParsedComment,
+  type ParsedFile,
+  type ParseDiagnostic,
+} from '@crashdummy/shared';
 export type { AssertionFact, ModuleMock, TestFacts } from './facts.js';

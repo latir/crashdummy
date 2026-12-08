@@ -1,4 +1,4 @@
-import { child, children, isFunction, isNode, str, unwrap, type AstNode } from '../../parse/ast.js';
+import { child, children, isFunction, isNode, str, unwrap, type AstNode } from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 

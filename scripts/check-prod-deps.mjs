@@ -1,5 +1,6 @@
-// Fails if the published CLI's production dependency count exceeds the budget.
-// The CLI bundles @crashdummy/core, so core's runtime deps must also be listed in the CLI.
+// Fails if any package's production dependency count exceeds the budget.
+// The CLIs bundle @crashdummy/core and @crashdummy/shared, so their runtime deps must also be
+// listed in each CLI that inlines them.
 import { readFileSync } from 'node:fs';
 
 const MAX = 5;
@@ -7,6 +8,7 @@ const pkgs = [
   'packages/cli/package.json',
   'packages/core/package.json',
   'packages/docs/package.json',
+  'packages/shared/package.json',
 ];
 let failed = false;
 for (const file of pkgs) {

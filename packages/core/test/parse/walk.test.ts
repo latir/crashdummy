@@ -89,18 +89,22 @@ describe('shared walk', () => {
 });
 
 describe('AST adapter boundary', () => {
-  const src = fileURLToPath(new URL('../../src', import.meta.url));
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => {
       const p = join(dir, f);
       return statSync(p).isDirectory() ? files(p) : p.endsWith('.ts') ? [p] : [];
     });
+  const importers = (src: string): string[] =>
+    files(src)
+      .filter((f) => /from ['"]oxc-parser['"]/.test(readFileSync(f, 'utf8')))
+      .map((f) => f.slice(src.length + 1));
 
-  test('only parse/oxc.ts imports oxc-parser', () => {
-    const importers = files(src).filter((f) =>
-      /from ['"]oxc-parser['"]/.test(readFileSync(f, 'utf8')),
-    );
-    expect(importers.map((f) => f.slice(src.length + 1))).toEqual(['parse/oxc.ts']);
+  // The parser wrapper lives in @crashdummy/shared (CD-26): core never imports oxc-parser.
+  test('only shared parse/oxc.ts imports oxc-parser', () => {
+    expect(importers(fileURLToPath(new URL('../../src', import.meta.url)))).toEqual([]);
+    expect(importers(fileURLToPath(new URL('../../../shared/src', import.meta.url)))).toEqual([
+      'parse/oxc.ts',
+    ]);
   });
 
   test('visitors can be written against AstNode alone', () => {

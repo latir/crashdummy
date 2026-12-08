@@ -1,6 +1,6 @@
 import { resolveImports } from '../../parse/resolve.js';
 import { analyzeTestFile, type AnalyzeOptions, type Analysis } from '../../parse/index.js';
-import type { Visitor } from '../../parse/walk.js';
+import type { Visitor } from '@crashdummy/shared';
 import type { Finding } from '../../types.js';
 import { interactionOnly } from './interaction-only.js';
 import { mocksSubject } from './mocks-subject.js';
