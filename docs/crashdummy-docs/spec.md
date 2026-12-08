@@ -102,6 +102,70 @@ Provisional entries set `provisional: true` on the files they match. Their docs 
 - When `git` is on the path and the root is inside a repository: files git reports as ignored (`git ls-files --others --ignored --exclude-standard --directory`). Shell out to the `git` binary; no git library.
 - Without git, the built-in list alone. The result must not depend on whether git is installed, except for gitignored files.
 
+### Supported Markdown and YAML subset
+
+crashdummy docs reads agent files with its own small readers, not full Markdown or YAML parsers ([ADR 0006](adr/0006-bounded-markdown-yaml-subset.md)). This section is the **supported subset**: exactly what they read. Anything else is unsupported.
+
+**Unsupported input never crashes or aborts the run and never produces a finding by itself.** It degrades to unknown or absent: a frontmatter key that cannot be read is absent (the registry entry's rule for a missing key applies), and Markdown outside the subset is read as plain prose. One exception never understates cost: a cursor rule's `alwaysApply` that is written but cannot be read as a boolean (a value other than `true`/`false`, quoted or not, or YAML outside the subset) counts as `always`, and the file is provisional.
+
+#### Frontmatter (YAML)
+
+Read only in `.md`, `.mdc`, `.markdown`, `.cursorrules` and `.windsurfrules` files.
+
+| Construct     | Supported as                                                                                                                                                                      |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Block         | `---` as the first line (after an optional BOM), closed by the next `---` or `...` line. LF or CRLF. Unclosed: no frontmatter.                                                    |
+| Keys          | `key: value` at column 0, key matching `[A-Za-z_][\w-]*`. A repeated key: the last wins.                                                                                          |
+| Plain scalar  | A trimmed string; indented continuation lines are folded in with single spaces. `true`/`True`/`TRUE` and `false` likewise are booleans; numbers, `null`, `yes`, `on` are strings. |
+| Double-quoted | One line. Escapes `\"`, `\\`, `\/`, `\n`, `\t`; any other escape stays as written. Never a boolean.                                                                               |
+| Single-quoted | One line. `''` is a quote. Never a boolean.                                                                                                                                       |
+| Lists         | Inline `[a, "b", 'c']` (quoted items may hold `,` and `#`) or block `- item` lines, indented or at column 0. Items are strings. `[]` is an empty list.                            |
+| Block scalars | `\|` and `>`, with optional `-` chomping. `+` is accepted but clips like the default; trailing blank lines are not kept. Indentation is the least-indented line.                  |
+| Comments      | `#` at line start or after whitespace, outside quotes. Comment-only lines between a key and its block list. Inside block scalars `#` is text.                                     |
+| Empty value   | `key:` with nothing after it: the empty string.                                                                                                                                   |
+
+Load rules that test for true (`alwaysApply`, `disable-model-invocation`) also accept a quoted `"true"` in any case; the reader itself keeps it a string.
+
+| Unsupported                                                        | Result                                                 |
+| ------------------------------------------------------------------ | ------------------------------------------------------ |
+| Nested maps (`key:` then indented `k: v` lines)                    | The key is absent; other keys are still read.          |
+| Flow maps (`{a: b}`), anchors, aliases, tags (`&a`, `*a`, `!!str`) | Kept as part of a plain string, never interpreted.     |
+| Quoted strings across lines                                        | The first line is kept as written, quote included.     |
+| Quoted or complex keys (`"a b": x`, `? x`), indented keys          | The line is skipped.                                   |
+| Block scalar indentation indicators (`\|2`)                        | Read as a plain scalar.                                |
+| Lists of maps, nested lists                                        | Each item is kept as text.                             |
+| Multiple documents, directives (`%YAML`)                           | Only the first block at the start of the file is read. |
+| Other frontmatter formats (TOML `+++`)                             | No frontmatter.                                        |
+
+#### Markdown (references)
+
+Used to find `@path` imports and markdown links (above). Fences and code spans are masked first; whatever is left is prose, frontmatter included.
+
+| Construct       | Supported as                                                                                                                                                                                                                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fenced code     | 3 or more backticks or tildes, indented 0 to 3 spaces, any info string. Closes on the same character, at least as long, with only spaces after it. Unclosed: runs to the end of the file. Inside blockquotes (`>`, nested) too, where it also ends with its blockquote.                                                                                      |
+| Code spans      | CommonMark: a backtick run closes at the next run of the same length; an unmatched run is literal. A backslash-escaped backtick does not open a span; inside a span backslashes are literal. A span may cross line breaks within a paragraph, never a blank line or a fence.                                                                                 |
+| `@path` imports | `@` at line start or after whitespace, up to the next whitespace or `@`. With trailing `.,;:!?)]}>'"` the path is tried with and without it; the first existing file wins. `~` paths and paths outside the report root are not followed.                                                                                                                     |
+| Inline links    | `[text](`, a destination, an optional title (`"…"`, `'…'`, `(…)`) and `)`, all on one line. The `]` needs a matching unescaped `[`; brackets nest in the text; a link cannot contain a link. Destination in `<…>` (spaces allowed) or bare with balanced parentheses; backslash escapes removed. Image links `![alt](x.md)` are followed like inline links.  |
+| Reference links | Full `[text][label]`, collapsed `[text][]`, shortcut `[text]`, on one line. Labels match without case, inner whitespace collapsed. A bracket is escaped only by an odd number of backslashes: `\[` is not a link, `\\[` is. Definitions `[label]: dest "title"` on one line, also inside blockquotes; the first wins; `[^x]:` footnotes are not definitions. |
+| Link targets    | Relative paths ending in `.md` (any case), `#anchor` and `?query` dropped, percent-decoded. URLs (`scheme:`), `/absolute` and `//host` targets are not followed.                                                                                                                                                                                             |
+
+Unsupported, read as plain prose (references in them are seen):
+
+- Indented code blocks (4 or more spaces), and fences indented 4 or more spaces (for example in nested list items).
+- HTML blocks, inline HTML and HTML comments.
+- Links, titles and definitions spread over more than one line.
+- Autolinks (`<x.md>`) and bare paths: not links.
+- Headings (ATX or setext), emphasis, lists, tables: no special meaning.
+
+#### Review policy
+
+A review finding about input outside this subset is declined with a link to this section, unless it shows a crash, a non-deterministic result, or a false positive on a file in the labelled dogfood set (§11). Adding a construct is a spec change first: this section, then the reader and its tests.
+
+#### Performance
+
+Every reader must be linear in input size. A super-linear reader is a bug, whatever the input. Two regression tests in `packages/docs/test/references.test.ts` guard this, each within 500 ms: code-span masking (10,000 code spans of two lengths) and link scanning (10,000 `](` without an opener, and 10,000 unclosed openers and destinations on one line).
+
 ## 4. Load types
 
 Each agent file gets one load type: `always`, `conditional` or `on-demand` ([ADR 0002](adr/0002-load-types.md)).

@@ -18,6 +18,10 @@ _Avoid_: agent, tool, IDE
 The data that says, per harness, which paths are agent files and how each is loaded.
 _Avoid_: config, globs
 
+**Supported subset**:
+The Markdown and YAML that crashdummy docs reads in agent files, listed exactly in the spec. Anything outside it is read as plain text or as absent, never as an error.
+_Avoid_: grammar, dialect, flavour
+
 **Skill**:
 A folder with a SKILL.md whose short description the agent can see without using the skill, and whose body and other files are read only when the skill is used.
 
