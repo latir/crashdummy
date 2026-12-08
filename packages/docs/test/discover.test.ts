@@ -91,6 +91,18 @@ describe('registry matching', () => {
     expect(byPath['AGENTS.md']).not.toHaveProperty('provisional');
   });
 
+  test('a cursor rule whose alwaysApply cannot be read is always and provisional', () => {
+    const dir = tree({
+      '.cursor/rules/odd.mdc': fm('alwaysApply: yes\nglobs: "*.ts"'),
+      '.cursor/rules/map.mdc': fm('alwaysApply:\n  on: true'),
+      '.cursor/rules/off.mdc': fm('alwaysApply: false\nglobs: "*.ts"'),
+    });
+    const byPath = Object.fromEntries(discover(dir, noGit).map((f) => [f.path, f]));
+    expect(byPath['.cursor/rules/odd.mdc']).toMatchObject({ load: 'always', provisional: true });
+    expect(byPath['.cursor/rules/map.mdc']).toMatchObject({ load: 'always', provisional: true });
+    expect(byPath['.cursor/rules/off.mdc']).toMatchObject({ load: 'conditional' });
+  });
+
   test('bytes on disk and tokens from the one estimate', () => {
     const text = '# Ünïcode ✓\n\nfour';
     const [file] = discover(tree({ 'AGENTS.md': text }), noGit);

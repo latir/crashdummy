@@ -16,6 +16,14 @@ export type Frontmatter = Record<string, FrontmatterValue>;
 
 const KEY = /^([A-Za-z_][\w-]*)\s*:(?:\s+(.*))?$/;
 
+/** Keys a parsed frontmatter has but whose values could not be read (nested maps). */
+const unreadKeys = new WeakMap<Frontmatter, Set<string>>();
+
+/** Whether `key` is written in the frontmatter, even with a value that could not be read. */
+export function hasKey(frontmatter: Frontmatter, key: string): boolean {
+  return Object.hasOwn(frontmatter, key) || (unreadKeys.get(frontmatter)?.has(key) ?? false);
+}
+
 /** The frontmatter block at the start of `text`, or null when there is none. */
 export function frontmatterBlock(text: string): string | null {
   const body = text.startsWith('﻿') ? text.slice(1) : text;
@@ -58,6 +66,7 @@ export function readFrontmatter(text: string): Frontmatter {
 /** Parse the inside of a frontmatter block (without the `---` lines). */
 export function parseFrontmatter(block: string): Frontmatter {
   const out: Frontmatter = {};
+  const unread = new Set<string>();
   const lines = block.split(/\r?\n/);
   let i = 0;
   while (i < lines.length) {
@@ -67,6 +76,9 @@ export function parseFrontmatter(block: string): Frontmatter {
     const m = KEY.exec(line.trimEnd());
     if (!m) continue;
     const key = m[1]!;
+    // A repeated key: the last wins, whether it can be read or not.
+    delete out[key];
+    unread.delete(key);
     const raw = stripComment(m[2] ?? '').trim();
 
     // A block that belongs to this key: indented lines (or `- ` items at column 0). Before a
@@ -92,8 +104,9 @@ export function parseFrontmatter(block: string): Frontmatter {
         out[key] = items.map((l) => scalarString(stripComment(l.trim().slice(1)).trim()));
       } else if (items.length === 0) {
         out[key] = '';
+      } else {
+        unread.add(key); // a nested map: not supported, but the key is there
       }
-      // A nested map: not supported, skipped.
       continue;
     }
     const blockScalar = /^([|>])([+-]?)$/.exec(raw);
@@ -110,6 +123,7 @@ export function parseFrontmatter(block: string): Frontmatter {
     const quoted = raw.startsWith('"') || raw.startsWith("'");
     out[key] = scalar(quoted ? raw : [raw, ...continuation].join(' '));
   }
+  if (unread.size > 0) unreadKeys.set(out, unread);
   return out;
 }
 

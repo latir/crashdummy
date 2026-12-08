@@ -2,7 +2,7 @@
  * The harness registry (spec §3): which paths are agent files and how each harness loads them.
  * It is data: adding a harness is adding an entry to `REGISTRY`, not changing discovery.
  */
-import { firstParagraph, type Frontmatter } from './frontmatter.js';
+import { firstParagraph, hasKey, type Frontmatter } from './frontmatter.js';
 import type { LoadType } from './report.js';
 
 /** One frontmatter test of a `frontmatter` load rule. The first case that holds wins. */
@@ -15,6 +15,12 @@ export interface FrontmatterCase {
    */
   test: 'true' | 'set' | { oneOf: readonly string[] };
   load: LoadType;
+  /**
+   * With the `true` test: the load when the key is written but its value cannot be read as a
+   * boolean (not `true`/`false`, quoted or not, or YAML outside the supported subset). The file
+   * is then provisional: its cost is never understated (spec §3).
+   */
+  unreadable?: LoadType;
 }
 
 export type LoadRule =
@@ -129,7 +135,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     load: {
       kind: 'frontmatter',
       cases: [
-        { key: 'alwaysApply', test: 'true', load: 'always' },
+        { key: 'alwaysApply', test: 'true', load: 'always', unreadable: 'always' },
         { key: 'globs', test: 'set', load: 'conditional' },
       ],
       otherwise: 'on-demand',
@@ -200,6 +206,14 @@ export function isTrue(value: Frontmatter[string] | undefined): boolean {
   return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
 }
 
+/** A boolean, or a quoted `true`/`false` in any case. */
+function isBoolean(value: Frontmatter[string] | undefined): boolean {
+  return (
+    typeof value === 'boolean' ||
+    (typeof value === 'string' && /^(true|false)$/i.test(value.trim()))
+  );
+}
+
 function caseHolds(test: FrontmatterCase['test'], value: Frontmatter[string] | undefined): boolean {
   if (value === undefined) return false;
   if (test === 'true') return isTrue(value);
@@ -217,6 +231,8 @@ export interface EntryLoad {
   descriptionLoad?: 'always' | 'conditional';
   /** Skills only: the description text. */
   description?: string;
+  /** The load rests on frontmatter that could not be read: report the file as provisional. */
+  provisional?: true;
 }
 
 /** The skill folder a path belongs to (`<dir>/.claude/skills/<name>`), or null. */
@@ -259,8 +275,14 @@ export function applyEntry(
     case 'root-or-nested':
       return { load: rule.root.includes(path) ? 'always' : 'conditional' };
     case 'frontmatter': {
-      const hit = rule.cases.find((c) => caseHolds(c.test, frontmatter[c.key]));
-      return { load: hit ? hit.load : rule.otherwise };
+      for (const c of rule.cases) {
+        const value = frontmatter[c.key];
+        if (caseHolds(c.test, value)) return { load: c.load };
+        if (c.unreadable && hasKey(frontmatter, c.key) && !isBoolean(value)) {
+          return { load: c.unreadable, provisional: true };
+        }
+      }
+      return { load: rule.otherwise };
     }
     case 'skill': {
       if (!entryClaims(entry, path, isFile)) return null;

@@ -165,7 +165,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
       if (!entryMatches(entry, path) || !entryClaims(entry, path, isFile)) continue;
       const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path));
       if (!hit) continue;
-      merge(path, hit.load, [entry.id], entry.provisional === true);
+      merge(path, hit.load, [entry.id], entry.provisional === true || hit.provisional === true);
       if (hit.description !== undefined) {
         const f = found.get(path)!;
         f.description = hit.description;

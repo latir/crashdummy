@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { frontmatterBlock, readFrontmatter } from '../src/frontmatter.js';
+import { frontmatterBlock, hasKey, readFrontmatter } from '../src/frontmatter.js';
 
 const fm = (body: string) => readFrontmatter(`---\n${body}\n---\n\n# Body\n`);
 
@@ -84,6 +84,18 @@ describe('frontmatter reader', () => {
 
   test('nested maps are skipped, other keys still read', () => {
     expect(fm('metadata:\n  owner: x\n  team: y\nname: r')).toEqual({ name: 'r' });
+  });
+
+  test('a skipped nested map still counts as a written key; the last repeat wins', () => {
+    const parsed = fm('metadata:\n  owner: x\nname: r');
+    expect(hasKey(parsed, 'metadata')).toBe(true);
+    expect(hasKey(parsed, 'name')).toBe(true);
+    expect(hasKey(parsed, 'other')).toBe(false);
+    expect(fm('a: 1\na:\n  k: v')).toEqual({});
+    expect(hasKey(fm('a: 1\na:\n  k: v'), 'a')).toBe(true);
+    const readAgain = fm('a:\n  k: v\na: 2');
+    expect(readAgain).toEqual({ a: '2' });
+    expect(hasKey(readAgain, 'a')).toBe(true);
   });
 
   test('comments on plain-scalar continuation lines are dropped, not in block scalars', () => {

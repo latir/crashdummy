@@ -182,6 +182,27 @@ describe('cursor-rules: alwaysApply, globs, description', () => {
   test('no frontmatter at all: on-demand', () => {
     expect(load('cursor-rules', p, 'Use tabs.\n')).toEqual({ load: 'on-demand' });
   });
+
+  test.each([
+    'alwaysApply: yes',
+    'alwaysApply: 1\nglobs: "*.ts"',
+    'description: x\nalwaysApply:',
+    'alwaysApply: [true]',
+    'alwaysApply:\n  value: false\nglobs: "*.ts"',
+    'alwaysApply: "tru\n  e"',
+    'alwaysApply: {a: b}',
+    'alwaysApply: false\nalwaysApply: maybe',
+  ])('an alwaysApply that is not a boolean (%j) is always, provisional', (body) => {
+    expect(load('cursor-rules', p, fm(body))).toEqual({ load: 'always', provisional: true });
+  });
+
+  test.each([
+    ['alwaysApply: "FALSE"\nglobs: "*.ts"', 'conditional'],
+    ['alwaysApply: maybe\nalwaysApply: false', 'on-demand'],
+    ['alwaysApply:\n  value: true\nalwaysApply: False', 'on-demand'],
+  ])('a readable alwaysApply is not provisional: %j is %s', (body, expected) => {
+    expect(load('cursor-rules', p, fm(body))).toEqual({ load: expected });
+  });
 });
 
 describe('windsurf-rules: trigger', () => {
