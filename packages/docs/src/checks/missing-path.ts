@@ -39,13 +39,51 @@ const SEGMENT = /^[\w.@+-]+$/;
 /** Placeholder names (`CD-xx.md`, `my-rule.ts`, `foo/bar.ts`) are examples, not references. */
 const PLACEHOLDER = /(^|[^a-z])((xx+|foo|bar|baz|example)(?![a-z])|(your|my)[-_])/i;
 
+/**
+ * Conventional branch and commit prefixes: `docs/fix-typo`, `feat/login` with no extension are
+ * branch names more often than paths.
+ */
+const BRANCH_TYPES = new Set(
+  (
+    'feat feature features fix fixes bugfix hotfix docs doc chore chores refactor release ' +
+    'releases test tests ci build perf style revert wip dependabot renovate'
+  ).split(' '),
+);
+
+/** A verb before the span in its sentence: the path is one to create, not one that exists. */
+const TO_CREATE =
+  /\b(create[sd]?|creating|add(s|ed|ing)?|new|generate[sd]?|generating|write|writes|writing|make[s]?|making|touch|scaffold(s|ed|ing)?|rename[sd]?|renaming|move[sd]?|moving|emit(s|ted|ting)?|output(s|ting)?)\b/i;
+
+/** Module extensions an import may leave out (`./fmt` for `fmt.ts`). */
+const MODULE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.d.ts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+  '.json',
+];
+/** TypeScript sources imported with their output extension (`./report.js` for `report.ts`). */
+const OUTPUT_TO_SOURCE: Record<string, string[]> = {
+  '.js': ['.ts', '.tsx'],
+  '.jsx': ['.tsx'],
+  '.mjs': ['.mts'],
+  '.cjs': ['.cts'],
+};
+
 interface Candidate {
   /** As written, for `ref`. */
   ref: string;
-  /** Normalized: no `./`, no anchor, no `:line`. */
+  /** Normalized: no `./`, no anchor, no `:line`, no trailing `/`. */
   path: string;
   /** Code spans need an existing first segment and no existing path ending with them. */
   span: boolean;
+  /** Written with a trailing `/`: a directory. */
+  dir: boolean;
 }
 
 /** A code span that looks like a repo path, or null. */
@@ -78,7 +116,49 @@ function pathCandidate(ref: string, raw: string, span: boolean): Candidate | nul
   const segments = path.split('/');
   if (segments.some((s) => s !== '..' && !SEGMENT.test(s))) return null;
   if (segments.some((s) => GENERATED.has(s)) || PLACEHOLDER.test(path)) return null;
-  return { ref, path, span };
+  return { ref, path, span, dir: raw.endsWith('/') };
+}
+
+/** A last segment with no extension (a leading dot, as in `.env`, is not one). */
+function extensionless(name: string): boolean {
+  return !name.slice(1).includes('.');
+}
+
+/**
+ * Whether `name`, the last segment of a missing path, names an entry of `names` as a module
+ * specifier would: `fmt` for `fmt.ts` (or `users` for `users.go`: any extension), `vite.config`
+ * for `vite.config.ts`, `report.js` for `report.ts`.
+ */
+function moduleMatch(name: string, names: readonly string[]): boolean {
+  if (extensionless(name) && names.some((n) => n.startsWith(`${name}.`))) return true;
+  if (MODULE_EXTENSIONS.some((ext) => names.includes(`${name}${ext}`))) return true;
+  const ext = posix.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  return (OUTPUT_TO_SOURCE[ext] ?? []).some((e) => names.includes(`${stem}${e}`));
+}
+
+/** `path` exists, or is a module specifier for a file that does (`moduleMatch`). */
+function found(repo: Repo, path: string): boolean {
+  if (repo.exists(path)) return true;
+  const dir = posix.dirname(path) === '.' ? '' : posix.dirname(path);
+  return (dir === '' || repo.exists(dir)) && moduleMatch(posix.basename(path), repo.list(dir));
+}
+
+/** Some repo path is `path` or ends with `/path`, also as a module specifier. */
+function foundAsSuffix(repo: Repo, path: string): boolean {
+  if (repo.hasSuffix(path)) return true;
+  const name = posix.basename(path);
+  const dir = posix.dirname(path) === '.' ? '' : posix.dirname(path);
+  const byDir = new Map<string, string[]>();
+  for (const p of repo.paths()) {
+    const at = p.lastIndexOf('/');
+    const parent = at === -1 ? '' : p.slice(0, at);
+    if (dir !== '' && parent !== dir && !parent.endsWith(`/${dir}`)) continue;
+    const names = byDir.get(parent) ?? [];
+    names.push(p.slice(at + 1));
+    byDir.set(parent, names);
+  }
+  return [...byDir.values()].some((names) => moduleMatch(name, names));
 }
 
 /** `path` against `base` (a root-relative directory), or null when it leaves the root. */
@@ -97,7 +177,7 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
     .map((b) => resolveIn(b, c.path))
     .filter((p): p is string => p !== null && p !== '');
   if (resolved.length === 0) return null; // only outside the root
-  if (resolved.some((p) => repo.exists(p))) return null;
+  if (resolved.some((p) => found(repo, p))) return null;
   if (c.span) {
     // Anchored: the first real segment exists from one of the bases. `owner/repo` is not.
     const first = c.path.split('/').findIndex((s) => s !== '..');
@@ -111,7 +191,11 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
     });
     if (!anchored) return null;
     // An abbreviation of an existing path (`rules/lattice.json`) is not stale.
-    if (!c.path.startsWith('../') && repo.hasSuffix(c.path)) return null;
+    if (!c.path.startsWith('../') && foundAsSuffix(repo, c.path)) return null;
+    // `docs/fix-typo`, `feat/login`: a branch name, unless written as a directory.
+    const segments = c.path.split('/');
+    const name = segments[segments.length - 1]!;
+    if (!c.dir && extensionless(name) && BRANCH_TYPES.has(segments[0]!)) return null;
   }
   return resolved;
 }
@@ -125,11 +209,12 @@ export const missingPath: Check = (ctx: CheckContext) => {
     const seen = new Set<string>();
     const consider = (line: number, c: Candidate | null) => {
       if (!c) return;
+      // Deduplicated among findings only: a span skipped as unanchored does not hide a link.
       const key = `${line}\0${c.path}`;
       if (seen.has(key)) return;
-      seen.add(key);
       const resolved = staleness(repo, file.path, c);
       if (!resolved) return;
+      seen.add(key);
       pending.push({
         resolved,
         finding: {
@@ -143,7 +228,11 @@ export const missingPath: Check = (ctx: CheckContext) => {
         },
       });
     };
-    for (const s of codeSpans(text)) consider(s.line, spanCandidate(s.text));
+    for (const s of codeSpans(text)) {
+      // "Create `scripts/deploy.sh`": a path to be made. Only the sentence before the span counts.
+      const sentence = s.before.split(/[.!?;](?:\s|$)/).pop()!;
+      if (!TO_CREATE.test(sentence)) consider(s.line, spanCandidate(s.text));
+    }
     for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text));
   }
   // One git call for everything that would be flagged: a gitignored path is local, not stale.

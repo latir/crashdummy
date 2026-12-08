@@ -1,3 +1,4 @@
+import { readFrontmatter } from '../frontmatter.js';
 import type { AgentFile } from '../report.js';
 import type { CheckContext } from './context.js';
 
@@ -8,16 +9,60 @@ function codePoints(text: string): number {
 }
 
 /**
+ * The 0-based source lines `[start, end)` that hold a skill's description: the `description:`
+ * key and its indented continuation lines in the frontmatter (the last such key wins, as in the
+ * reader), or else the body's first paragraph (Claude Code's fallback). Null when there is none.
+ */
+export function descriptionLines(text: string): [number, number] | null {
+  const lines = text.split(/\r?\n/);
+  let bodyStart = 0;
+  if (lines[0]?.replace(/^﻿/, '').trimEnd() === '---') {
+    const close = lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line));
+    if (close !== -1) {
+      const own = readFrontmatter(text).description;
+      if (typeof own === 'string' && own !== '') {
+        let key = -1;
+        for (let i = 1; i < close; i++) if (/^description\s*:/.test(lines[i]!)) key = i;
+        if (key !== -1) {
+          let end = key + 1;
+          while (end < close && (lines[end]!.trim() === '' || /^\s/.test(lines[end]!))) end++;
+          while (end > key + 1 && lines[end - 1]!.trim() === '') end--;
+          return [key, end];
+        }
+      }
+      bodyStart = close + 1;
+    }
+  }
+  let start = -1;
+  for (let i = bodyStart; i < lines.length; i++) {
+    const line = lines[i]!;
+    const blank = line.trim() === '' || /^ {0,3}#{1,6}(\s|$)/.test(line);
+    if (!blank && start === -1) start = i;
+    else if (blank && start !== -1) return [start, i];
+  }
+  return start === -1 ? null : [start, lines.length];
+}
+
+/**
  * Dead tokens of one line of an agent file (spec §8): the line's share of the file's
- * always-loaded tokens, `round(alwaysTokens × lineChars / alwaysChars)`. Only a file whose
- * `load` is `always` has always-loaded text here; for any other file, including a skill whose
- * description alone is always loaded, the line is not counted (0). Never NaN.
+ * always-loaded text, `round(alwaysTokens × lineChars / alwaysChars)`. The always-loaded text is
+ * the whole file when its `load` is `always`, and the description's source lines when it is a
+ * skill whose description alone is always loaded (`descriptionLoad: always`); a line outside it
+ * counts 0. Never NaN, never more than the always-loaded tokens.
  */
 export function lineDeadTokens(ctx: CheckContext, file: AgentFile, line: number): number {
-  if (file.load !== 'always') return 0;
   const text = ctx.read(file.path);
-  const chars = codePoints(text);
+  const lines = text.split(/\r?\n/);
+  if (file.load === 'always') {
+    const chars = codePoints(text);
+    if (chars === 0) return 0;
+    return Math.round((file.tokens * codePoints(lines[line - 1] ?? '')) / chars);
+  }
+  if (file.descriptionLoad !== 'always' || file.descriptionTokens === undefined) return 0;
+  const range = descriptionLines(text);
+  if (!range || line - 1 < range[0] || line - 1 >= range[1]) return 0;
+  const chars = codePoints(lines.slice(range[0], range[1]).join('\n'));
   if (chars === 0) return 0;
-  const lineText = text.split(/\r?\n/)[line - 1] ?? '';
-  return Math.round((file.tokens * codePoints(lineText)) / chars);
+  const tokens = Math.min(file.descriptionTokens, file.tokens);
+  return Math.min(tokens, Math.round((tokens * codePoints(lines[line - 1]!)) / chars));
 }

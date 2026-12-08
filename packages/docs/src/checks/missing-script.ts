@@ -24,7 +24,9 @@ const PNPM_BUILTINS = new Set(
     'why licenses exec dlx create init publish pack store root bin env setup server config c ' +
     'get set deploy doctor help self-update cache cat-file cat-index find-hash catalog ' +
     'approve-builds ignored-builds recursive multi m dedupe docs home login logout whoami ' +
-    'owner team view info search sbom version stop restart node x ci clean'
+    'owner team view info search sbom version stop restart node x ci clean completion pkg ' +
+    'dist-tag access adduser bugs deprecate edit ping prefix profile repo s set-script show ' +
+    'star stars token unpublish unstar v xmas stats with runtime'
   ).split(' '),
 );
 
@@ -35,7 +37,7 @@ const YARN_BUILTINS = new Set(
     'exec set config cache global link unlink pack publish version create bin audit ' +
     'constraints explain node npm patch patch-commit plugin rebuild search stage unplug ' +
     'outdated login logout list licenses owner tag team import generate-lock-entry check ' +
-    'autoclean policies help stop restart dedupe'
+    'autoclean policies help stop restart dedupe access versions'
   ).split(' '),
 );
 
@@ -109,9 +111,12 @@ function parseCommand(tokens: string[]): ScriptRef | null {
     else if (t1 === 'test' || t1 === 't' || t1 === 'tst') name = 'test';
     else if (t1 === 'start') name = 'start';
   } else if (pm === 'pnpm' || pm === 'yarn') {
-    if (t1 === 'run') [name, length] = [t2, 3];
-    else if (t1 === 'test' || t1 === 't' || t1 === 'tst') [name, binaryFallback] = ['test', false];
-    else if (t1 === 'start') [name, binaryFallback] = ['start', false];
+    // `pnpm run x` needs a script (no binary fallback); `yarn run x` also runs a binary `x`.
+    if (t1 === 'run') [name, length, binaryFallback] = [t2, 3, pm === 'yarn'];
+    // `t` and `tst` are aliases of `test` in pnpm only; to yarn they are names like any other.
+    else if (t1 === 'test' || (pm === 'pnpm' && (t1 === 't' || t1 === 'tst'))) {
+      [name, binaryFallback] = ['test', false];
+    } else if (t1 === 'start') [name, binaryFallback] = ['start', false];
     else if (!(pm === 'pnpm' ? PNPM_BUILTINS : YARN_BUILTINS).has(t1)) name = t1;
   } else if (pm === 'bun') {
     if (t1 === 'run') [name, length] = [t2, 3];
@@ -123,6 +128,8 @@ function parseCommand(tokens: string[]): ScriptRef | null {
 interface PackageJson {
   scripts: Record<string, unknown>;
   names: string[];
+  /** It declares at least one dependency (whose binaries are unknown until installed). */
+  hasDeps: boolean;
 }
 
 export const missingScript: Check = (ctx: CheckContext) => {
@@ -137,13 +144,17 @@ export const missingScript: Check = (ctx: CheckContext) => {
       const record = (v: unknown) =>
         v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
       const names: string[] = [];
+      let hasDeps = false;
       const add = (n: string) => names.push(n, n.split('/').pop()!);
       if (typeof json.name === 'string') add(json.name);
       if (typeof json.bin === 'object') names.push(...Object.keys(record(json.bin)));
       for (const key of ['dependencies', 'devDependencies', 'optionalDependencies']) {
-        for (const dep of Object.keys(record(json[key]))) add(dep);
+        for (const dep of Object.keys(record(json[key]))) {
+          add(dep);
+          hasDeps = true;
+        }
       }
-      parsed = { scripts: record(json.scripts), names };
+      parsed = { scripts: record(json.scripts), names, hasDeps };
     } catch {
       parsed = null;
     }
@@ -195,6 +206,9 @@ export const missingScript: Check = (ctx: CheckContext) => {
       if (dirs.some((d) => at(d, `node_modules/.bin/${ref.name}`))) return null;
       const all = [...checked, ...others].map(pkg);
       if (all.some((p) => p !== null && p.names.includes(ref.name))) return null;
+      // Not installed: a dependency's binary can be named unlike its package
+      // (`@graphql-codegen/cli` installs `graphql-codegen`), so any name could be one.
+      if (!dirs.some((d) => at(d, 'node_modules')) && all.some((p) => p?.hasDeps)) return null;
     }
     const where = checked.join(' or ');
     return `${ref.ref}: "${ref.name}" is not a script in ${where}.`;

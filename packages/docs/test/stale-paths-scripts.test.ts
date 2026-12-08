@@ -47,14 +47,16 @@ describe('markdown sources', () => {
   test('code spans on one line, with line numbers; not in fences, not across lines', () => {
     const text = 'a `x/y.ts` and ``b ` c``\n```\n`in/fence.ts`\n```\nstart `open\nclose` `z/w`\n';
     expect(codeSpans(text)).toEqual([
-      { line: 1, text: 'x/y.ts' },
-      { line: 1, text: 'b ` c' },
-      { line: 6, text: 'z/w' },
+      { line: 1, text: 'x/y.ts', before: 'a ' },
+      { line: 1, text: 'b ` c', before: 'a `x/y.ts` and ' },
+      { line: 6, text: 'z/w', before: 'close` ' },
     ]);
   });
 
   test('an escaped backtick does not open a span (CommonMark pairs the next two)', () => {
-    expect(codeSpans('a \\`not/a.ts` b `c/d.ts')).toEqual([{ line: 1, text: 'b' }]);
+    expect(codeSpans('a \\`not/a.ts` b `c/d.ts')).toEqual([
+      { line: 1, text: 'b', before: 'a \\`not/a.ts' },
+    ]);
   });
 
   test('fenced lines carry their info string and fence index', () => {
@@ -66,12 +68,14 @@ describe('markdown sources', () => {
     ]);
   });
 
-  test('link destinations: inline, image, reference; definitions are not links', () => {
-    const text = '[a](x.md) ![i](img.png)\n[r][lbl]\n\n[lbl]: docs/r.md\n`[c](in-code.md)`\n';
+  test('link destinations: inline and image on their line, references on their definition', () => {
+    const text =
+      '[a](x.md) ![i](img.png)\n[r][lbl]\n\n[lbl]: docs/r.md\n`[c](in-code.md)`\n[unused]: u.md\n[LBL]: second.md\n';
     expect(linkDestinations(text)).toEqual([
       { line: 1, text: 'x.md' },
       { line: 1, text: 'img.png' },
-      { line: 2, text: 'docs/r.md' },
+      { line: 4, text: 'docs/r.md' },
+      { line: 6, text: 'u.md' },
     ]);
   });
 });
@@ -230,7 +234,7 @@ describe('stale/missing-path', () => {
         },
         rule,
       ),
-    ).toEqual(['AGENTS.md:1 docs/gone.md', 'AGENTS.md:1 img/gone.png', 'AGENTS.md:3 docs/old.md']);
+    ).toEqual(['AGENTS.md:1 docs/gone.md', 'AGENTS.md:1 img/gone.png', 'AGENTS.md:5 docs/old.md']);
   });
 
   test('the same path twice on one line is one finding', async () => {
@@ -432,5 +436,179 @@ describe('stale/missing-script', () => {
         rule,
       ),
     ).toEqual(['AGENTS.md:3 pnpm gone1', 'AGENTS.md:13 pnpm gone4']);
+  });
+});
+
+describe('review fixes: stale/missing-script', () => {
+  const rule = 'stale/missing-script';
+
+  test.each([
+    'pnpm pkg get name',
+    'pnpm dist-tag ls',
+    'pnpm completion bash',
+    'yarn access public',
+    'yarn versions',
+  ])('%j is a built-in, not a script', (line) => expect(scriptRefs(line)).toEqual([]));
+
+  test('pnpm run needs a script (no binary fallback); yarn run and pnpm x may run a binary', () => {
+    const fallback = (line: string) => scriptRefs(line).map((r) => r.binaryFallback);
+    expect(fallback('pnpm run eslint')).toEqual([false]);
+    expect(fallback('yarn run eslint')).toEqual([true]);
+    expect(fallback('pnpm eslint')).toEqual([true]);
+  });
+
+  test('t and tst alias test in pnpm only; yarn reads them as names', () => {
+    const named = (line: string) => scriptRefs(line).map((r) => r.name);
+    expect(named('pnpm t')).toEqual(['test']);
+    expect(named('pnpm tst')).toEqual(['test']);
+    expect(named('yarn t')).toEqual(['t']);
+    expect(named('yarn tst')).toEqual(['tst']);
+  });
+
+  test('pnpm run x is flagged even when x is a known binary', async () => {
+    expect(
+      await refs({ 'AGENTS.md': '`pnpm run eslint` `pnpm eslint`\n', 'package.json': PKG }, rule),
+    ).toEqual(['AGENTS.md:1 pnpm run eslint']);
+  });
+
+  test('yarn t needs a script named t, not test', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': '`yarn t`\n`yarn tst`\n',
+          'package.json': JSON.stringify({ scripts: { t: 'tsc', test: 'vitest' } }),
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:2 yarn tst']);
+  });
+
+  test('not installed: a binary may be named unlike its package, so unknown names are skipped', async () => {
+    const files = {
+      'AGENTS.md': '`pnpm graphql-codegen`\n',
+      'package.json': JSON.stringify({
+        scripts: {},
+        devDependencies: { '@graphql-codegen/cli': '5' },
+      }),
+    };
+    expect(await refs(files, rule)).toEqual([]);
+    // Installed, and no binary of that name: flagged.
+    expect(await refs({ ...files, 'node_modules/.modules.yaml': '' }, rule)).toEqual([
+      'AGENTS.md:1 pnpm graphql-codegen',
+    ]);
+    // Not installed but no dependencies at all: nothing could provide it.
+    expect(await refs({ ...files, 'package.json': '{"scripts":{}}' }, rule)).toEqual([
+      'AGENTS.md:1 pnpm graphql-codegen',
+    ]);
+  });
+
+  test('a js fence right after a quoted sh fence is not read as shell', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': ['> ```sh', '> pnpm gone1', '```js', 'pnpm gone2', '```', ''].join('\n'),
+          'package.json': PKG,
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:2 pnpm gone1']);
+  });
+});
+
+describe('review fixes: stale/missing-path', () => {
+  const rule = 'stale/missing-path';
+  const MODULES = {
+    'packages/web/src/helpers/fmt.ts': '',
+    'packages/api/src/report.ts': '',
+    'packages/web/src/lib/utils.ts': '',
+    'packages/web/vite.config.ts': '',
+  };
+
+  test('module specifiers: no extension, the .js spelling of .ts, an abbreviation', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            '`packages/web/src/helpers/fmt` `packages/api/src/report.js` `lib/utils`',
+            '`packages/web/vite.config` `src/lib/utils.js`',
+            '`packages/web/src/helpers/gone` `packages/api/src/gone.js`',
+          ].join('\n'),
+          ...MODULES,
+        },
+        rule,
+      ),
+    ).toEqual([
+      'AGENTS.md:3 packages/api/src/gone.js',
+      'AGENTS.md:3 packages/web/src/helpers/gone',
+    ]);
+  });
+
+  test('routes, branch names and paths to create are not stale; real misses still are', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Route `api/users`. Branch `docs/fix-typo` or `feat/login`.',
+            'Create `scripts/deploy.sh`. Then add a new file `scripts/x.ts`.',
+            'See `scripts/gone.sh`. Docs in `docs/old/`. Then create it. Old `docs/gone.md`.',
+          ].join('\n'),
+          'api/users.go': '',
+          'docs/a.md': '',
+          'scripts/release.sh': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:3 docs/gone.md', 'AGENTS.md:3 docs/old/', 'AGENTS.md:3 scripts/gone.sh']);
+  });
+
+  test('names are compared case-exactly on every OS', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': '`docs/Guide.md` [g](Docs/guide.md) `docs/guide.md`\n',
+          'docs/guide.md': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 Docs/guide.md', 'AGENTS.md:1 docs/Guide.md']);
+  });
+
+  test('reference link targets are reported on the definition line, used or not', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': ['See [g] and [g][].', '', '[g]: docs/gone.md', '[u]: docs/unused.md'].join(
+            '\n',
+          ),
+          'docs/a.md': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:3 docs/gone.md', 'AGENTS.md:4 docs/unused.md']);
+  });
+
+  test('a span skipped as unanchored does not hide the same path as a link', async () => {
+    expect(await refs({ 'AGENTS.md': '[`docs/gone.md`](docs/gone.md)\n' }, rule)).toEqual([
+      'AGENTS.md:1 docs/gone.md',
+    ]);
+  });
+
+  test('a stale ref in an always-loaded skill description has dead tokens; body refs do not', async () => {
+    const r = await report(
+      repo({
+        '.claude/skills/rel/SKILL.md':
+          '---\nname: rel\ndescription: Releases with\n  `scripts/gone.sh`.\n---\n\nAlso `scripts/old.sh`.\n',
+        '.claude/skills/fb/SKILL.md': '---\nname: fb\n---\n\n# Fb\n\nUses `scripts/fb.sh`.\n',
+        'scripts/x.sh': '',
+      }),
+    );
+    const dead = r.findings.map((f) => [f.file, f.line, f.deadTokens]);
+    expect(dead).toEqual([
+      ['.claude/skills/fb/SKILL.md', 7, expect.any(Number)],
+      ['.claude/skills/rel/SKILL.md', 4, expect.any(Number)],
+      ['.claude/skills/rel/SKILL.md', 7, 0],
+    ]);
+    expect(r.findings[0]!.deadTokens).toBeGreaterThan(0);
+    expect(r.findings[1]!.deadTokens).toBeGreaterThan(0);
   });
 });

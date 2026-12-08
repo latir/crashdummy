@@ -11,6 +11,11 @@ export interface LineText {
   text: string;
 }
 
+export interface CodeSpan extends LineText {
+  /** The line's text before the span's opening backticks. */
+  before: string;
+}
+
 export interface FenceLine extends LineText {
   /** The fence's info string, lower case, first word only; '' when there is none. */
   info: string;
@@ -23,20 +28,15 @@ function linesOf(text: string): { orig: string[]; masked: string[] } {
   return { orig: text.split(/\r?\n/), masked: proseLines(text) };
 }
 
-/** A fence opener, closer or content line: `proseLines` blanks those to ''. */
-function isFenceLine(orig: string, masked: string): boolean {
-  return masked === '' && orig.trim() !== '';
-}
-
 /**
  * Inline code spans that open and close on the same line, their content trimmed. Spans are
  * found where `proseLines` masked a backtick run: the first run opens a span and the next masked
  * run of the same length closes it. Spans across line breaks are left out (ambiguous).
  */
-export function codeSpans(text: string): LineText[] {
+export function codeSpans(text: string): CodeSpan[] {
   const { orig, masked } = linesOf(text);
-  const out: LineText[] = [];
-  let open: { length: number; line: number; start: number } | null = null;
+  const out: CodeSpan[] = [];
+  let open: { length: number; line: number; at: number; start: number } | null = null;
   orig.forEach((line, n) => {
     const mask = masked[n] ?? '';
     if (mask.length !== line.length || line.trim() === '') {
@@ -48,9 +48,12 @@ export function codeSpans(text: string): LineText[] {
       let j = i;
       while (j < line.length && line[j] === '`' && mask[j] === ' ') j++;
       const length = j - i;
-      if (open === null) open = { length, line: n, start: j };
+      if (open === null) open = { length, line: n, at: i, start: j };
       else if (open.length === length) {
-        if (open.line === n) out.push({ line: n + 1, text: line.slice(open.start, i).trim() });
+        if (open.line === n) {
+          const text = line.slice(open.start, i).trim();
+          out.push({ line: n + 1, text, before: line.slice(0, open.at) });
+        }
         open = null;
       }
       i = j - 1;
@@ -59,54 +62,67 @@ export function codeSpans(text: string): LineText[] {
   return out;
 }
 
-/** The content lines of fenced code blocks, blockquote markers removed, with the info string. */
+/**
+ * The content lines of fenced code blocks, blockquote markers removed, with the info string.
+ * Fences open and close exactly as in `proseLines`: a fence opened inside a blockquote also ends
+ * where the quote depth drops below the opener's.
+ */
 export function fencedLines(text: string): FenceLine[] {
-  const { orig, masked } = linesOf(text);
   const out: FenceLine[] = [];
-  let fence: { char: string; length: number; info: string } | null = null;
+  let fence: { char: string; length: number; info: string; depth: number } | null = null;
   let count = -1;
-  orig.forEach((line, n) => {
-    const mask = masked[n] ?? '';
-    if (line.trim() === '') return; // blank: neither opens nor closes
-    if (!isFenceLine(line, mask)) {
-      fence = null;
-      return;
-    }
-    const content = line.slice(quotePrefix(line).length);
-    if (fence === null) {
-      const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`{]*)/.exec(content);
-      if (m) {
-        fence = { char: m[1]![0]!, length: m[1]!.length, info: m[2]!.toLowerCase() };
-        count++;
+  text.split(/\r?\n/).forEach((line, n) => {
+    const quote = quotePrefix(line);
+    const content = line.slice(quote.length);
+    if (fence && quote.depth >= fence.depth) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(content)?.[1];
+      if (close && close[0] === fence.char && close.length >= fence.length) fence = null;
+      else if (content.trim() !== '') {
+        out.push({ line: n + 1, text: content, info: fence.info, fence: count });
       }
       return;
     }
-    const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(content)?.[1];
-    if (close && close[0] === fence.char && close.length >= fence.length) {
-      fence = null;
-      return;
+    fence = null; // a blockquoted fence ends with its blockquote
+    const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`{]*)/.exec(content);
+    if (m) {
+      fence = {
+        char: m[1]![0]!,
+        length: m[1]!.length,
+        info: m[2]!.toLowerCase(),
+        depth: quote.depth,
+      };
+      count++;
     }
-    out.push({ line: n + 1, text: content, info: fence.info, fence: count });
   });
   return out;
 }
 
+/** Stands in for a reference link's destination, so `lineLinks` forms it but it is not reported. */
+const REFERENCE = '\0';
+
 /**
- * Destinations of inline, image and reference links, as written (escapes removed), with the
- * line of the link. Definition lines themselves are not links.
+ * Destinations of inline and image links on the line of the link, and of link reference
+ * definitions (`[label]: dest`) on the definition's line, as written (escapes removed). A
+ * reference link (`[t][label]`) is reported once, at its definition, whether used or not; only
+ * the first definition of a label counts (CommonMark), later ones are inert.
  */
 export function linkDestinations(text: string): LineText[] {
   const lines = proseLines(text);
-  const definitions = new Map<string, string>();
-  const isDefinition = lines.map((line) => {
+  const labels = new Map<string, string>();
+  const out: LineText[] = [];
+  const isDefinition = lines.map((line, n) => {
     const def = parseDefinition(line.slice(quotePrefix(line).length));
-    if (def && !definitions.has(def.label)) definitions.set(def.label, def.dest);
+    if (def && !labels.has(def.label)) {
+      labels.set(def.label, REFERENCE);
+      out.push({ line: n + 1, text: def.dest });
+    }
     return def !== null;
   });
-  const out: LineText[] = [];
   lines.forEach((line, n) => {
     if (isDefinition[n] || !line.includes(']')) return;
-    for (const dest of lineLinks(line, definitions)) out.push({ line: n + 1, text: dest });
+    for (const dest of lineLinks(line, labels)) {
+      if (dest !== REFERENCE) out.push({ line: n + 1, text: dest });
+    }
   });
-  return out;
+  return out.sort((x, y) => x.line - y.line);
 }
