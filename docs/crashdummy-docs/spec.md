@@ -191,6 +191,13 @@ Precision over recall. A check that would flag a valid reference is narrowed or 
 
 Each finding carries `file`, `line`, `ref`, and `deadTokens` for its line, computed as in §8. A finding's line is dead text only where it is always-loaded.
 
+### Symbol candidates (CD-31)
+
+- **Read:** single-backtick code spans on one line, outside fenced code, in markdown agent files (`.md`, `.mdc`, `.markdown`, `.cursorrules`, `.windsurfrules`).
+- **A candidate** is a span whose whole content is a camelCase identifier with at least one hump (`loadConfig`; not `parseURL`), a PascalCase identifier with at least two humps (`ParsedFile`; not `Config`), or a call `name()` / `name(args)`. Dotted names, paths, flags, `snake_case`, `SCREAMING_CASE`, generics and `[]` suffixes are never candidates.
+- **Skipped:** keywords (`import()`), globals of the running Node and of browsers, test runners and CommonJS, built-in methods (`forEach()`), TypeScript utility types, test-runner and Testing Library APIs (`toBeCalledWith`, `getByRole`, `requireActual`), React's built-in hooks, and product names (`TypeScript`, `GitHub`).
+- **Known** when any JS/TS file under the root (discovery's walk: same skip list and ignored paths) exports the name or uses it as an identifier: a declaration, an import, a reference, a property key or a JSX name. Comments and strings do not count. "Or uses it" keeps methods, imported library functions and local helpers from being flagged; a symbol that is still used but no longer exported is a miss, which §14 concern 5 accepts. A file that contains the name but does not parse makes it unknown, never missing. A root with no JS/TS file gets no `stale/missing-symbol` findings.
+
 ## 7. Duplication (CD-32)
 
 - **Unit:** a markdown section (a heading and its body), or a paragraph in a file without headings. A heading alone is never a duplicate.
