@@ -1,8 +1,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, type GitRunner } from './discover.js';
+import { checks } from './checks/index.js';
+import type { CheckContext } from './checks/context.js';
 import { buildReport } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
@@ -95,8 +97,23 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  // Discovery only so far (CD-28): findings and the score land with the check tickets.
-  const report = buildReport(root, discover(abs, io.git ? { git: io.git } : {}));
+  const files = discover(abs, io.git ? { git: io.git } : {});
+  const report = buildReport(root, files, runChecks(abs, files));
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
+}
+
+/** Run every check once over the discovered files, with one shared, cached reader. */
+function runChecks(root: string, files: CheckContext['files']) {
+  const texts = new Map<string, string>();
+  const ctx: CheckContext = {
+    root,
+    files: [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    read(path) {
+      let text = texts.get(path);
+      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
+      return text;
+    },
+  };
+  return checks.flatMap((check) => check(ctx));
 }
