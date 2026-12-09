@@ -2,6 +2,7 @@ import { checkIntegrity, type AllowOption } from '../rules/integrity/index.js';
 import { checkOracle, oracleRules } from '../rules/oracle/index.js';
 import type { SummaryCache } from '../parse/index.js';
 import type { Config } from '../config.js';
+import { offRules, type RuleDefault } from '../rules/defaults.js';
 import type { ChangedFile, FileScore, Finding, Report, UnknownMatcher } from '../types.js';
 import { DEFAULT_MIN_SCORE, staticScore, suiteScore, verdictOf, type RuleCaps } from './score.js';
 
@@ -11,6 +12,8 @@ export interface ScoreOptions extends Config {
   cache?: SummaryCache;
   /** Overrides that do not come from comments in the files, such as a commit trailer. */
   allow?: readonly AllowOption[];
+  /** Which rules ship off. Defaults to the measured list; set in tests. */
+  defaults?: Readonly<Record<string, RuleDefault>>;
 }
 
 const CAPS: RuleCaps = new Map(oracleRules.map((r) => [r.id, r.meta.cap]));
@@ -27,14 +30,20 @@ const unknownMatcherFinding = (file: string, name: string, count: number): Findi
   penalty: 0,
 });
 
-/** Config can turn a rule off, or change what each of its findings removes. */
-function applyRuleConfig(findings: Finding[], rules: Config['rules']): Finding[] {
-  if (!rules) return findings;
+/**
+ * Rules that are off (turned off in the config, or off by default and not turned on), and what
+ * each remaining rule's findings remove when the config changes it.
+ */
+function applyRuleConfig(
+  findings: Finding[],
+  rules: Config['rules'],
+  off: ReadonlySet<string>,
+): Finding[] {
   const out: Finding[] = [];
   for (const f of findings) {
-    const setting = rules[f.ruleId];
-    if (setting === 'off') continue;
-    out.push(setting && f.penalty > 0 ? { ...f, penalty: setting.penalty } : f);
+    if (off.has(f.ruleId)) continue;
+    const setting = rules?.[f.ruleId];
+    out.push(typeof setting === 'object' && f.penalty > 0 ? { ...f, penalty: setting.penalty } : f);
   }
   return out;
 }
@@ -52,9 +61,8 @@ export async function score(
 ): Promise<Report> {
   const started = performance.now();
   const cwd = options.cwd ?? process.cwd();
-  const disabled = Object.entries(options.rules ?? {})
-    .filter(([, v]) => v === 'off')
-    .map(([id]) => id);
+  const off = offRules(options.rules, options.defaults);
+  const disabled = [...off];
   const shared = {
     ...(options.matchers ? { matchers: options.matchers } : {}),
     ...(options.assertFunctionNames ? { assertFunctionNames: options.assertFunctionNames } : {}),
@@ -79,7 +87,7 @@ export async function score(
   const unknown = new Map<string, { count: number; files: Set<string> }>();
 
   for (const change of changes) {
-    const extra = applyRuleConfig(integrityBy.get(change.path) ?? [], options.rules);
+    const extra = applyRuleConfig(integrityBy.get(change.path) ?? [], options.rules, off);
     integrityBy.delete(change.path);
     if (change.kind === 'deleted' || change.after === undefined) {
       files.push(fileEntry(change.path, 'deleted', extra));
@@ -114,7 +122,7 @@ export async function score(
       extra.push(unknownMatcherFinding(change.path, name, count));
     }
 
-    const all = applyRuleConfig([...findings], options.rules).concat(extra);
+    const all = applyRuleConfig([...findings], options.rules, off).concat(extra);
     const count = analysis.summary.tests.length;
     tests.set(change.path, count);
     const entry = fileEntry(change.path, 'scored', all);

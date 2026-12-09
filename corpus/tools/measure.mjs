@@ -4,6 +4,7 @@
 //
 //   node corpus/tools/measure.mjs            # writes corpus/results.json and corpus/defaults.json
 //   node corpus/tools/measure.mjs --check    # exits 1 if either file is out of date
+//   node corpus/tools/measure.mjs --apply    # also copy the measured on/off into the engine
 //
 // Ground truth, in this order (see LABELING.md): a human yes/no is final; a human "unsure" goes to
 // the majority of the three models; with no human label, three unanimous models decide. Anything
@@ -230,6 +231,11 @@ export function measure(data, labels, fired) {
 }
 
 /** On or off by default, and why. */
+/** The file the engine reads: `{ "<rule>": "on" | "off" }`, without the reasons. */
+export function coreDefaults(defaults) {
+  return Object.fromEntries(Object.entries(defaults).map(([rule, d]) => [rule, d.default]));
+}
+
 export function defaultsFrom(rules) {
   const out = {};
   for (const [rule, r] of Object.entries(rules)) {
@@ -275,6 +281,16 @@ async function main(argv) {
     'corpus/results.json': `${JSON.stringify(results, null, 2)}\n`,
     'corpus/defaults.json': `${JSON.stringify(defaults, null, 2)}\n`,
   };
+  if (argv.includes('--apply')) {
+    // a maintainer's decision, not part of every update: copy the measured defaults to the file
+    // the engine reads
+    writeFileSync(
+      join(root, 'packages/core/src/rules/defaults.json'),
+      `${JSON.stringify(coreDefaults(defaults), null, 2)}\n`,
+    );
+    console.log('wrote packages/core/src/rules/defaults.json from the measured defaults');
+    return 0;
+  }
   if (argv.includes('--check')) {
     const stale = Object.entries(files).filter(([f, text]) => {
       const p = join(root, f);

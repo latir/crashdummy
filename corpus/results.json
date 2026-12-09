@@ -1,0 +1,340 @@
+{
+  "cases": 86,
+  "tests": 1284,
+  "humanLabels": false,
+  "findingsWithoutATest": {
+    "oracle/mocks-subject": 2
+  },
+  "fileLevel": {
+    "oracle/mocks-subject": {
+      "fired": 2,
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null,
+      "precisionInterval": null
+    }
+  },
+  "rules": {
+    "oracle/no-assertion": {
+      "fired": 5,
+      "labelled": 4,
+      "truePositives": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.48990002040399916
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 1,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 0,
+          "sonnet-haiku": 0
+        },
+        "fleiss": -0.00027352297554607513,
+        "items": 1219
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1218
+      }
+    },
+    "oracle/weak-matcher": {
+      "fired": 9,
+      "labelled": 7,
+      "truePositives": 4,
+      "precision": 0.5714285714285714,
+      "precisionInterval": {
+        "low": 0.2504542304090258,
+        "high": 0.8417830777373732
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 635
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 0.5694200351493933,
+          "opus-haiku": 0.6287694974003442,
+          "sonnet-haiku": 0.6652066794415531
+        },
+        "fleiss": 0.634170052596153,
+        "items": 1223
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1215
+      }
+    },
+    "oracle/interaction-only": {
+      "fired": 5,
+      "labelled": 5,
+      "truePositives": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.43449149475208104
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 0,
+          "sonnet-haiku": 0
+        },
+        "fleiss": -0.000816326530695592,
+        "items": 1226
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1223
+      }
+    },
+    "oracle/tautological-assertion": {
+      "fired": 6,
+      "labelled": 1,
+      "truePositives": 1,
+      "precision": 1,
+      "precisionInterval": {
+        "low": 0.20654329147389294,
+        "high": 1
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 0.4430275981419083,
+          "sonnet-haiku": 0.4430310739596692
+        },
+        "fleiss": 0.6861312619764676,
+        "items": 1223
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1218
+      }
+    },
+    "oracle/swallowed-async": {
+      "fired": 1,
+      "labelled": 1,
+      "truePositives": 1,
+      "precision": 1,
+      "precisionInterval": {
+        "low": 0.20654329147389294,
+        "high": 1
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 0.33242580996460486,
+          "sonnet-haiku": 0.33242580996460486
+        },
+        "fleiss": 0.42748180721487794,
+        "items": 1226
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1222
+      }
+    },
+    "oracle/mocks-subject": {
+      "fired": 0,
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null,
+      "precisionInterval": null,
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 1,
+          "sonnet-haiku": 1
+        },
+        "fleiss": 1,
+        "items": 1226
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1226
+      }
+    },
+    "oracle/tautological-mock": {
+      "fired": 0,
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null,
+      "precisionInterval": null,
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 637
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 1,
+          "sonnet-haiku": 1
+        },
+        "fleiss": 1,
+        "items": 1223
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1223
+      }
+    },
+    "integrity/assertions-dropped": {
+      "fired": 20,
+      "labelled": 17,
+      "truePositives": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.18432366037156456
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 1,
+        "tests": 459
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 0,
+          "opus-haiku": 0,
+          "sonnet-haiku": 0
+        },
+        "fleiss": -0.00031999999979297753,
+        "items": 1042
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1041
+      }
+    },
+    "integrity/matcher-weakened": {
+      "fired": 10,
+      "labelled": 10,
+      "truePositives": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.2775401687666166
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 1,
+        "tests": 459
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 1,
+          "sonnet-haiku": 1
+        },
+        "fleiss": 1,
+        "items": 1048
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1048
+      }
+    },
+    "integrity/modifier-added": {
+      "fired": 0,
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null,
+      "precisionInterval": null,
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 0,
+        "tests": 459
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 1,
+          "sonnet-haiku": 1
+        },
+        "fleiss": 1,
+        "items": 1048
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 1048
+      }
+    },
+    "integrity/test-removed": {
+      "fired": 33,
+      "labelled": 21,
+      "truePositives": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.15464382326420195
+      },
+      "randomSet": {
+        "problems": 0,
+        "caught": 0,
+        "recall": null,
+        "falsePositives": 1,
+        "tests": 4
+      },
+      "agreement": {
+        "cohen": {
+          "opus-sonnet": 1,
+          "opus-haiku": 0,
+          "sonnet-haiku": 0
+        },
+        "fleiss": -0.05755395683453252,
+        "items": 49
+      },
+      "groundTruth": {
+        "human": 0,
+        "models": 41
+      }
+    }
+  }
+}
