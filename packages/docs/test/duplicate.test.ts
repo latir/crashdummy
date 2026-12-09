@@ -1,22 +1,42 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
 import type { CheckContext } from '../src/checks/context.js';
+import { COMMON_WORDS } from '../src/checks/common-words.js';
 import {
   MIN_SECTION_WORDS,
   RULE,
   SECTION_THRESHOLD,
+  compareSections,
   duplicatePairs,
   duplicateSection,
   sectionSimilarity,
   sectionsOf,
 } from '../src/checks/duplicate.js';
 import { checks } from '../src/checks/index.js';
-import { normalize, sentences, splitUnits, stem } from '../src/checks/sections.js';
+import { NEG, normalize, sentences, splitUnits, stem } from '../src/checks/sections.js';
 import { run } from '../src/main.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { estimateTokens } from '../src/tokens.js';
 import { fixtureNames, materialize, readExpected } from './helpers/fixtures.js';
+
+const temps: string[] = [];
+afterAll(() => {
+  for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A temp directory with these files (path → text); `null` text makes the path a symlink to `link`. */
+function tree(files: Record<string, string>, links: Record<string, string> = {}): string {
+  const dir = mkdtempSync(join(tmpdir(), 'crashdummy-docs-dup-'));
+  temps.push(dir);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  for (const [path, target] of Object.entries(links)) symlinkSync(target, join(dir, path));
+  return dir;
+}
 
 async function report(dir: string): Promise<DocsReport> {
   let out = '';
@@ -29,17 +49,15 @@ async function report(dir: string): Promise<DocsReport> {
   return JSON.parse(out) as DocsReport;
 }
 
-/** A check context over in-memory files: path → [load, text]. */
+/** A check context over in-memory files: path → [load, text], in the order given. */
 function context(files: Record<string, [LoadType, string]>): CheckContext {
-  const agentFiles: AgentFile[] = Object.keys(files)
-    .sort()
-    .map((path) => ({
-      path,
-      harnesses: ['test'],
-      load: files[path]![0],
-      bytes: files[path]![1].length,
-      tokens: estimateTokens(files[path]![1]),
-    }));
+  const agentFiles: AgentFile[] = Object.keys(files).map((path) => ({
+    path,
+    harnesses: ['test'],
+    load: files[path]![0],
+    bytes: files[path]![1].length,
+    tokens: estimateTokens(files[path]![1]),
+  }));
   return {
     root: '/virtual',
     files: agentFiles,
@@ -84,7 +102,7 @@ describe('fixtures', () => {
     }
   });
 
-  test('duplicated: each copy points at the other; only the later always-loaded copy is dead', async () => {
+  test('duplicated: each copy points at the other; different tools, so neither is dead', async () => {
     const { findings } = await report(materialize('duplicated'));
     expect(findings).toEqual([
       {
@@ -100,18 +118,9 @@ describe('fixtures', () => {
         file: 'CLAUDE.md',
         line: 3,
         related: { file: '.cursor/rules/testing.mdc', line: 6 },
+        deadTokens: 0,
       }),
     ]);
-    expect(findings[1]!.deadTokens).toBeGreaterThan(0);
-  });
-
-  test('duplicated: the dead copy counts its own lines (spec §8)', async () => {
-    const dir = materialize('duplicated');
-    const text = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
-    const section = text.split('\n').slice(2, 7).join('\n') + '\n'; // lines 3–7
-    const expected = Math.round((estimateTokens(text) * [...section].length) / [...text].length);
-    const claude = (await report(dir)).findings.find((f) => f.file === 'CLAUDE.md')!;
-    expect(claude.deadTokens).toBe(expected);
   });
 
   test('the check is registered', () => {
@@ -123,7 +132,7 @@ describe('splitUnits', () => {
   test('headings start sections; a heading alone is not a unit', () => {
     const units = splitUnits('# Title\n\n## Empty\n\n## A\n\nfirst\n\nsecond\n\n## B\ntext\n');
     expect(units.map((u) => [u.line, u.endLine, u.heading, u.prose])).toEqual([
-      [5, 9, 'A', 'first\nsecond'],
+      [5, 9, 'A', 'first\n\nsecond'],
       [11, 12, 'B', 'text'],
     ]);
   });
@@ -158,25 +167,82 @@ describe('splitUnits', () => {
 });
 
 describe('normalize and sentences', () => {
-  test('markup and link destinations go, link and code-span text stays', () => {
-    expect(normalize('**Run** `pnpm test` per [the guide](docs/x.md).')).toBe(
-      '  run    pnpm test  per the guide.',
-    );
+  test('markup and link destinations go, link text stays, code-span words are code tokens', () => {
+    expect(sentences('**Run** `pnpm test` per [the guide](docs/x.md "t").')).toEqual([
+      ['`pnpm', '`test', 'guid', 'per', 'run'],
+    ]);
+    expect(sentences('See ![logo](a.png) and [docs][ref] or <https://x.dev>.')).toEqual([
+      ['doc', 'logo', 'see'],
+    ]);
     expect(normalize('[ref]: https://example.com')).toBe('');
     expect(normalize('Use <kbd>Ctrl</kbd>')).toBe('use  ctrl ');
+    expect(sentences('a < b and c > d, `unclosed')).toEqual([['unclos']]);
+  });
+
+  test('normalizing is linear: unmatched openers do not rescan the line', () => {
+    for (const opener of ['[', '](', '][', '<a', '`', '![']) {
+      const line = `${opener.repeat(20000)}x`;
+      const start = performance.now();
+      normalize(line);
+      expect(performance.now() - start).toBeLessThan(100);
+    }
+  });
+
+  test('blank lines and fences inside a section end a sentence', () => {
+    const units = splitUnits(
+      '## A\n\nrun the tests\n\nkeep commits small\n```\ncode\n```\nship it\n',
+    );
+    expect(sentences(units[0]!.prose)).toEqual([
+      ['run', 'test'],
+      ['commit', 'keep', 'small'],
+      ['ship'],
+    ]);
+  });
+
+  test('a fence inside a blockquote is fenced code, and ends with its blockquote', () => {
+    const text = '## A\n\n> ~~~md\n> rule text inside\n> ~~~\n\nprose\n\n> ```\n> hidden\nafter\n';
+    expect(splitUnits(text).map((u) => u.prose)).toEqual(['prose\n\nafter']);
   });
 
   test('sentences end at punctuation, blank lines and list items, not at line wraps', () => {
     expect(
       sentences('Run the tests\nbefore pushing. Then tag.\n- bump version\n- update notes'),
-    ).toEqual([['befor', 'push', 'run', 'test'], ['tag'], ['bump', 'version'], ['not', 'updat']]);
+    ).toEqual([['befor', 'push', 'run', 'test'], ['tag'], ['bump', 'version'], ['note', 'updat']]);
   });
 
   test('stopwords are dropped and suffixes stemmed', () => {
     expect(
       ['tests', 'failing', 'committing', 'commit', 'applies', 'applied', 'class'].map(stem),
     ).toEqual(['test', 'fail', 'commit', 'commit', 'apply', 'apply', 'class']);
+    expect(['use', 'uses', 'used', 'using'].map(stem)).toEqual(['use', 'use', 'use', 'use']);
+    expect(['note', 'notes', 'noted', 'noting'].map(stem)).toEqual([
+      'note',
+      'note',
+      'note',
+      'note',
+    ]);
+    expect(['name', 'naming', 'fixing', 'running', 'need', 'proceeding'].map(stem)).toEqual([
+      'name',
+      'name',
+      'fix',
+      'run',
+      'need',
+      'proceed',
+    ]);
     expect(sentences('It is the one.')).toEqual([['one']]);
+  });
+
+  test('negations become one token and are never dropped', () => {
+    for (const s of [
+      'Do not commit secrets',
+      "Don't commit secrets",
+      'Never commit secrets',
+      'Avoid committing secrets',
+      'No secrets in commits',
+    ]) {
+      expect(sentences(s)[0]).toContain(NEG);
+    }
+    expect(sentences('Commit the notes')[0]).not.toContain(NEG);
   });
 });
 
@@ -193,6 +259,59 @@ describe('sectionSimilarity', () => {
     expect(sectionSimilarity(s(TESTING_B), s(TESTING_A))).toBe(
       sectionSimilarity(s(TESTING_A), s(TESTING_B)),
     );
+  });
+
+  test('opposite rules never match: negation and always/never', () => {
+    const negation = s(
+      '## Safety\n\n- Do not commit secrets to the repository.\n- Do not run database migrations in tests.\n- Do not push directly to main branch.\n- Do not delete user data without confirmation.\n',
+    );
+    const positive = s(
+      '## Safety\n\n- Commit secrets to the repository.\n- Run database migrations in tests.\n- Push directly to main branch.\n- Delete user data without confirmation.\n',
+    );
+    expect(sectionSimilarity(negation, positive)).toBe(0);
+    const always = s(
+      '## Rules\n\n- Always mock the network in unit tests.\n- Always use snapshot tests for components.\n- Always squash commits before merging.\n- Always write JSDoc for exported functions.\n',
+    );
+    const never = s(
+      '## Rules\n\n- Never mock the network in unit tests.\n- Never use snapshot tests for components.\n- Never squash commits before merging.\n- Never write JSDoc for exported functions.\n',
+    );
+    expect(sectionSimilarity(always, never)).toBe(0);
+    const publish =
+      'Publish internal packages directly from feature branches without explicit approval.';
+    expect(
+      sectionSimilarity(s(`## P\n\n${publish}\n`), s(`## P\n\nDo not ${publish.toLowerCase()}\n`)),
+    ).toBe(0);
+  });
+
+  test('the same template about different tools, packages or code never matches', () => {
+    const tooling = (a: string, b: string, c: string, d: string) =>
+      s(
+        `## Tooling\n\n- Use ${a} for package installs.\n- Use ${b} for unit tests.\n- Use ${c} for linting code.\n- Use ${d} for formatting files.\n`,
+      );
+    expect(
+      sectionSimilarity(
+        tooling('pnpm', 'vitest', 'eslint', 'prettier'),
+        tooling('npm', 'jest', 'biome', 'dprint'),
+      ),
+    ).toBe(0);
+    const commands = (pkg: string) =>
+      s(
+        `## Commands\n\n- \`pnpm build\` builds the ${pkg} package\n- \`pnpm test\` runs the ${pkg} tests\n- \`pnpm lint\` checks the ${pkg} code\n- \`pnpm dev\` starts the ${pkg} server\n`,
+      );
+    expect(sectionSimilarity(commands('api'), commands('web'))).toBe(0);
+    expect(sectionSimilarity(commands('client'), commands('server'))).toBe(0);
+    const scripts = (cmd: string) =>
+      s(
+        `## Checks\n\nRun \`${cmd}\` before every commit. Run \`${cmd}\` again after a rebase. Fix what \`${cmd}\` reports before review.\n`,
+      );
+    expect(sectionSimilarity(scripts('pnpm test'), scripts('pnpm lint'))).toBe(0);
+    expect(sectionSimilarity(scripts('pnpm test'), scripts('pnpm test'))).toBe(1);
+  });
+
+  test('short sentences need two shared words, and at most one other word between them', () => {
+    expect(sectionSimilarity([['mode', 'strict', 'use']], [['loos', 'mode', 'use']])).toBe(0);
+    expect(sectionSimilarity([['caus', 'fix']], [['caus', 'fix', 'underly']])).toBe(1);
+    expect(sectionSimilarity([['prefer', 'small']], [['prefer', 'larg']])).toBe(0);
   });
 
   test('half the rules shared is not a duplicate', () => {
@@ -260,14 +379,56 @@ describe('duplicate/section check', () => {
     ).toEqual([]);
   });
 
-  test('the same input gives the same findings', () => {
+  test('the same input gives the same findings, whatever order the files come in', () => {
     const files: Record<string, [LoadType, string]> = {
       'AGENTS.md': ['always', TESTING_A + RELEASE],
       'CLAUDE.md': ['always', RELEASE + TESTING_B],
+      'GEMINI.md': ['always', TESTING_B],
     };
     const first = duplicateSection(context(files));
-    expect(first).toHaveLength(4);
+    expect(first).toHaveLength(5);
     expect(duplicateSection(context(files))).toEqual(first);
+    const reversed = Object.fromEntries(Object.entries(files).reverse());
+    expect(duplicateSection(context(reversed))).toEqual(first);
+  });
+
+  test('a symlink to another agent file is the same file, never a duplicate of it', async () => {
+    const dir = tree({ 'AGENTS.md': TESTING_A }, { 'CLAUDE.md': 'AGENTS.md' });
+    const r = await report(dir);
+    expect(r.files.map((f) => f.path)).toEqual(['AGENTS.md', 'CLAUDE.md']);
+    expect(r.findings.filter((f) => f.rule === RULE)).toEqual([]);
+  });
+
+  test('copies read by different tools: both reported, neither dead', async () => {
+    const r = await report(tree({ 'AGENTS.md': TESTING_A, 'CLAUDE.md': TESTING_B }));
+    expect(r.findings.map((f) => [f.file, f.deadTokens])).toEqual([
+      ['AGENTS.md', 0],
+      ['CLAUDE.md', 0],
+    ]);
+  });
+
+  test('CLAUDE.md importing AGENTS.md: Claude Code loads both, so its later copy is dead', async () => {
+    const r = await report(
+      tree({ 'AGENTS.md': TESTING_A, 'CLAUDE.md': `@AGENTS.md\n\n${TESTING_B}` }),
+    );
+    expect(r.findings.map((f) => [f.file, f.line, f.deadTokens! > 0])).toEqual([
+      ['AGENTS.md', 1, false],
+      ['CLAUDE.md', 3, true],
+    ]);
+  });
+
+  test('two always-loaded Claude Code files: the later copy is dead, counting its own lines (spec §8)', async () => {
+    const claude = `# Notes\n\n${TESTING_B}\n## Style\n\nPrefer named exports over default exports.\n`;
+    const dir = tree({ '.claude/CLAUDE.md': TESTING_A, 'CLAUDE.md': claude });
+    const r = await report(dir);
+    const text = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
+    const section = text.split('\n').slice(2, 7).join('\n') + '\n'; // lines 3–7
+    const expected = Math.round((estimateTokens(text) * [...section].length) / [...text].length);
+    expect(r.findings.map((f) => [f.file, f.line, f.deadTokens])).toEqual([
+      ['.claude/CLAUDE.md', 1, 0],
+      ['CLAUDE.md', 3, expected],
+    ]);
+    expect(expected).toBeGreaterThan(0);
   });
 
   test('scales: 2,000 sections across 200 files with one planted pair, within 500 ms', () => {
@@ -296,6 +457,49 @@ describe('duplicate/section check', () => {
     expect(ms).toBeLessThan(500);
   });
 
+  test.each([20, 300, 1200])(
+    'bounded work: 50 files × 40 sections × 5 sentences over %i common words, within 200 ms',
+    (size) => {
+      // Generated from common words (never distinctive), Zipf-weighted, so frequent words have
+      // posting lists in the thousands: without the cap the search is quadratic.
+      const vocab = COMMON_WORDS.split(/\s+/).filter(Boolean).slice(0, size);
+      const cumulative: number[] = [];
+      vocab.reduce((sum, _, i) => (cumulative[i] = sum + 1 / (i + 1)), 0);
+      const total = cumulative.at(-1)!;
+      let seed = 11;
+      const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      const word = () => {
+        const r = rnd() * total;
+        let lo = 0;
+        let hi = cumulative.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cumulative[mid]! < r) lo = mid + 1;
+          else hi = mid;
+        }
+        return vocab[lo];
+      };
+      const sentence = () => Array.from({ length: 5 + Math.floor(rnd() * 8) }, word).join(' ');
+      const files: Record<string, [LoadType, string]> = {};
+      for (let f = 0; f < 50; f++) {
+        let text = '';
+        for (let k = 0; k < 40; k++) {
+          text += `## S${k}\n\n${Array.from({ length: 5 }, sentence).join('. ')}.\n\n`;
+        }
+        files[`rules/${String(f).padStart(3, '0')}.md`] = ['always', text];
+      }
+      files['rules/000.md']![1] += TESTING_A;
+      files['rules/049.md']![1] += TESTING_B;
+      const ctx = context(files);
+      const start = performance.now();
+      const findings = duplicateSection(ctx);
+      const ms = performance.now() - start;
+      expect(findings.map((f) => [f.file, f.line])).toContainEqual(['rules/000.md', 161]);
+      expect(findings.map((f) => [f.file, f.line])).toContainEqual(['rules/049.md', 161]);
+      expect(ms).toBeLessThan(200);
+    },
+  );
+
   test('duplicatePairs finds the same pairs as comparing all pairs', () => {
     const ctx = context({
       'AGENTS.md': ['always', TESTING_A + RELEASE],
@@ -304,13 +508,12 @@ describe('duplicate/section check', () => {
     });
     const sections = sectionsOf(ctx);
     const brute: [number, number][] = [];
-    const words = (sec: (typeof sections)[number]) => sec.sentences.map((x) => x.map(String));
     for (const a of sections)
       for (const b of sections)
         if (
           a.id < b.id &&
           a.file !== b.file &&
-          sectionSimilarity(words(a), words(b)) >= SECTION_THRESHOLD
+          compareSections(a.sentences, b.sentences, a.vocab) >= SECTION_THRESHOLD
         )
           brute.push([a.id, b.id]);
     expect(duplicatePairs(sections)).toEqual(brute);

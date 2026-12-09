@@ -4,7 +4,7 @@
  */
 
 /** Blockquote markers at the start of a line (`> `, nested `> > `): their count and length. */
-function quotePrefix(line: string): { depth: number; length: number } {
+export function quotePrefix(line: string): { depth: number; length: number } {
   const m = /^(?: {0,3}> ?)*/.exec(line)![0];
   return { depth: (m.match(/>/g) ?? []).length, length: m.length };
 }
