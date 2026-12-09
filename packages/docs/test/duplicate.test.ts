@@ -123,6 +123,55 @@ describe('fixtures', () => {
     ]);
   });
 
+  test('duplicated-same-tool: CLAUDE.md imports the other copy, so Claude Code loads both and the later is dead', async () => {
+    const dir = materialize('duplicated-same-tool');
+    const { files, findings } = await report(dir);
+    expect(files.map((f) => [f.path, f.load, f.harnesses])).toEqual([
+      ['CLAUDE.md', 'always', ['claude-md']],
+      ['docs/agent-rules.md', 'always', ['claude-md']],
+    ]);
+    // Spec §8 on the dead section's own lines (7–11) of the imported file.
+    const text = readFileSync(join(dir, 'docs/agent-rules.md'), 'utf8');
+    const section = text.split('\n').slice(6, 11).join('\n') + '\n';
+    const dead = Math.round((estimateTokens(text) * [...section].length) / [...text].length);
+    expect(dead).toBe(56);
+    expect(findings).toEqual([
+      {
+        rule: RULE,
+        severity: 'warn',
+        file: 'CLAUDE.md',
+        line: 5,
+        message: 'The "Testing" section repeats docs/agent-rules.md:7.',
+        related: { file: 'docs/agent-rules.md', line: 7 },
+        deadTokens: 0,
+      },
+      {
+        rule: RULE,
+        severity: 'warn',
+        file: 'docs/agent-rules.md',
+        line: 7,
+        message: 'The "Testing" section repeats CLAUDE.md:5.',
+        related: { file: 'CLAUDE.md', line: 5 },
+        deadTokens: dead,
+      },
+    ]);
+  });
+
+  // The report's `score` and `totals.deadTokens` land with CD-33. Until then, compute the
+  // spec §8 score from the report's always-loaded tokens and the duplicate findings' dead
+  // tokens (one finding per file here, so a finding's dead tokens are its file's).
+  test.each(['duplicated', 'duplicated-same-tool'])(
+    '%s: the spec §8 score from the dead copies matches the README',
+    async (name) => {
+      const r = await report(materialize(name));
+      const dup = r.findings.filter((f) => f.rule === RULE);
+      expect(new Set(dup.map((f) => f.file)).size).toBe(dup.length);
+      const always = r.totals.alwaysLoadedTokens;
+      const dead = dup.reduce((sum, f) => sum + (f.deadTokens ?? 0), 0);
+      expect(Math.round((100 * (always - dead)) / always)).toBe(readExpected(name).score);
+    },
+  );
+
   test('the check is registered', () => {
     expect(checks).toContain(duplicateSection);
   });
