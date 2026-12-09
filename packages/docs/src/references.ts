@@ -3,6 +3,9 @@
  * and relative markdown links. Both are ignored inside code spans and fenced code blocks.
  */
 
+/** Marks the backticks of a one-line single-backtick code span in `proseLines(text, true)`. */
+export const SPAN_MARK = '\0';
+
 /** Blockquote markers at the start of a line (`> `, nested `> > `): their count and length. */
 function quotePrefix(line: string): { depth: number; length: number } {
   const m = /^(?: {0,3}> ?)*/.exec(line)![0];
@@ -13,13 +16,18 @@ function quotePrefix(line: string): { depth: number; length: number } {
  * The text of a markdown file with fenced code blocks and inline code spans blanked out, so
  * references inside code are not seen. One entry per line: line numbers are kept. Fences inside
  * blockquotes count too; such a fence also ends where its blockquote ends.
+ *
+ * With `markSpans`, each code span opened and closed by a single backtick on one line keeps
+ * `SPAN_MARK` in place of its two backticks, so a caller can find exactly those spans (a
+ * backtick inside a longer span is content, never a delimiter). Positions are unchanged.
  */
-export function proseLines(text: string): string[] {
+export function proseLines(text: string, markSpans = false): string[] {
   const out: string[] = [];
   // Consecutive prose lines: a code span may cross line breaks inside one, never out of it.
   let paragraph: string[] = [];
   const flush = () => {
-    if (paragraph.length > 0) out.push(...maskCodeSpans(paragraph.join('\n')).split('\n'));
+    if (paragraph.length > 0)
+      out.push(...maskCodeSpans(paragraph.join('\n'), markSpans).split('\n'));
     paragraph = [];
   };
   let fence: { char: string; length: number; depth: number } | null = null;
@@ -57,7 +65,7 @@ export function proseLines(text: string): string[] {
  * backslash-escaped backtick does not open a span; inside an open span backslashes are literal.
  * Each run length keeps a cursor into its own runs, so the scan is linear.
  */
-function maskCodeSpans(text: string): string {
+function maskCodeSpans(text: string, markSpans: boolean): string {
   const runs = [...text.matchAll(/`+/g)].map((m) => ({ at: m.index, length: m[0].length }));
   const byLength = new Map<number, number[]>();
   runs.forEach((r, k) => {
@@ -91,7 +99,12 @@ function maskCodeSpans(text: string): string {
     const j = nextRun(i, length);
     if (j === -1) continue;
     const end = runs[j]!.at + length;
-    out += text.slice(pos, at) + text.slice(at, end).replace(/[^\n]/g, ' ');
+    const span = text.slice(at, end);
+    const masked =
+      markSpans && length === 1 && !span.includes('\n')
+        ? SPAN_MARK + ' '.repeat(span.length - 2) + SPAN_MARK
+        : span.replace(/[^\n]/g, ' ');
+    out += text.slice(pos, at) + masked;
     pos = end;
     i = j;
   }

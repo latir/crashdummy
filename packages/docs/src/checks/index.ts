@@ -1,4 +1,10 @@
 import type { Check } from './context.js';
-import { missingSymbol } from './missing-symbol.js';
+import { createMissingSymbol, type MissingSymbolOptions } from './missing-symbol.js';
 
-export const checks: Check[] = [missingSymbol];
+/** What checks need beyond their context: discovery's walk of the root. */
+export type CheckOptions = MissingSymbolOptions;
+
+/** Every check, built over one walk of the root. */
+export function createChecks(options: CheckOptions): Check[] {
+  return [createMissingSymbol(options)];
+}

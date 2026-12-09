@@ -3,18 +3,29 @@
  * `stale/missing-symbol`; §14 concern 5). Deliberately narrow: a span that might be a word, a
  * product, a global or a keyword is not a candidate, so a valid reference is never flagged.
  */
-import { proseLines } from '../references.js';
+import { SPAN_MARK, proseLines } from '../references.js';
 
 export interface SymbolCandidate {
   /** The identifier, without call parentheses. */
   name: string;
   /** 1-based line of the code span. */
   line: number;
+  /**
+   * JS/TS paths named on the same line, as written: code spans (`src/config.ts`) and inline
+   * link destinations (`[config](src/config.ts)`), in order, without duplicates.
+   */
+  paths: string[];
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 /** `name()` or `name(args)`, no nested parentheses. */
 const CALL = /^([A-Za-z_$][\w$]*)\([^()]*\)$/;
+/** An underscore between two letters or digits: `snake_case`, `SCREAMING_CASE`. */
+const SNAKE = /[A-Za-z0-9]_[A-Za-z0-9]/;
+/** A relative JS/TS path (`src/config.ts`, `./a.mjs`); not a URL, flag or absolute path. */
+const JS_PATH = /^(?:\.{1,2}\/)*[\w@-][\w@.-]*(?:\/[\w@.-]+)*\.(?:[cm]?[jt]s|[jt]sx)$/;
+/** An inline link destination on one line, `#anchor` and `?query` dropped. */
+const LINK = /\]\(\s*<?([^\s()<>#?]+)/g;
 /** An uppercase letter followed by a lowercase one: one hump of a camelCase or PascalCase word. */
 const HUMP = /[A-Z][a-z]/g;
 
@@ -122,36 +133,38 @@ function knownElsewhere(name: string): boolean {
 export function symbolName(content: string): string | undefined {
   const call = CALL.exec(content);
   let name: string;
-  if (call) name = call[1]!;
-  else if (IDENTIFIER.test(content) && (isCamelCase(content) || isPascalCase(content))) {
+  // `get_user()` is snake_case: never a candidate (spec §6), call or not.
+  if (call) {
+    if (SNAKE.test(call[1]!)) return undefined;
+    name = call[1]!;
+  } else if (IDENTIFIER.test(content) && (isCamelCase(content) || isPascalCase(content))) {
     name = content;
   } else return undefined;
   return knownElsewhere(name) ? undefined : name;
 }
 
 /**
- * Symbol candidates in a markdown text, in order. Only single-backtick code spans on one line
- * outside fenced code are read. Spans are located with `proseLines`, which masks every code
- * span and fence: a candidate is a range between two adjacent single backticks on a line that
- * `proseLines` blanked completely. Linear in the input.
+ * Symbol candidates in a markdown text, in order. Only code spans opened and closed by a single
+ * backtick on one line, outside fenced code, are read: `proseLines` marks exactly those, so a
+ * backtick inside a double-backtick span is content, never a delimiter. Linear in the input.
  */
 export function symbolCandidates(text: string): SymbolCandidate[] {
-  const masked = proseLines(text);
   const lines = text.split(/\r?\n/);
   const out: SymbolCandidate[] = [];
-  lines.forEach((line, n) => {
-    if (!line.includes('`')) return;
-    const blanked = masked[n] ?? '';
-    // Backtick runs of length 1, in order.
-    const ticks = [...line.matchAll(/`+/g)].filter((m) => m[0].length === 1).map((m) => m.index);
-    for (let k = 0; k + 1 < ticks.length; k++) {
-      const start = ticks[k]!;
-      const end = ticks[k + 1]!;
-      if (line[start + 1] === '`' || end <= start + 1 || blanked.length <= end) continue;
-      if (!/^ *$/.test(blanked.slice(start, end + 1))) continue;
-      const name = symbolName(line.slice(start + 1, end));
-      if (name !== undefined) out.push({ name, line: n + 1 });
+  proseLines(text, true).forEach((marked, n) => {
+    if (!marked.includes(SPAN_MARK)) return;
+    const line = lines[n]!;
+    const spans: string[] = [];
+    for (let at = marked.indexOf(SPAN_MARK); at !== -1;) {
+      const end = marked.indexOf(SPAN_MARK, at + 1);
+      spans.push(line.slice(at + 1, end));
+      at = marked.indexOf(SPAN_MARK, end + 1);
     }
+    const names = spans.map(symbolName).filter((x): x is string => x !== undefined);
+    if (names.length === 0) return;
+    const paths = new Set(spans.filter((c) => JS_PATH.test(c)));
+    for (const m of marked.matchAll(LINK)) if (JS_PATH.test(m[1]!)) paths.add(m[1]!);
+    for (const name of names) out.push({ name, line: n + 1, paths: [...paths] });
   });
   return out;
 }

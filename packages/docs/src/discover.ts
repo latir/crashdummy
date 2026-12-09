@@ -59,6 +59,11 @@ export const runGit: GitRunner = (args, cwd) => {
 export interface DiscoverOptions {
   /** How to run git. Default: the `git` binary on the path. */
   git?: GitRunner;
+  /**
+   * `walk(root, options)`, when the caller already has it, so the tree is walked once for
+   * discovery and the checks (one `git ls-files`, one ignore set).
+   */
+  paths?: readonly string[];
 }
 
 /** Paths git reports as ignored under `root`, relative to it. Directories end with `/`. */
@@ -128,7 +133,7 @@ function isText(content: string): boolean {
 
 /** Find the agent files under `root`. Paths are relative to it, with forward slashes. */
 export function discover(root: string, options: DiscoverOptions = {}): AgentFile[] {
-  const files = walk(root, options);
+  const files = options.paths ?? walk(root, options);
   const known = new Set(files);
   const isFile = (path: string) => known.has(path);
 
