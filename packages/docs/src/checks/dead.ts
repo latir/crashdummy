@@ -51,18 +51,48 @@ export function descriptionLines(text: string): [number, number] | null {
  * counts 0. Never NaN, never more than the always-loaded tokens.
  */
 export function lineDeadTokens(ctx: CheckContext, file: AgentFile, line: number): number {
-  const text = ctx.read(file.path);
-  const lines = text.split(/\r?\n/);
+  const m = measures(ctx, file.path);
+  const own = m.lineChars[line - 1] ?? 0;
   if (file.load === 'always') {
-    const chars = codePoints(text);
-    if (chars === 0) return 0;
-    return Math.round((file.tokens * codePoints(lines[line - 1] ?? '')) / chars);
+    if (m.chars === 0) return 0;
+    return Math.round((file.tokens * own) / m.chars);
   }
   if (file.descriptionLoad !== 'always' || file.descriptionTokens === undefined) return 0;
-  const range = descriptionLines(text);
+  const range = m.description;
   if (!range || line - 1 < range[0] || line - 1 >= range[1]) return 0;
-  const chars = codePoints(lines.slice(range[0], range[1]).join('\n'));
-  if (chars === 0) return 0;
+  if (m.descriptionChars === 0) return 0;
   const tokens = Math.min(file.descriptionTokens, file.tokens);
-  return Math.min(tokens, Math.round((tokens * codePoints(lines[line - 1]!)) / chars));
+  return Math.min(tokens, Math.round((tokens * own) / m.descriptionChars));
+}
+
+interface Measures {
+  /** Code points of each line, without its line break. */
+  lineChars: number[];
+  /** Code points of the whole file. */
+  chars: number;
+  description: [number, number] | null;
+  /** Code points of the description's lines joined with `\n`. */
+  descriptionChars: number;
+}
+
+/** Per context and file, so a file with many findings is measured once (linear, spec §3). */
+const cache = new WeakMap<CheckContext, Map<string, Measures>>();
+
+function measures(ctx: CheckContext, path: string): Measures {
+  let files = cache.get(ctx);
+  if (!files) cache.set(ctx, (files = new Map()));
+  const hit = files.get(path);
+  if (hit) return hit;
+  const text = ctx.read(path);
+  const lineChars = text.split(/\r?\n/).map(codePoints);
+  const description = descriptionLines(text);
+  let descriptionChars = 0;
+  if (description) {
+    const [start, end] = description;
+    for (let i = start; i < end; i++) descriptionChars += lineChars[i]!;
+    descriptionChars += end - start - 1;
+  }
+  const m = { lineChars, chars: codePoints(text), description, descriptionChars };
+  files.set(path, m);
+  return m;
 }

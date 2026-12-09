@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { codeSpans, fencedLines, linkDestinations } from '../src/checks/markdown.js';
 import { linkCandidate, spanCandidate } from '../src/checks/missing-path.js';
+import { lineDeadTokens } from '../src/checks/dead.js';
 import { scriptRefs } from '../src/checks/missing-script.js';
 import { run } from '../src/main.js';
 import type { DocsReport, Finding } from '../src/report.js';
@@ -47,16 +48,14 @@ describe('markdown sources', () => {
   test('code spans on one line, with line numbers; not in fences, not across lines', () => {
     const text = 'a `x/y.ts` and ``b ` c``\n```\n`in/fence.ts`\n```\nstart `open\nclose` `z/w`\n';
     expect(codeSpans(text)).toEqual([
-      { line: 1, text: 'x/y.ts', before: 'a ' },
-      { line: 1, text: 'b ` c', before: 'a `x/y.ts` and ' },
-      { line: 6, text: 'z/w', before: 'close` ' },
+      { line: 1, text: 'x/y.ts', column: 2 },
+      { line: 1, text: 'b ` c', column: 15 },
+      { line: 6, text: 'z/w', column: 7 },
     ]);
   });
 
   test('an escaped backtick does not open a span (CommonMark pairs the next two)', () => {
-    expect(codeSpans('a \\`not/a.ts` b `c/d.ts')).toEqual([
-      { line: 1, text: 'b', before: 'a \\`not/a.ts' },
-    ]);
+    expect(codeSpans('a \\`not/a.ts` b `c/d.ts')).toEqual([{ line: 1, text: 'b', column: 12 }]);
   });
 
   test('fenced lines carry their info string and fence index', () => {
@@ -610,5 +609,89 @@ describe('review fixes: stale/missing-path', () => {
     ]);
     expect(r.findings[0]!.deadTokens).toBeGreaterThan(0);
     expect(r.findings[1]!.deadTokens).toBeGreaterThan(0);
+  });
+});
+
+describe('review fixes, round 2', () => {
+  test.each([
+    ['echo "usage; pnpm run lint --fix"', []],
+    ["echo 'a && pnpm lint | pnpm build'", []],
+    ['echo a\\; pnpm lint', []],
+    ['echo "unclosed; pnpm lint', []],
+    ['pnpm build # then; pnpm lint', ['pnpm build:build']],
+    ['echo "x;y" && pnpm lint', ['pnpm lint:lint']],
+    ["echo 'a|b'; pnpm lint || pnpm build", ['pnpm lint:lint', 'pnpm build:build']],
+  ])('separators inside quotes or comments do not split: %j', (line, expected) => {
+    expect(scriptRefs(line).map((r) => `${r.ref}:${r.name}`)).toEqual(expected);
+  });
+
+  test('a fence whose info string starts with { is not shell', async () => {
+    expect(fencedLines('```{.js}\npnpm lint\n```\n')).toEqual([
+      { line: 2, text: 'pnpm lint', info: '{.js}', fence: 0 },
+    ]);
+    expect(
+      await refs(
+        {
+          'AGENTS.md': '```{.js}\npnpm lint\n```\n\n```bash{1}\npnpm gone\n```\n',
+          'package.json': PKG,
+        },
+        'stale/missing-script',
+      ),
+    ).toEqual(['AGENTS.md:6 pnpm gone']);
+  });
+
+  test('dead tokens of 5,000 findings in one file take linear time', () => {
+    const text = Array.from({ length: 5_000 }, (_, i) => `\`pnpm run gone${i}\``).join('\n');
+    const ctx = { root: '/', files: [], read: () => text };
+    const file = {
+      path: 'AGENTS.md',
+      harnesses: [],
+      load: 'always' as const,
+      bytes: text.length,
+      tokens: 50_000,
+    };
+    const skill = {
+      ...file,
+      load: 'conditional' as const,
+      descriptionLoad: 'always' as const,
+      descriptionTokens: 50_000,
+    };
+    const start = performance.now();
+    let always = 0;
+    let described = 0;
+    for (let line = 1; line <= 5_000; line++) always += lineDeadTokens(ctx, file, line);
+    for (let line = 1; line <= 5_000; line++) described += lineDeadTokens(ctx, skill, line);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(always).toBeGreaterThan(48_000);
+    expect(described).toBe(always);
+  });
+
+  test('10,000 code spans on one line are checked in linear time', async () => {
+    const dir = repo({ 'src/a.ts': '', 'AGENTS.md': `${'Use `src/a.ts`. '.repeat(10_000)}\n` });
+    const start = performance.now();
+    const r = await report(dir);
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(r.findings).toEqual([]);
+  });
+
+  test('the creation verb is read from the span sentence only', async () => {
+    expect(
+      await refs(
+        {
+          'src/a.ts': '',
+          'AGENTS.md': [
+            'Create `src/new.ts` and `src/b.ts`. Then read `src/c.ts`; add `src/d.ts`.',
+            'See `src/e.ts` to make it.',
+            'Moved: `src/f.ts`. Done.`src/g.ts` Added.`src/h.ts`',
+          ].join('\n'),
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([
+      'AGENTS.md:1 src/c.ts',
+      'AGENTS.md:2 src/e.ts',
+      'AGENTS.md:3 src/g.ts',
+      'AGENTS.md:3 src/h.ts',
+    ]);
   });
 });

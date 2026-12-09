@@ -8,7 +8,7 @@ import { posix } from 'node:path';
 import type { Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
-import { codeSpans, linkDestinations } from './markdown.js';
+import { type CodeSpan, codeSpans, linkDestinations } from './markdown.js';
 import { repoOf, type Repo } from './repo.js';
 import { isReadableMarkdown } from './scan.js';
 
@@ -53,6 +53,8 @@ const BRANCH_TYPES = new Set(
 /** A verb before the span in its sentence: the path is one to create, not one that exists. */
 const TO_CREATE =
   /\b(create[sd]?|creating|add(s|ed|ing)?|new|generate[sd]?|generating|write|writes|writing|make[s]?|making|touch|scaffold(s|ed|ing)?|rename[sd]?|renaming|move[sd]?|moving|emit(s|ted|ting)?|output(s|ting)?)\b/i;
+
+const TO_CREATE_ALL = new RegExp(TO_CREATE.source, 'gi');
 
 /** Module extensions an import may leave out (`./fmt` for `fmt.ts`). */
 const MODULE_EXTENSIONS = [
@@ -200,6 +202,41 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
   return resolved;
 }
 
+/**
+ * Whether a code span is a path to create: "Create `scripts/deploy.sh`". Only its sentence before
+ * it on the same line counts, from the last `.`, `!`, `?` or `;` followed by whitespace (or right
+ * before the span). Spans must come in order; each line is scanned once, however many spans it
+ * holds (spec §3: readers are linear).
+ */
+function creationReader(text: string): (span: CodeSpan) => boolean {
+  const lines = text.split(/\r?\n/);
+  let current = -1;
+  let line = '';
+  let boundaries: number[] = [];
+  let verbs: { start: number; end: number }[] = [];
+  let b = 0;
+  let v = 0;
+  let boundary = -1;
+  let verb = -1;
+  return (span) => {
+    if (span.line !== current) {
+      current = span.line;
+      line = lines[span.line - 1] ?? '';
+      boundaries = [...line.matchAll(/[.!?;](?=\s)/g)].map((m) => m.index);
+      verbs = [...line.matchAll(TO_CREATE_ALL)].map((m) => ({
+        start: m.index,
+        end: m.index + m[0].length,
+      }));
+      [b, v, boundary, verb] = [0, 0, -1, -1];
+    }
+    const at = span.column;
+    while (b < boundaries.length && boundaries[b]! + 1 < at) boundary = boundaries[b++]!;
+    while (v < verbs.length && verbs[v]!.end <= at) verb = verbs[v++]!.start;
+    if (/[.!?;]/.test(line[at - 1] ?? '')) return false; // the sentence before it is empty
+    return verb > boundary;
+  };
+}
+
 export const missingPath: Check = (ctx: CheckContext) => {
   const repo = repoOf(ctx);
   const pending: { finding: Finding; resolved: string[] }[] = [];
@@ -228,10 +265,9 @@ export const missingPath: Check = (ctx: CheckContext) => {
         },
       });
     };
+    const toCreate = creationReader(text);
     for (const s of codeSpans(text)) {
-      // "Create `scripts/deploy.sh`": a path to be made. Only the sentence before the span counts.
-      const sentence = s.before.split(/[.!?;](?:\s|$)/).pop()!;
-      if (!TO_CREATE.test(sentence)) consider(s.line, spanCandidate(s.text));
+      if (!toCreate(s)) consider(s.line, spanCandidate(s.text));
     }
     for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text));
   }

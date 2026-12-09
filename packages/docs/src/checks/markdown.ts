@@ -12,12 +12,15 @@ export interface LineText {
 }
 
 export interface CodeSpan extends LineText {
-  /** The line's text before the span's opening backticks. */
-  before: string;
+  /** 0-based offset of the span's opening backticks in its line. */
+  column: number;
 }
 
 export interface FenceLine extends LineText {
-  /** The fence's info string, lower case, first word only; '' when there is none. */
+  /**
+   * The fence's info string, lower case, first word only, cut at a `{` attribute block unless it
+   * starts with one (`bash{1}` is `bash`, `{.js}` stays `{.js}`); '' when there is none.
+   */
   info: string;
   /** Which fence of the file the line belongs to, counted from 0. */
   fence: number;
@@ -52,7 +55,7 @@ export function codeSpans(text: string): CodeSpan[] {
       else if (open.length === length) {
         if (open.line === n) {
           const text = line.slice(open.start, i).trim();
-          out.push({ line: n + 1, text, before: line.slice(0, open.at) });
+          out.push({ line: n + 1, text, column: open.at });
         }
         open = null;
       }
@@ -83,12 +86,15 @@ export function fencedLines(text: string): FenceLine[] {
       return;
     }
     fence = null; // a blockquoted fence ends with its blockquote
-    const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`{]*)/.exec(content);
+    const m = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/.exec(content);
     if (m) {
+      // `bash{1,3}` is bash with an attribute block; `{.js}` is an attribute block alone and
+      // stays as written, so it is never mistaken for a fence without an info string.
+      const word = m[2]!;
       fence = {
         char: m[1]![0]!,
         length: m[1]!.length,
-        info: m[2]!.toLowerCase(),
+        info: (word.startsWith('{') ? word : word.split('{')[0]!).toLowerCase(),
         depth: quote.depth,
       };
       count++;

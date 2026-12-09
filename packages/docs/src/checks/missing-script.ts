@@ -87,7 +87,7 @@ export interface ScriptRef {
  */
 export function scriptRefs(line: string, state: { cd: boolean } = { cd: false }): ScriptRef[] {
   const out: ScriptRef[] = [];
-  for (const segment of line.split(/&&|\|\||[;|]/)) {
+  for (const segment of shellCommands(line)) {
     const s = segment
       .trim()
       .replace(/^[$>]\s+/, '')
@@ -97,6 +97,37 @@ export function scriptRefs(line: string, state: { cd: boolean } = { cd: false })
     const ref = parseCommand(s.split(/\s+/));
     if (ref) out.push(ref);
   }
+  return out;
+}
+
+/**
+ * The commands of one shell line: split at `&&`, `||`, `;` and `|` outside quotes and escapes,
+ * up to an unquoted `#` comment (at the start or after whitespace). A line with an unclosed quote
+ * is ambiguous: none of it is read.
+ */
+function shellCommands(line: string): string[] {
+  const out: string[] = [];
+  let start = 0;
+  let quote: string | null = null;
+  let i = 0;
+  for (; i < line.length; i++) {
+    const c = line[i]!;
+    if (quote !== null) {
+      if (c === quote) quote = null;
+      else if (c === '\\' && quote === '"') i++;
+      continue;
+    }
+    if (c === '\\') i++;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]!))) break;
+    else if (c === ';' || c === '|' || (c === '&' && line[i + 1] === '&')) {
+      out.push(line.slice(start, i));
+      if ((c === '|' || c === '&') && line[i + 1] === c) i++;
+      start = i + 1;
+    }
+  }
+  if (quote !== null) return [];
+  out.push(line.slice(start, i));
   return out;
 }
 
