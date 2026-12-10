@@ -336,6 +336,15 @@ export function findMarkdownLinks(text: string): string[] {
   return out;
 }
 
+/**
+ * Destinations of the valid inline links and images on one line (`[t](dest)`, `![t](dest)`), in
+ * order, unescaped. Same reader as `findMarkdownLinks`: an escaped `\[` or a missing `)` forms
+ * no link. Reference links are not resolved.
+ */
+export function inlineLinkDestinations(line: string): string[] {
+  return lineLinks(line, new Map());
+}
+
 /** A label, or null when it holds an unescaped bracket (CommonMark labels cannot). */
 function referenceLabel(ix: LineIndex, from: number, to: number): string | null {
   return ix.nextOf('[]', from) < to ? null : normalizeLabel(ix.line.slice(from, to));

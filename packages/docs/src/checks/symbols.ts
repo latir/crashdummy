@@ -3,7 +3,7 @@
  * `stale/missing-symbol`; §14 concern 5). Deliberately narrow: a span that might be a word, a
  * product, a global or a keyword is not a candidate, so a valid reference is never flagged.
  */
-import { SPAN_MARK, proseLines } from '../references.js';
+import { SPAN_MARK, inlineLinkDestinations, proseLines } from '../references.js';
 
 export interface SymbolCandidate {
   /** The identifier, without call parentheses. */
@@ -12,9 +12,10 @@ export interface SymbolCandidate {
   line: number;
   /**
    * JS/TS paths named on the same line, as written: code spans (`src/config.ts`) and inline
-   * link destinations (`[config](src/config.ts)`), in order, without duplicates.
+   * link destinations (`[config](src/config.ts)`, valid links only), in order, without
+   * duplicates. One array per line, shared by the line's candidates: do not mutate.
    */
-  paths: string[];
+  paths: readonly string[];
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -24,8 +25,6 @@ const CALL = /^([A-Za-z_$][\w$]*)\([^()]*\)$/;
 const SNAKE = /[A-Za-z0-9]_[A-Za-z0-9]/;
 /** A relative JS/TS path (`src/config.ts`, `./a.mjs`); not a URL, flag or absolute path. */
 const JS_PATH = /^(?:\.{1,2}\/)*[\w@-][\w@.-]*(?:\/[\w@.-]+)*\.(?:[cm]?[jt]s|[jt]sx)$/;
-/** An inline link destination on one line, `#anchor` and `?query` dropped. */
-const LINK = /\]\(\s*<?([^\s()<>#?]+)/g;
 /** An uppercase letter followed by a lowercase one: one hump of a camelCase or PascalCase word. */
 const HUMP = /[A-Z][a-z]/g;
 
@@ -162,9 +161,15 @@ export function symbolCandidates(text: string): SymbolCandidate[] {
     }
     const names = spans.map(symbolName).filter((x): x is string => x !== undefined);
     if (names.length === 0) return;
-    const paths = new Set(spans.filter((c) => JS_PATH.test(c)));
-    for (const m of marked.matchAll(LINK)) if (JS_PATH.test(m[1]!)) paths.add(m[1]!);
-    for (const name of names) out.push({ name, line: n + 1, paths: [...paths] });
+    const found = new Set(spans.filter((c) => JS_PATH.test(c)));
+    // Valid inline links only (Copilot round 2): `\[x](a.ts)` is escaped prose, not a link.
+    for (const dest of inlineLinkDestinations(marked)) {
+      const path = dest.split('#')[0]!.split('?')[0]!;
+      if (JS_PATH.test(path)) found.add(path);
+    }
+    // One array per line, shared: many names and many paths on a line stay linear.
+    const paths: readonly string[] = [...found];
+    for (const name of names) out.push({ name, line: n + 1, paths });
   });
   return out;
 }

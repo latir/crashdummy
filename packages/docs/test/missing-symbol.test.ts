@@ -1,9 +1,14 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { Check, CheckContext } from '../src/checks/context.js';
-import { MISSING_SYMBOL, createMissingSymbol, nearMiss } from '../src/checks/missing-symbol.js';
+import {
+  MISSING_SYMBOL,
+  createMissingSymbol,
+  exportedNames,
+  nearMiss,
+} from '../src/checks/missing-symbol.js';
 import { symbolCandidates } from '../src/checks/symbols.js';
 import { walk, type GitRunner } from '../src/discover.js';
 import { listExports } from '../src/exports.js';
@@ -132,6 +137,30 @@ describe('symbolCandidates', () => {
     ]);
   });
 
+  test('only valid, unescaped inline links tie a path', () => {
+    // Copilot round 2 on PR #32: the link reader of references.ts decides.
+    expect(symbolCandidates('`startServer()` \\[x](src/server.ts) [y](src/a.ts')).toEqual([
+      { name: 'startServer', line: 1, paths: [] },
+    ]);
+    expect(symbolCandidates('`startServer()` [x](<src/server.ts> "t")')[0]!.paths).toEqual([
+      'src/server.ts',
+    ]);
+  });
+
+  test('a line with many names and many paths shares one path array', () => {
+    // Copilot round 2 on PR #32: copying the paths per name was quadratic.
+    const line =
+      Array.from({ length: 5000 }, (_, i) => `\`nameXy${i}\``).join(' ') +
+      ' ' +
+      Array.from({ length: 5000 }, (_, i) => `\`src/f${i}.ts\``).join(' ');
+    const t = performance.now();
+    const found = symbolCandidates(line);
+    expect(found).toHaveLength(5000);
+    expect(found[0]!.paths).toHaveLength(5000);
+    expect(found[4999]!.paths).toBe(found[0]!.paths);
+    expect(performance.now() - t).toBeLessThan(1000);
+  });
+
   test('linear on long input', () => {
     const text = '`fooBar` '.repeat(20000);
     const t = performance.now();
@@ -150,14 +179,46 @@ test('listExports keeps its behaviour after the exportsOf split', () => {
 });
 
 describe('nearMiss', () => {
-  test('a renamed leading word, or one or two edits on a long enough name', () => {
+  test('a renamed leading verb, or one or two edits inside a long enough name', () => {
     expect(nearMiss('loadConfig', 'parseConfig')).toBe(3);
-    expect(nearMiss('loadConfig', 'loadConfigs')).toBe(1);
     expect(nearMiss('laodConfig', 'loadConfig')).toBe(1); // swapped neighbours
     expect(nearMiss('ParsedFile', 'ParseFile')).toBe(1);
-    expect(nearMiss('createUserSession', 'createUserSessions')).toBe(1);
-    expect(nearMiss('getUserProfile', 'getUsersProfiles')).toBe(2);
+    expect(nearMiss('loadConfg', 'loadConfig')).toBe(1);
+    expect(nearMiss('getUsersById', 'getUserById')).toBe(1); // inside, not at the end
+    expect(nearMiss('getUsrProfle', 'getUserProfile')).toBe(2);
     expect(nearMiss('getHTTPResponse', 'readHTTPResponse')).toBe(3);
+  });
+
+  test('a renamed first word must be an action verb on both sides', () => {
+    // Verifier round 2 (nm/n3): noun prefixes are "use ours, not theirs", not renames.
+    expect(nearMiss('HttpClient', 'ApiClient')).toBeUndefined();
+    expect(nearMiss('BrowserRouter', 'AppRouter')).toBeUndefined();
+    expect(nearMiss('SessionProvider', 'AuthProvider')).toBeUndefined();
+    expect(nearMiss('profileSchema', 'userSchema')).toBeUndefined();
+    expect(nearMiss('defineConfig', 'loadConfig')).toBeUndefined(); // `define` is not listed
+    expect(nearMiss('loadSettings', 'userSettings')).toBeUndefined(); // one side only
+  });
+
+  test('a trailing s, es or digit, or an edit at either end, is not a typo', () => {
+    // Verifier round 2 (nm/n1): library names one edit from a repo export.
+    for (const [a, b] of [
+      ['parseArgs', 'parseArg'],
+      ['readFile', 'readFiles'],
+      ['forwardRef', 'forwardRefs'],
+      ['useAuth0', 'useAuth'],
+      ['defineConfig', 'defineConfigs'],
+      ['PrismaClient', 'PrismaClients'],
+      ['getStaticPaths', 'getStaticPaths2'],
+      ['renderToString', 'renderToString2'],
+      ['loadConfig', 'loadConfigs'],
+      ['createUserSession', 'createUserSessions'],
+      ['fetchUsers', 'fetchUser'],
+      ['getUserProfile', 'getUsersProfiles'],
+      ['IUserService', 'UserService'],
+      ['Xloadconfig', 'loadconfig'],
+    ]) {
+      expect([a, b, nearMiss(a!, b!)]).toEqual([a, b, undefined]);
+    }
   });
 
   test('not a near miss', () => {
@@ -168,7 +229,7 @@ describe('nearMiss', () => {
     expect(nearMiss('render', 'renders')).toBeUndefined(); // under 7 characters
     expect(nearMiss('fetchMock', 'fetchBook')).toBeUndefined(); // 2 edits on 9 characters
     expect(nearMiss('getUserName', 'getUsersNames')).toBeUndefined(); // 2 edits under 12
-    expect(nearMiss('LoadConfig', 'parseConfig')).toBeUndefined(); // case of the first letter
+    expect(nearMiss('LoadConfig', 'parseConfig')).toBeUndefined(); // `Load` is no listed verb
     expect(nearMiss('getServerSideProps', 'getStaticProps')).toBeUndefined();
     expect(nearMiss('loadUserConfig', 'parseConfig')).toBeUndefined(); // word counts differ
   });
@@ -234,10 +295,10 @@ describe('missing-symbol check', () => {
   test('the closest export wins', () => {
     const { ctx, check } = setup({
       'AGENTS.md': '`loadConfig`',
-      'src/a.ts': 'export function parseConfig() {}\nexport const loadConfigs = 1;',
+      'src/a.ts': 'export function parseConfig() {}\nexport const laodConfig = 1;',
       'src/b.ts': 'const x = 1;\nexport { x as readConfig };',
     });
-    expect(check(ctx)[0]!.message).toContain('did you mean `loadConfigs`');
+    expect(check(ctx)[0]!.message).toContain('did you mean `laodConfig`');
   });
 
   test('a missing name with no near miss and no tied file is silent', () => {
@@ -367,15 +428,14 @@ describe('missing-symbol check', () => {
   test('fixture files, skipped directories and non-JS files are not indexed', () => {
     expect(
       refs({
-        'AGENTS.md': '`readConfigs` `writeConfigs` `pushConfigs` `dumpConfigs`',
-        'src/a.ts':
-          'export const readConfig = 1;\nexport const writeConfig = 2;\nexport const pushConfig = 3;\nexport const dumpConfig = 4;',
-        'src/x.ts.fixture': 'export const readConfigs = 1;',
-        'node_modules/p/index.js': 'export const writeConfigs = 1;',
-        'test/fixtures/x.ts': 'export const pushConfigs = 1;',
-        'tool.py': 'dumpConfigs = 1',
+        'AGENTS.md': '`readConfig` `writeConfig` `saveConfig` `loadConfig`',
+        'src/a.ts': CONFIG,
+        'src/x.ts.fixture': 'export const readConfig = 1;',
+        'node_modules/p/index.js': 'export const writeConfig = 1;',
+        'test/fixtures/x.ts': 'export const saveConfig = 1;',
+        'tool.py': 'loadConfig = 1',
       }),
-    ).toEqual(['readConfigs', 'writeConfigs', 'pushConfigs', 'dumpConfigs']);
+    ).toEqual(['readConfig', 'writeConfig', 'saveConfig', 'loadConfig']);
   });
 
   test('no JS/TS source under the root: nothing is reported', () => {
@@ -399,6 +459,120 @@ describe('missing-symbol check', () => {
     expect(dead('always')).toBe(Math.round((7 * 21) / 26));
     expect(dead('conditional')).toBe(0);
     expect(dead('on-demand')).toBe(0);
+  });
+
+  test('"use ours, not theirs" lines are silent', () => {
+    // Verifier round 2 (nm/n3): nouns before the shared words, or the export named on the line.
+    expect(
+      refs({
+        'AGENTS.md': [
+          '- Use our `ApiClient`; never construct an `HttpClient` or `AxiosInstance` directly.',
+          '- Routing goes through `AppRouter`, not `BrowserRouter`.',
+          '- Wrap pages in `AuthProvider` (we removed `SessionProvider`).',
+          '- Validate with `userSchema`, not `profileSchema`.',
+          '- Call parseConfig, never `loadConfig`.',
+        ].join('\n'),
+        'src/api.ts':
+          'export class ApiClient {}\nexport function AppRouter() {}\nexport function AuthProvider() {}\nexport const userSchema = 1;\n' +
+          CONFIG,
+      }),
+    ).toEqual([]);
+  });
+
+  test("library names one edit from the repo's exports are silent", () => {
+    // Verifier round 2 (nm/n1).
+    expect(
+      refs({
+        'AGENTS.md':
+          '`useAuth0` `parseArgs` `readFile` `fetchUsers` `forwardRef` `defineConfig()` `loadSetting()` `renderToString()` `PrismaClient` `ApolloClient` `QueryClient` `UserProfileCards` `getStaticPaths`',
+        'src/a.ts':
+          [
+            'useAuth',
+            'parseArg',
+            'readFiles',
+            'fetchUser',
+            'forwardRefs',
+            'defineConfigs',
+            'loadSettings',
+            'renderToString2',
+            'TestClient',
+            'UserProfileCard',
+            'getStaticPaths2',
+          ]
+            .map((n) => `export function ${n}() {}\n`)
+            .join('') + 'export class PrismaClients {}\n',
+      }),
+    ).toEqual([]);
+  });
+
+  test('a named file whose exports are opaque is unknown: silent', () => {
+    // Verifier round 2 (nm/n2).
+    const { ctx, check } = setup({
+      'AGENTS.md': [
+        '`useGetUserQuery` lives in `src/utils.ts`.',
+        '`libHelper` is re-exported from `src/lib.ts`.',
+        '`defaultHandler` is the default export of `src/def.ts`.',
+        '`eqHelper()` comes from `src/eq.ts`.',
+        '`cjsThing()` from `src/cjs.cjs`.',
+        '`starThing()` from `src/star.js`.',
+        '`exprThing()` from `src/expr.ts`.',
+        '`declaredThing` in `src/t.d.ts`.',
+        '`otherHelper()` from `src/obj.cjs`.',
+        '`nsHelper()` from `src/ns.ts`.',
+      ].join('\n'),
+      'src/utils.ts': "export * from './gen/api';",
+      'src/lib.ts': "export * from 'lib';",
+      'src/def.ts': 'export default function () {}',
+      'src/eq.ts': "export = require('lib2');",
+      'src/cjs.cjs': "module.exports = require('lib3');",
+      'src/star.js': 'tslib_1.__exportStar(require("./x"), exports);',
+      'src/expr.ts': 'export default defineThing({});',
+      'src/t.d.ts': 'export declare const x: number;',
+      'src/obj.cjs': 'module.exports = { a };\nmodule.exports.helper = 1;',
+      'src/ns.ts': "export * as ns from 'lib';",
+    });
+    expect(check(ctx).map((f) => [f.line, f.ref])).toEqual([
+      [8, 'declaredThing'],
+      [9, 'otherHelper'],
+      [10, 'nsHelper'],
+    ]);
+  });
+
+  test('a named file that holds the name silences a near miss elsewhere', () => {
+    // Copilot round 2 on PR #32: `build/` is skipped by the walk, but it was named.
+    expect(
+      refs({
+        'AGENTS.md': '`loadConfig()` is in `build/config.ts`.',
+        'build/config.ts': 'export function loadConfig() {}',
+        'src/a.ts': CONFIG,
+      }),
+    ).toEqual([]);
+  });
+
+  test('a named path whose real target is outside the root is never read', () => {
+    // Copilot round 2 on PR #32: symlinked files and parent directories are resolved first.
+    const { ctx, reads, check } = setup({
+      'AGENTS.md': '`startServer()` in `linked.ts`; `stopServer()` in `dir/server.ts`.',
+      'src/a.ts': 'export const a = 1;',
+    });
+    const outside = mkdtempSync(join(tmpdir(), 'crashdummy-docs-outside-'));
+    dirs.push(outside);
+    writeFileSync(join(outside, 'x.ts'), 'export const b = 1;');
+    writeFileSync(join(outside, 'server.ts'), 'export const c = 1;');
+    symlinkSync(join(outside, 'x.ts'), join(ctx.root, 'linked.ts'));
+    symlinkSync(outside, join(ctx.root, 'dir'));
+    expect(check(ctx)).toEqual([]);
+    expect(reads).not.toContain('linked.ts');
+    expect(reads).not.toContain('dir/server.ts');
+  });
+
+  test('unterminated export lists are scanned once', () => {
+    // Copilot round 2 on PR #32: `[^}]*` rescanned the rest of the file per list.
+    const text = 'export {\n'.repeat(50000);
+    const t = performance.now();
+    expect(exportedNames(text)).toEqual([]);
+    expect(exportedNames('export { a, b as c,\n type D }\nexport {')).toEqual(['a', 'c', 'D']);
+    expect(performance.now() - t).toBeLessThan(500);
   });
 
   test('reporting is linear: many findings on one long line', () => {
@@ -456,7 +630,7 @@ describe('through the CLI', () => {
     const root = tree({
       'AGENTS.md': '`loadConfig`\n`readSettings`',
       'CLAUDE.md': '`loadConfig`',
-      'src/a.ts': 'export function parseConfig() {}\nexport const readSetting = 1;',
+      'src/a.ts': 'export function parseConfig() {}\nexport const loadSettings = 1;',
     });
     const once = await report(root, () => null);
     expect(once.findings.map((f) => [f.file, f.line, f.ref])).toEqual([

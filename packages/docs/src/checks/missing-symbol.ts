@@ -5,15 +5,17 @@
  * or named on the same line as a JS/TS file that does not declare it.
  *
  * Everything else is silent: a name that is merely absent is far more often a library API, a
- * name from another language or code the tool cannot see than a stale reference.
+ * name from another language or code the tool cannot see than a stale reference. Precision
+ * first (spec §11): when unsure, no finding.
  *
  * "Nowhere in the code" is textual and errs towards silence: the name as a whole word on any
  * line of a source file that is not a comment line (strings count). Parsing is only needed to
  * confirm a near-miss export or a tied file, so a name in the comments of every file costs one
  * regex pass, not a parse per file.
  */
-import { isNode, parseFile } from '@crashdummy/shared';
-import { posix } from 'node:path';
+import { child, isNode, memberPath, parseFile, str, type AstNode } from '@crashdummy/shared';
+import { realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, posix, relative } from 'node:path';
 import { exportsOf } from '../exports.js';
 import type { AgentFile, Finding } from '../report.js';
 import { estimateTokens } from '../tokens.js';
@@ -40,7 +42,20 @@ const ESCAPE = /\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})/g;
  * is confirmed by parsing its file. Comment lines never match.
  */
 const EXPORT_TEXT =
-  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)|^[ \t]*export\s+(?:type\s+)?\{([^}]*)\}/gm;
+  /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)|^[ \t]*export\s+(?:type\s+)?(\{)/gm;
+/**
+ * First words a renamed leading word must use on both sides (`loadConfig` / `parseConfig`):
+ * plain action verbs. Fixed and small on purpose, so a noun prefix (`HttpClient` / `ApiClient`,
+ * `profileSchema` / `userSchema`) never matches. Deliberately absent: `use` (React hooks),
+ * `define` (`defineConfig()` of Vite, Vitest, ESLint, Nuxt …), `is`, `has`, `on`, `to`, `with`.
+ */
+export const RENAME_VERBS: ReadonlySet<string> = new Set(
+  (
+    'load parse read write save get set fetch create make build init register validate handle ' +
+    'render update delete remove add find resolve compute format convert transform generate ' +
+    'process send start stop sync merge normalize serialize encode decode compile apply reset'
+  ).split(' '),
+);
 /**
  * Files parsed at most per missing name to confirm a near miss. A shortlisted export that is not
  * real (in a string, say) costs a parse; past this many, the name stays silent.
@@ -96,27 +111,6 @@ function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<s
   return found;
 }
 
-/** The names `program` exports or holds as an identifier anywhere. */
-function namesIn(program: unknown): Set<string> {
-  const hit = new Set<string>();
-  const stack: unknown[] = [program];
-  while (stack.length > 0) {
-    const value = stack.pop();
-    if (Array.isArray(value)) {
-      for (const v of value) if (typeof v === 'object' && v !== null) stack.push(v);
-      continue;
-    }
-    if (!isNode(value)) continue;
-    if (NAME_NODES.has(value.type) && typeof value['name'] === 'string') hit.add(value['name']);
-    for (const key in value) {
-      const v = value[key];
-      if (typeof v === 'object' && v !== null) stack.push(v);
-    }
-  }
-  if (isNode(program)) for (const name of exportsOf(program)) hit.add(name);
-  return hit;
-}
-
 /** The words of a camelCase or PascalCase name: `getHTTPResponse` → get, HTTP, Response. */
 function words(name: string): string[] {
   return name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+|[_$]+/g) ?? [];
@@ -160,58 +154,70 @@ function withinEdits(
   );
 }
 
-/** The edit distance of `a` and `b` when it is 1 to `max`, else undefined. */
-function smallEdit(a: string, b: string, max: number): number | undefined {
+/**
+ * The edit distance of `a` and `b` (1 or 2) when it is a typo inside the names, else undefined:
+ * the shorter name has at least 7 characters and they are 1 edit apart, or at least 12 and 2
+ * apart, and the edits are inside: after the longest common prefix, a common suffix of at least
+ * one character is left (and the prefix is at least one character). So adding or removing a
+ * trailing `s`, `es` or digit (`readFile` / `readFiles`, `useAuth0` / `useAuth`,
+ * `getStaticPaths2`), a leading character (`IUserService`) or a case change of the first letter
+ * never counts: those are far more often a library's name than a typo of the repo's.
+ */
+function insideEdit(a: string, b: string): number | undefined {
+  const shorter = Math.min(a.length, b.length);
+  if (shorter < 7) return undefined;
+  const max = shorter >= 12 ? 2 : 1;
   if (Math.abs(a.length - b.length) > max) return undefined;
-  for (let k = 1; k <= max; k++) if (withinEdits(a, 0, a.length, b, 0, b.length, k)) return k;
+  let p = 0;
+  while (p < shorter && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+  let q = 0;
+  while (q < shorter - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
+  if (p === 0 || q === 0) return undefined;
+  for (let k = 1; k <= max; k++) {
+    if (withinEdits(a, p, a.length - q, b, p, b.length - q, k)) return k;
+  }
   return undefined;
 }
 
-/** The characters of `s` as bits (code mod 32): a lower bound for `smallEdit`, never wrong. */
-function charMask(s: string): number {
-  let m = 0;
-  for (let i = 0; i < s.length; i++) m |= 1 << (s.charCodeAt(i) & 31);
-  return m;
+/** What an exported name must look like to be a near miss of one missing name (a pre-check). */
+interface NearMissKey {
+  /** First and last character, for an inside edit; undefined when the name is under 7. */
+  ends: string | undefined;
+  length: number;
+  /** The words after a leading verb, for a renamed verb; '' when the rule cannot apply. */
+  tail: string;
 }
 
-function popcount(x: number): number {
-  let n = 0;
-  for (; x !== 0; x &= x - 1) n++;
-  return n;
+function keyOf(name: string): NearMissKey {
+  const own = words(name);
+  const tail = own.length >= 2 && RENAME_VERBS.has(own[0]!) ? own.slice(1).join('') : '';
+  return {
+    ends: name.length >= 7 ? name[0]! + name[name.length - 1]! : undefined,
+    length: name.length,
+    tail: tail.length >= 6 ? tail : '',
+  };
 }
-
-const isUpper = (s: string) => s[0] !== s[0]!.toLowerCase();
 
 /**
  * A ranker for near misses of the missing name `name`: how close an exported name is (lower is
  * closer), or undefined when it is not a near miss (spec §6):
  *
- * - a typo or inflection: the shorter name has at least 7 characters and the edit distance is 1,
- *   or at least 12 characters and the distance is 2 (`loadConfig` / `loadConfigs`);
- * - a renamed leading word: the same number of words (two or more), the same words after the
- *   first, at least 6 characters of them, a different first word that is not the React hook
- *   prefix `use`, and the same case of the first letter (`loadConfig` / `parseConfig`).
+ * - a typo inside the name (`insideEdit`): 1 or 2;
+ * - a renamed leading verb: the same number of words (two or more), the same words after the
+ *   first, at least 6 characters of them, and two different first words that are both in
+ *   `RENAME_VERBS` (`loadConfig` / `parseConfig`): 3.
  */
-function nearMissTo(name: string): (exported: string, exportedMask?: number) => number | undefined {
+function nearMissTo(name: string): (exported: string) => number | undefined {
   const own = words(name);
-  const tail = own.length >= 2 && own[0] !== 'use' ? own.slice(1).join('') : '';
-  const mask = charMask(name);
-  return (exported, exportedMask = charMask(exported)) => {
+  const { tail } = keyOf(name);
+  return (exported) => {
     if (exported === name) return undefined;
-    const shorter = Math.min(name.length, exported.length);
-    if (shorter >= 7 && Math.abs(name.length - exported.length) <= 2) {
-      const max = shorter >= 12 ? 2 : 1;
-      // Each edit adds or removes at most two characters from the set of characters used.
-      if (popcount(mask ^ exportedMask) <= 2 * max) {
-        const d = smallEdit(name, exported, max);
-        if (d !== undefined) return d;
-      }
-    }
-    if (tail.length < 6 || !exported.endsWith(tail)) return undefined;
+    const d = insideEdit(name, exported);
+    if (d !== undefined) return d;
+    if (tail === '' || !exported.endsWith(tail)) return undefined;
     const other = words(exported);
     if (other.length !== own.length || other.slice(1).join('') !== tail) return undefined;
-    if (other[0] === own[0] || other[0] === 'use') return undefined;
-    return isUpper(name) === isUpper(exported) ? 3 : undefined;
+    return other[0] !== own[0] && RENAME_VERBS.has(other[0]!) ? 3 : undefined;
   };
 }
 
@@ -252,7 +258,14 @@ function lineDeadTokens(file: AgentFile, text: string): (line: number) => number
 
 interface Occurrence extends SymbolCandidate {
   file: AgentFile;
+  /** The raw text of the candidate's line. */
+  text: string;
   dead: (line: number) => number;
+}
+
+/** Whether `name` occurs as a whole word in `text`. */
+function namedIn(text: string, name: string): boolean {
+  return new RegExp(`(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`).test(text);
 }
 
 /** The check, over discovery's walk of the root. */
@@ -265,8 +278,9 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         if (text.includes('\0')) return [];
         const candidates = symbolCandidates(text);
         if (candidates.length === 0) return [];
+        const lines = text.split(/\r?\n/);
         const dead = lineDeadTokens(file, text);
-        return candidates.map((c) => ({ ...c, file, dead }));
+        return candidates.map((c) => ({ ...c, file, text: lines[c.line - 1] ?? '', dead }));
       });
     if (occurrences.length === 0) return [];
     const sources = options.paths.filter((p) => SOURCE.test(p));
@@ -285,22 +299,31 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     if (missing.size === 0) return [];
 
     const near = nearMisses(ctx, sources, missing);
-    const namesOf = fileNames(ctx);
+    const tiedFile = tiedFiles(ctx);
     const findings: Finding[] = [];
     for (const o of occurrences) {
       if (!missing.has(o.name)) continue;
+      // Each path as written: the first resolution that is a file inside the root decides.
+      const tied: { path: string; names: Set<string> | typeof UNKNOWN }[] = [];
+      for (const p of o.paths) {
+        for (const r of resolvePaths(o.file.path, p)) {
+          const names = tiedFile(r);
+          if (names === undefined) continue;
+          tied.push({ path: r, names });
+          break;
+        }
+      }
+      // A named file that holds the name, or whose names are unknown, settles it: silent, even
+      // when a near miss exists elsewhere (Copilot round 2).
+      if (tied.some((t) => t.names === UNKNOWN || t.names.has(o.name))) continue;
       const hit = near.get(o.name);
       let message: string | undefined;
       if (hit) {
+        // "Use `ApiClient`, not `HttpClient`": the line names the export, so it is a contrast.
+        if (namedIn(o.text, hit.name)) continue;
         message = `\`${o.name}\` is not in the JS/TS code; did you mean \`${hit.name}\` (exported by \`${hit.path}\`)?`;
-      } else {
-        // Each path as written: the first resolution that is a parseable file decides.
-        const path = o.paths
-          .map((p) => resolvePaths(o.file.path, p).find((r) => namesOf(r) !== null))
-          .find((r) => r !== undefined && !namesOf(r)!.has(o.name));
-        if (path !== undefined) {
-          message = `\`${o.name}\` is not declared in \`${path}\`, nor anywhere else in the JS/TS code.`;
-        }
+      } else if (tied.length > 0) {
+        message = `\`${o.name}\` is not declared in \`${tied[0]!.path}\`, nor anywhere else in the JS/TS code.`;
       }
       if (message === undefined) continue;
       findings.push({
@@ -320,33 +343,57 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
 /**
  * For each missing name, its closest near miss among the names the repo exports, with the file
  * that exports it. Exports are shortlisted from the text and confirmed by parsing; a file with a
- * syntax error confirms nothing.
+ * syntax error confirms nothing. A cheap pre-check (first and last character and length for an
+ * inside edit, the tail for a renamed verb) rejects almost every exported name before ranking;
+ * when no missing name can have a near miss at all, no source is scanned for exports.
  */
 function nearMisses(
   ctx: CheckContext,
   sources: readonly string[],
   missing: ReadonlySet<string>,
 ): Map<string, { name: string; path: string }> {
-  // name → [rank, exported name, files that seem to export it]
+  interface Probe {
+    name: string;
+    length: number;
+    rank: (e: string) => number | undefined;
+  }
+  const byEnds = new Map<string, Probe[]>();
+  const byTail: (Probe & { tail: string })[] = [];
+  for (const name of missing) {
+    const key = keyOf(name);
+    const probe: Probe = { name, length: key.length, rank: nearMissTo(name) };
+    if (key.ends !== undefined) {
+      const list = byEnds.get(key.ends);
+      if (list) list.push(probe);
+      else byEnds.set(key.ends, [probe]);
+    }
+    if (key.tail !== '') byTail.push({ ...probe, tail: key.tail });
+  }
+  const result = new Map<string, { name: string; path: string }>();
+  if (byEnds.size === 0 && byTail.length === 0) return result;
+
+  // name → exported name → rank and the files that seem to export it
   const shortlist = new Map<string, Map<string, { rank: number; paths: string[] }>>();
-  const rankers = [...missing].map((name) => [name, nearMissTo(name)] as const);
+  const consider = (probe: Probe, e: string, path: string) => {
+    const rank = probe.rank(e);
+    if (rank === undefined) return;
+    let byName = shortlist.get(probe.name);
+    if (!byName) shortlist.set(probe.name, (byName = new Map()));
+    const entry = byName.get(e);
+    if (!entry) byName.set(e, { rank, paths: [path] });
+    else if (!entry.paths.includes(path)) entry.paths.push(path);
+  };
   for (const path of sources) {
     const text = ctx.read(path);
     if (!text.includes('export')) continue;
-    for (const m of text.matchAll(EXPORT_TEXT)) {
-      const exported = m[1] !== undefined ? [m[1]] : listNames(m[2]!);
-      for (const e of exported) {
-        const eMask = charMask(e);
-        for (const [name, rankOf] of rankers) {
-          const rank = rankOf(e, eMask);
-          if (rank === undefined) continue;
-          let byName = shortlist.get(name);
-          if (!byName) shortlist.set(name, (byName = new Map()));
-          const entry = byName.get(e);
-          if (!entry) byName.set(e, { rank, paths: [path] });
-          else if (!entry.paths.includes(path)) entry.paths.push(path);
+    for (const e of exportedNames(text)) {
+      const sameEnds = byEnds.get(e[0]! + e[e.length - 1]!);
+      if (sameEnds) {
+        for (const probe of sameEnds) {
+          if (Math.abs(probe.length - e.length) <= 2) consider(probe, e, path);
         }
       }
+      for (const probe of byTail) if (e.endsWith(probe.tail)) consider(probe, e, path);
     }
   }
   const parsed = new Map<string, Set<string> | null>();
@@ -360,7 +407,6 @@ function nearMisses(
     }
     return out;
   };
-  const result = new Map<string, { name: string; path: string }>();
   for (const [name, byName] of shortlist) {
     const ranked = [...byName].sort(
       ([a, x], [b, y]) => x.rank - y.rank || (a < b ? -1 : a > b ? 1 : 0),
@@ -379,6 +425,30 @@ function nearMisses(
   return result;
 }
 
+/**
+ * The names `export` at a line start seems to export, from the text. An `export { … }` list may
+ * span lines; its closing brace is found with a forward-only cursor, so many unterminated lists
+ * cost one scan, not one per list (Copilot round 2).
+ */
+export function exportedNames(text: string): string[] {
+  const out: string[] = [];
+  let close = -1; // the first `}` at or after the last list start; text.length when none is left
+  for (const m of text.matchAll(EXPORT_TEXT)) {
+    if (m[1] !== undefined) {
+      out.push(m[1]);
+      continue;
+    }
+    const open = m.index + m[0].length;
+    if (close < open) {
+      close = text.indexOf('}', open);
+      if (close === -1) close = text.length;
+    }
+    if (close === text.length) continue; // unterminated: no list
+    out.push(...listNames(text.slice(open, close)));
+  }
+  return out;
+}
+
 /** The exported names of an `export { a, b as c, type D }` list. */
 function listNames(list: string): string[] {
   return list
@@ -394,24 +464,97 @@ function listNames(list: string): string[] {
     .filter((s) => /^[A-Za-z_$][\w$]*$/.test(s));
 }
 
+/** A named file whose names cannot be known: it does not parse, or it exports opaquely. */
+const UNKNOWN = Symbol('unknown');
+
+/** Helpers that compiled code uses for `export * from` (TypeScript, esbuild). */
+const REEXPORT_HELPERS: ReadonlySet<string> = new Set(['__exportStar', '__reExport']);
+
 /**
- * The names a file declares, exports or uses, or null when it cannot be read or does not parse
- * (then it ties nothing). Read even when the walk skips it (a `build/` folder): it was named.
+ * Whether `node` makes a module's names unknowable from its own text: `export * from …` (any
+ * target), `export =`, an anonymous or expression default export (importable under any name),
+ * `module.exports = <anything but an object literal>`, or a compiled `export *` helper.
+ * `export * as ns from …` and `module.exports.helper = …` stay known.
  */
-function fileNames(ctx: CheckContext): (path: string) => Set<string> | null {
-  const cache = new Map<string, Set<string> | null>();
-  return (path) => {
-    let names = cache.get(path);
-    if (names === undefined) {
-      names = null;
-      try {
-        const file = parseFile(path, ctx.read(path));
-        if (file.errors.length === 0) names = namesIn(file.program);
-      } catch {
-        // missing, a directory, or unreadable
+function opaqueExport(node: AstNode): boolean {
+  switch (node.type) {
+    case 'ExportAllDeclaration':
+      return child(node, 'exported') === undefined;
+    case 'TSExportAssignment':
+      return true;
+    case 'ExportDefaultDeclaration': {
+      const decl = child(node, 'declaration');
+      if (!decl) return true;
+      if (decl.type === 'FunctionDeclaration' || decl.type === 'ClassDeclaration') {
+        return child(decl, 'id') === undefined;
       }
-      cache.set(path, names);
+      return decl.type !== 'Identifier' && !decl.type.startsWith('TS');
     }
+    case 'AssignmentExpression': {
+      const left = child(node, 'left');
+      return (
+        left !== undefined &&
+        memberPath(left)?.join('.') === 'module.exports' &&
+        child(node, 'right')?.type !== 'ObjectExpression'
+      );
+    }
+    case 'CallExpression': {
+      const callee = child(node, 'callee');
+      const named = callee?.type === 'MemberExpression' ? child(callee, 'property') : callee;
+      const name = named && str(named, 'name');
+      return name !== undefined && REEXPORT_HELPERS.has(name);
+    }
+    default:
+      return false;
+  }
+}
+
+/** The names `program` exports or holds as an identifier anywhere, or UNKNOWN when opaque. */
+function namesIn(program: unknown): Set<string> | typeof UNKNOWN {
+  const hit = new Set<string>();
+  const stack: unknown[] = [program];
+  while (stack.length > 0) {
+    const value = stack.pop();
+    if (Array.isArray(value)) {
+      for (const v of value) if (typeof v === 'object' && v !== null) stack.push(v);
+      continue;
+    }
+    if (!isNode(value)) continue;
+    if (opaqueExport(value)) return UNKNOWN;
+    if (NAME_NODES.has(value.type) && typeof value['name'] === 'string') hit.add(value['name']);
+    for (const key in value) {
+      const v = value[key];
+      if (typeof v === 'object' && v !== null) stack.push(v);
+    }
+  }
+  if (isNode(program)) for (const name of exportsOf(program)) hit.add(name);
+  return hit;
+}
+
+/**
+ * For a root-relative path: undefined when it is not a regular file inside the root (missing, a
+ * directory, or outside once symlinks are resolved, parent directories included: Copilot round
+ * 2); else the names it declares, exports or uses, or UNKNOWN when it does not parse or exports
+ * opaquely. Read even when the walk skips it (a `build/` folder): it was named.
+ */
+function tiedFiles(ctx: CheckContext): (path: string) => Set<string> | typeof UNKNOWN | undefined {
+  const cache = new Map<string, Set<string> | typeof UNKNOWN | undefined>();
+  let realRoot: string | undefined;
+  return (path) => {
+    if (cache.has(path)) return cache.get(path);
+    let names: Set<string> | typeof UNKNOWN | undefined;
+    try {
+      realRoot ??= realpathSync(ctx.root);
+      const abs = join(ctx.root, path);
+      const rel = relative(realRoot, realpathSync(abs));
+      if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) && statSync(abs).isFile()) {
+        const file = parseFile(path, ctx.read(path));
+        names = file.errors.length === 0 ? namesIn(file.program) : UNKNOWN;
+      }
+    } catch {
+      // missing or unreadable
+    }
+    cache.set(path, names);
     return names;
   };
 }
