@@ -301,6 +301,9 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     const near = nearMisses(ctx, sources, missing);
     const tiedFile = tiedFiles(ctx);
     const findings: Finding[] = [];
+    // Whether a line names an export, once per file, line and export: a long line can hold
+    // thousands of occurrences, and scanning it for each would be quadratic.
+    const contrast = new Map<string, boolean>();
     for (const o of occurrences) {
       if (!missing.has(o.name)) continue;
       // Each path as written: the first resolution that is a file inside the root decides.
@@ -320,7 +323,10 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
       let message: string | undefined;
       if (hit) {
         // "Use `ApiClient`, not `HttpClient`": the line names the export, so it is a contrast.
-        if (namedIn(o.text, hit.name)) continue;
+        const key = `${o.file.path}\0${o.line}\0${hit.name}`;
+        let named = contrast.get(key);
+        if (named === undefined) contrast.set(key, (named = namedIn(o.text, hit.name)));
+        if (named) continue;
         message = `\`${o.name}\` is not in the JS/TS code; did you mean \`${hit.name}\` (exported by \`${hit.path}\`)?`;
       } else if (tied.length > 0) {
         message = `\`${o.name}\` is not declared in \`${tied[0]!.path}\`, nor anywhere else in the JS/TS code.`;
