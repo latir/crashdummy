@@ -1,4 +1,6 @@
 import type { Check } from './context.js';
+import { missingPath } from './missing-path.js';
+import { missingScript } from './missing-script.js';
 import { createMissingSymbol, type MissingSymbolOptions } from './missing-symbol.js';
 
 /** What checks need beyond their context: discovery's walk of the root. */
@@ -6,5 +8,5 @@ export type CheckOptions = MissingSymbolOptions;
 
 /** Every check, built over one walk of the root. */
 export function createChecks(options: CheckOptions): Check[] {
-  return [createMissingSymbol(options)];
+  return [missingPath, missingScript, createMissingSymbol(options)];
 }

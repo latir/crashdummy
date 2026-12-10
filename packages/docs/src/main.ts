@@ -55,7 +55,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 }
 
-/** Every check over the discovered files, one shared read cache, sorted (spec §2). */
+/** Run every check once over the discovered files; findings sorted by file, line, rule (spec §2). */
 function runChecks(root: string, files: CheckContext['files'], checks: Check[]): Finding[] {
   const texts = new Map<string, string>();
   const ctx: CheckContext = {
@@ -67,13 +67,17 @@ function runChecks(root: string, files: CheckContext['files'], checks: Check[]):
       return text;
     },
   };
-  return checks.flatMap((check) => check(ctx)).sort(compareFindings);
-}
-
-/** By file, then line (a finding without one first), then rule. */
-function compareFindings(a: Finding, b: Finding): number {
-  const by = (x: string | number, y: string | number) => (x < y ? -1 : x > y ? 1 : 0);
-  return by(a.file, b.file) || by(a.line ?? 0, b.line ?? 0) || by(a.rule, b.rule);
+  const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+  return checks
+    .flatMap((check) => check(ctx))
+    .sort(
+      (a, b) =>
+        cmp(a.file, b.file) ||
+        cmp(a.line ?? 0, b.line ?? 0) ||
+        cmp(a.rule, b.rule) ||
+        cmp(a.ref ?? '', b.ref ?? '') ||
+        cmp(a.message, b.message),
+    );
 }
 
 function dispatch(argv: readonly string[], io: Io): number {
