@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, type GitRunner } from './discover.js';
-import { buildReport } from './report.js';
+import { checks } from './checks/index.js';
+import type { CheckContext } from './checks/context.js';
+import { buildReport, type Finding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
@@ -53,6 +55,31 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 }
 
+/** Run every check once over the discovered files; findings sorted by file, line, rule (spec §2). */
+function runChecks(root: string, files: CheckContext['files']): Finding[] {
+  const texts = new Map<string, string>();
+  const ctx: CheckContext = {
+    root,
+    files,
+    read(path) {
+      let text = texts.get(path);
+      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
+      return text;
+    },
+  };
+  const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+  return checks
+    .flatMap((check) => check(ctx))
+    .sort(
+      (a, b) =>
+        cmp(a.file, b.file) ||
+        cmp(a.line ?? 0, b.line ?? 0) ||
+        cmp(a.rule, b.rule) ||
+        cmp(a.ref ?? '', b.ref ?? '') ||
+        cmp(a.message, b.message),
+    );
+}
+
 function dispatch(argv: readonly string[], io: Io): number {
   let parsed;
   try {
@@ -95,8 +122,8 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  // Discovery only so far (CD-28): findings and the score land with the check tickets.
   const report = buildReport(root, discover(abs, io.git ? { git: io.git } : {}));
+  report.findings = runChecks(abs, report.files);
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }
