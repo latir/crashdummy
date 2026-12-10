@@ -13,6 +13,9 @@ import {
   duplicateSection,
   sectionSimilarity,
   sectionsOf,
+  sentenceScore,
+  vocabulary,
+  type Vocabulary,
 } from '../src/checks/duplicate.js';
 import { checks } from '../src/checks/index.js';
 import { NEG, normalize, sentences, splitUnits, stem } from '../src/checks/sections.js';
@@ -215,10 +218,13 @@ describe('splitUnits', () => {
   });
 });
 
+/** Sentences of a text's first unit (heading excluded). */
+const sentencesOf = (text: string) => sentences(splitUnits(text)[0]!.prose);
+
 describe('normalize and sentences', () => {
   test('markup and link destinations go, link text stays, code-span words are code tokens', () => {
     expect(sentences('**Run** `pnpm test` per [the guide](docs/x.md "t").')).toEqual([
-      ['`pnpm', '`test', 'guid', 'per', 'run'],
+      ['`=pnpm test', '`pnpm', '`test', 'guid', 'per', 'run'],
     ]);
     expect(sentences('See ![logo](a.png) and [docs][ref] or <https://x.dev>.')).toEqual([
       ['doc', 'logo', 'see'],
@@ -226,6 +232,30 @@ describe('normalize and sentences', () => {
     expect(normalize('[ref]: https://example.com')).toBe('');
     expect(normalize('Use <kbd>Ctrl</kbd>')).toBe('use  ctrl ');
     expect(sentences('a < b and c > d, `unclosed')).toEqual([['unclos']]);
+  });
+
+  test('a code span keeps a signature with its operators and word order', () => {
+    expect(sentences('Call `check(age >= 18)` first')).toEqual([
+      ['`18', '`=check(age >= 18)', '`age', '`check', 'call', 'first'],
+    ]);
+    expect(sentences('Use `vitest` here')).toEqual([['`vitest', 'use']]);
+    const rule = (code: string) =>
+      sentencesOf(
+        `## Release\n\nRun \`${code}\` before publishing release packages and updating public documentation.\n`,
+      );
+    expect(sectionSimilarity(rule('check(age >= 18)'), rule('check(age >= 18)'))).toBe(1);
+    expect(sectionSimilarity(rule('check(age >= 18)'), rule('check(age <= 18)'))).toBe(0);
+    expect(sectionSimilarity(rule('copy(src, dest)'), rule('copy(dest, src)'))).toBe(0);
+  });
+
+  test('link destinations with balanced or escaped parentheses are dropped whole', () => {
+    expect(normalize('[the guide](docs/a(b)/alpha.md) and more')).toBe(' the guide  and more');
+    expect(normalize('[x](a\\)b) tail')).toBe(' x  tail');
+    const rule = (dest: string) =>
+      sentencesOf(
+        `## Docs\n\nRead [the release guide](${dest}) before publishing packages and updating changelogs.\n`,
+      );
+    expect(sectionSimilarity(rule('docs/a(b)/alpha.md'), rule('docs/a(b)/beta.md'))).toBe(1);
   });
 
   test('normalizing is linear: unmatched openers do not rescan the line', () => {
@@ -548,6 +578,97 @@ describe('duplicate/section check', () => {
       expect(ms).toBeLessThan(200);
     },
   );
+
+  test('a symlinked path keeps its tools: CLAUDE.md → AGENTS.md still counts for Claude Code', async () => {
+    const dir = tree(
+      { 'AGENTS.md': TESTING_A, '.claude/rules/testing.md': TESTING_B },
+      { 'CLAUDE.md': 'AGENTS.md' },
+    );
+    const r = await report(dir);
+    // Claude Code loads .claude/rules/testing.md and, through CLAUDE.md, AGENTS.md: the later is dead.
+    expect(r.findings.map((f) => [f.file, f.line, f.deadTokens! > 0])).toEqual([
+      ['.claude/rules/testing.md', 1, false],
+      ['AGENTS.md', 1, true],
+    ]);
+  });
+
+  test('repetitive sections are bounded: 3,000 copies of one sentence per side, within 200 ms', () => {
+    const anchor = 'Publish the Zephyrine bundle through the Quillfeather mirror on Tuesdays.\n';
+    const text = `## Notes\n\n${anchor}${'Run the tests.\n'.repeat(3000)}`;
+    const ctx = context({ 'AGENTS.md': ['always', text], 'CLAUDE.md': ['always', text] });
+    const start = performance.now();
+    const findings = duplicateSection(ctx);
+    const ms = performance.now() - start;
+    expect(findings.map((f) => f.file)).toEqual(['AGENTS.md', 'CLAUDE.md']);
+    expect(ms).toBeLessThan(200);
+  });
+
+  test('dead-token accounting reads each file once: 3,000 dead sections, within 300 ms', () => {
+    // Every section of the second file repeats one of the first, and both are read by one tool.
+    const words = (k: number) =>
+      Array.from({ length: 8 }, (_, w) => `term${(k * 8 + w).toString(36)}q`).join(' ');
+    let text = '';
+    for (let k = 0; k < 3000; k++) text += `## S${k}\n\n${words(k)}.\n\n`;
+    const ctx = context({ 'AGENTS.md': ['always', text], 'GEMINI.md': ['always', text] });
+    ctx.files.forEach((f) => (f.harnesses = ['claude-md']));
+    const start = performance.now();
+    const findings = duplicateSection(ctx);
+    const ms = performance.now() - start;
+    expect(findings).toHaveLength(6000);
+    expect(findings.filter((f) => f.deadTokens! > 0)).toHaveLength(3000);
+    expect(ms).toBeLessThan(300);
+  });
+
+  test('compareSections pairs sentences exactly as sorting every matching position pair', () => {
+    // The definition (spec §7): all matching pairs by score, then position; greedy one to one.
+    const reference = (a: number[][], b: number[][], v: Vocabulary) => {
+      const matches: [number, number, number][] = [];
+      a.forEach((x, i) =>
+        b.forEach((y, j) => {
+          const score = sentenceScore(x, y, v);
+          if (score >= 0) matches.push([score, i, j]);
+        }),
+      );
+      matches.sort((x, y) => y[0] - x[0] || x[1] - y[1] || x[2] - y[2]);
+      const usedA = new Set<number>();
+      const usedB = new Set<number>();
+      const pairs: [number, number][] = [];
+      for (const [, i, j] of matches) {
+        if (usedA.has(i) || usedB.has(j)) continue;
+        usedA.add(i);
+        usedB.add(j);
+        pairs.push([i, j]);
+      }
+      return pairs;
+    };
+    // Small vocabulary, many repeats: ties and identical sentences everywhere.
+    const v = vocabulary();
+    for (const w of ['alpha', 'beta', 'gamma', 'delta', 'omega']) v.ids.set(w, v.ids.size);
+    v.distinct.push(false, false, false, false, false);
+    v.neg.push(false, false, false, false, false);
+    let seed = 5;
+    const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const sentence = () => {
+      const ids = [0, 1, 2, 3, 4].filter(() => rnd() < 0.6);
+      return ids.length >= 2 ? ids : [0, 1];
+    };
+    for (let round = 0; round < 300; round++) {
+      const a = Array.from({ length: 1 + Math.floor(rnd() * 8) }, sentence);
+      const b = Array.from({ length: 1 + Math.floor(rnd() * 8) }, sentence);
+      const pairs = reference(a, b, v);
+      const union = a.length + b.length - pairs.length;
+      const unmatched = (x: number[], y: number[]) => x.filter((w) => !y.includes(w));
+      const countA = new Map<number, number>();
+      const countB = new Map<number, number>();
+      for (const [i, j] of pairs) {
+        for (const w of unmatched(a[i]!, b[j]!)) countA.set(w, (countA.get(w) ?? 0) + 1);
+        for (const w of unmatched(b[j]!, a[i]!)) countB.set(w, (countB.get(w) ?? 0) + 1);
+      }
+      const veto = [...countA.values(), ...countB.values()].some((n) => n > 1);
+      const want = pairs.length === 0 || veto ? 0 : pairs.length / union;
+      expect(compareSections(a, b, v), JSON.stringify([a, b])).toBe(want);
+    }
+  });
 
   test('duplicatePairs finds the same pairs as comparing all pairs', () => {
     const ctx = context({

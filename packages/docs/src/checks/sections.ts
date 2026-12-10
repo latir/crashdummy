@@ -2,7 +2,7 @@
  * Text functions for the duplication check (spec §7): split an agent file into units, normalize
  * them, and turn each into sentences of content words. Pure and linear in input size.
  */
-import { quotePrefix } from '../references.js';
+import { LineIndex, inlineLink, quotePrefix } from '../references.js';
 import { COMMON_WORDS } from './common-words.js';
 
 /** One comparable unit of a file: a markdown section, or a paragraph in a file with no heading. */
@@ -157,6 +157,24 @@ export function isNegation(word: string): boolean {
 /** Prefix of a token that came from a code span: literal, never stemmed, always distinctive. */
 export const CODE_TOKEN = '`';
 const CODE_MARK = '\uE000';
+/**
+ * Prefix of a code-span signature token: the whole span, operators and word order kept, so
+ * `check(age >= 18)` and `check(age <= 18)` never match. Only for spans that are more than one
+ * word. In the normalized text the span is encoded in letters and digits (each code point in
+ * base 35, joined by `z`), so sentence splitting and markup removal leave it whole.
+ */
+export const CODE_SIGNATURE = '`=';
+const SIG_MARK = '\uE001';
+
+function encodeSignature(code: string): string {
+  return SIG_MARK + [...code].map((ch) => ch.codePointAt(0)!.toString(35)).join('z');
+}
+
+function decodeSignature(encoded: string): string {
+  let out = '';
+  for (const n of encoded.slice(1).split('z')) out += String.fromCodePoint(parseInt(n, 35));
+  return out;
+}
 
 /**
  * A light English suffix stemmer, so reworded rules meet: `tests`/`test`, `failing`/`fail`,
@@ -202,11 +220,12 @@ export function isDistinctive(token: string): boolean {
  */
 export function contentWords(text: string): string[] {
   const out: string[] = [];
-  for (const m of text.matchAll(/\uE000?[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu)) {
+  for (const m of text.matchAll(/\uE001[0-9a-z]+|\uE000?[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu)) {
     const w = m[0];
     let token = tokens.get(w);
     if (token === undefined) {
-      if (w.startsWith(CODE_MARK)) token = CODE_TOKEN + w.slice(1);
+      if (w.startsWith(SIG_MARK)) token = CODE_SIGNATURE + decodeSignature(w);
+      else if (w.startsWith(CODE_MARK)) token = CODE_TOKEN + w.slice(1);
       else if (isNegation(w)) token = NEG;
       else token = w.length >= 2 && !STOPWORDS.has(w) ? stem(w) : '';
       tokens.set(w, token);
@@ -233,7 +252,7 @@ function nextOf(line: string, ch: string): Int32Array {
  */
 function inlineMarkup(line: string): string {
   if (!/[`\]<!]/.test(line)) return line;
-  const paren = nextOf(line, ')');
+  const ix = new LineIndex(line);
   const bracket = nextOf(line, ']');
   const angle = nextOf(line, '>');
   const runs = [...line.matchAll(/`+/g)].map((m) => ({ at: m.index, length: m[0].length }));
@@ -266,15 +285,21 @@ function inlineMarkup(line: string): string {
         continue;
       }
       const code = line.slice(i + length, runs[close]!.at);
-      out += ` ${code.replace(/[\p{L}\p{N}]+/gu, (w) => CODE_MARK + w)} `;
+      const signature = code.trim().replace(/\s+/g, ' ').toLowerCase();
+      const sig = /^[\p{L}\p{N}]*$/u.test(signature) ? '' : ` ${encodeSignature(signature)}`;
+      out += ` ${code.replace(/[\p{L}\p{N}]+/gu, (w) => CODE_MARK + w)}${sig} `;
       i = runs[close]!.at + length;
       run = close + 1;
       continue;
     }
     const after = line[i + 1];
     let end = -1;
-    if (c === ']' && after === '(') end = paren[i + 2] ?? -1;
-    else if (c === ']' && after === '[') end = bracket[i + 2] ?? -1;
+    if (c === ']' && after === '(') {
+      // A destination with balanced or escaped parentheses (as the reference reader parses
+      // it); otherwise the first unescaped `)`, as before.
+      end = inlineLink(ix, i + 1)?.close ?? ix.nextOf(')', i + 2);
+      if (end >= line.length) end = -1;
+    } else if (c === ']' && after === '[') end = bracket[i + 2] ?? -1;
     else if (c === '<' && after !== undefined && /[A-Za-z/!?]/.test(after)) end = angle[i + 1]!;
     else if (c === '!' && after === '[') end = i;
     if (end !== -1) {

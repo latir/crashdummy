@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { toolsOf } from '../registry.js';
-import type { AgentFile, Finding } from '../report.js';
+import { moreExpensive, type AgentFile, type Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { NEG, isDistinctive, sentences, splitUnits } from './sections.js';
 
@@ -110,33 +110,71 @@ export function sentenceScore(a: readonly number[], b: readonly number[], v: Voc
   return score >= SENTENCE_MATCH ? score : -1;
 }
 
+/** Identical sentences of a section, grouped: each group's sentence and its positions, ascending. */
+function groupSentences(xs: readonly number[][]): { sentence: readonly number[]; at: number[] }[] {
+  const byKey = new Map<string, { sentence: readonly number[]; at: number[] }>();
+  xs.forEach((x, i) => {
+    const key = x.join(',');
+    const group = byKey.get(key);
+    if (group) group.at.push(i);
+    else byKey.set(key, { sentence: x, at: [i] });
+  });
+  return [...byKey.values()];
+}
+
 /**
  * Similarity of two sections (spec §7): sentences matched one to one, best score first, then by
  * position; `m / (|A| + |B| − m)` for `m` matched pairs. It is 0 when a word goes unmatched in
  * two or more matched pairs on the same side: the same template about a different subject
  * (two `## Commands` lists for different packages).
+ *
+ * Identical sentences are scored once per pair of distinct sentences, and the greedy pairing
+ * runs over those groups, so a section that repeats one sentence a thousand times costs as much
+ * as one that says it once. The pairing is the same as sorting every matching pair of positions
+ * by score, then position: at each score, positions of A in order each take the first unused
+ * position of B among the groups that match it at that score (a group's positions are used in
+ * order, so that is the smallest head among those groups).
  */
 export function compareSections(
   a: readonly number[][],
   b: readonly number[][],
   v: Vocabulary,
 ): number {
-  const matches: [number, number, number][] = [];
-  a.forEach((x, i) =>
-    b.forEach((y, j) => {
-      const score = sentenceScore(x, y, v);
-      if (score >= 0) matches.push([score, i, j]);
+  const ga = groupSentences(a);
+  const gb = groupSentences(b);
+  // Per score, the matching group pairs: score -> group of A -> groups of B.
+  const levels = new Map<number, Map<number, number[]>>();
+  ga.forEach((x, gi) =>
+    gb.forEach((y, gj) => {
+      const score = sentenceScore(x.sentence, y.sentence, v);
+      if (score < 0) return;
+      let level = levels.get(score);
+      if (!level) levels.set(score, (level = new Map()));
+      let list = level.get(gi);
+      if (!list) level.set(gi, (list = []));
+      list.push(gj);
     }),
   );
-  matches.sort((x, y) => y[0] - x[0] || x[1] - y[1] || x[2] - y[2]);
-  const usedA = new Set<number>();
-  const usedB = new Set<number>();
+  const usedA = new Uint8Array(a.length);
+  const head = new Int32Array(gb.length); // next unused position in each group of B
   const pairs: [number, number][] = [];
-  for (const [, i, j] of matches) {
-    if (usedA.has(i) || usedB.has(j)) continue;
-    usedA.add(i);
-    usedB.add(j);
-    pairs.push([i, j]);
+  for (const score of [...levels.keys()].sort((x, y) => y - x)) {
+    const level = levels.get(score)!;
+    const positions: [number, number][] = [];
+    for (const gi of level.keys()) for (const i of ga[gi]!.at) positions.push([i, gi]);
+    positions.sort((x, y) => x[0] - y[0]);
+    for (const [i, gi] of positions) {
+      if (usedA[i]) continue;
+      let best = -1;
+      for (const gj of level.get(gi)!) {
+        const at = gb[gj]!.at;
+        if (head[gj]! < at.length && (best === -1 || at[head[gj]!]! < gb[best]!.at[head[best]!]!))
+          best = gj;
+      }
+      if (best === -1) continue;
+      usedA[i] = 1;
+      pairs.push([i, gb[best]!.at[head[best]!++]!]);
+    }
   }
   const m = pairs.length;
   const union = a.length + b.length - m;
@@ -174,23 +212,42 @@ function byPath(a: AgentFile, b: AgentFile): number {
 }
 
 /**
- * The sections of the run's agent files, numbered in path, then line order, whatever order the
- * files came in. Paths that resolve to the same real file (a symlink) are one file: only the
- * first by path is read.
+ * The run's agent files, one per real file, sorted by path. Paths that resolve to the same real
+ * file (a symlink) are one file: the first by path stands for it, with the harnesses of all its
+ * paths and the most expensive of their loads, so every tool that reads it through any path
+ * counts (spec §7).
  */
-export function sectionsOf(ctx: CheckContext): Section[] {
-  const vocab = vocabulary();
-  const out: Section[] = [];
-  const seen = new Set<string>();
-  [...ctx.files].sort(byPath).forEach((file, fileIndex) => {
+export function realFiles(ctx: CheckContext): AgentFile[] {
+  const byReal = new Map<string, AgentFile>();
+  for (const file of [...ctx.files].sort(byPath)) {
     let real = file.path;
     try {
       real = realpathSync(join(ctx.root, file.path));
     } catch {
       // not on disk (a virtual context): the path stands for itself
     }
-    if (seen.has(real)) return;
-    seen.add(real);
+    const kept = byReal.get(real);
+    if (!kept) {
+      byReal.set(real, file);
+      continue;
+    }
+    byReal.set(real, {
+      ...kept,
+      harnesses: [...new Set([...kept.harnesses, ...file.harnesses])].sort(),
+      load: moreExpensive(kept.load, file.load),
+    });
+  }
+  return [...byReal.values()];
+}
+
+/**
+ * The sections of the run's agent files (one per real file, {@link realFiles}), numbered in path,
+ * then line order, whatever order the files came in.
+ */
+export function sectionsOf(ctx: CheckContext): Section[] {
+  const vocab = vocabulary();
+  const out: Section[] = [];
+  realFiles(ctx).forEach((file, fileIndex) => {
     const text = ctx.read(file.path);
     if (text.includes('\0')) return; // binary: nothing to compare
     for (const unit of splitUnits(text)) {
@@ -303,18 +360,25 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   return pairs;
 }
 
-/** Characters (code points) of lines `from`..`to` (1-based), line terminators included. */
-function rangeChars(text: string, from: number, to: number): number {
-  const lines = text.split(/(?<=\n)/);
+/**
+ * Code points before each line of a text (1-based lines, line terminators included), with the
+ * total as the last entry: built once per file, so a section's characters are one subtraction.
+ */
+export function lineOffsets(text: string): Int32Array {
+  const starts = [0];
   let chars = 0;
-  for (let i = from - 1; i < to && i < lines.length; i++) for (const _ of lines[i]!) chars++;
-  return chars;
+  for (const ch of text) {
+    chars++;
+    if (ch === '\n') starts.push(chars);
+  }
+  if (starts.at(-1) !== chars) starts.push(chars);
+  return Int32Array.from(starts);
 }
 
-function codePoints(text: string): number {
-  let chars = 0;
-  for (const _ of text) chars++;
-  return chars;
+/** Characters (code points) of lines `from`..`to` (1-based), line terminators included. */
+function rangeChars(offsets: Int32Array, from: number, to: number): number {
+  const last = offsets.length - 1;
+  return offsets[Math.min(to, last)]! - offsets[Math.min(from - 1, last)]!;
 }
 
 export const duplicateSection: Check = (ctx) => {
@@ -358,15 +422,19 @@ export const duplicateSection: Check = (ctx) => {
   }
 
   const findings: Finding[] = [];
+  const offsetsOf = new Map<string, Int32Array>();
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const s = sections[id]!;
     const related = sections[Math.min(...copies.get(id)!)]!;
     let deadTokens = 0;
     if (dead.has(id)) {
-      const text = ctx.read(s.file.path);
-      const total = codePoints(text);
+      let offsets = offsetsOf.get(s.file.path);
+      if (!offsets) offsetsOf.set(s.file.path, (offsets = lineOffsets(ctx.read(s.file.path))));
+      const total = offsets.at(-1)!;
       deadTokens =
-        total === 0 ? 0 : Math.round((s.file.tokens * rangeChars(text, s.line, s.endLine)) / total);
+        total === 0
+          ? 0
+          : Math.round((s.file.tokens * rangeChars(offsets, s.line, s.endLine)) / total);
     }
     const name = s.heading ? `The "${s.heading}" section` : 'This section';
     findings.push({
