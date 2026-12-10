@@ -5,7 +5,7 @@ import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, type GitRunner } from './discover.js';
 import { checks } from './checks/index.js';
 import type { CheckContext } from './checks/context.js';
-import { buildReport } from './report.js';
+import { buildReport, type Finding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
@@ -55,6 +55,31 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 }
 
+/** Run every check once over the discovered files; findings sorted by file, line, rule (spec §2). */
+function runChecks(root: string, files: CheckContext['files']): Finding[] {
+  const texts = new Map<string, string>();
+  const ctx: CheckContext = {
+    root,
+    files,
+    read(path) {
+      let text = texts.get(path);
+      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
+      return text;
+    },
+  };
+  const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
+  return checks
+    .flatMap((check) => check(ctx))
+    .sort(
+      (a, b) =>
+        cmp(a.file, b.file) ||
+        cmp(a.line ?? 0, b.line ?? 0) ||
+        cmp(a.rule, b.rule) ||
+        cmp(a.ref ?? '', b.ref ?? '') ||
+        cmp(a.message, b.message),
+    );
+}
+
 function dispatch(argv: readonly string[], io: Io): number {
   let parsed;
   try {
@@ -101,19 +126,4 @@ function dispatch(argv: readonly string[], io: Io): number {
   const report = buildReport(root, files, runChecks(abs, files));
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
-}
-
-/** Run every check once over the discovered files, with one shared, cached reader. */
-function runChecks(root: string, files: CheckContext['files']) {
-  const texts = new Map<string, string>();
-  const ctx: CheckContext = {
-    root,
-    files: [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
-    read(path) {
-      let text = texts.get(path);
-      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
-      return text;
-    },
-  };
-  return checks.flatMap((check) => check(ctx));
 }
