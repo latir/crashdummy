@@ -45,3 +45,7 @@ test.skip('adds', () => {
 ## Files that do not parse
 
 A file with a syntax error cannot be compared, and an empty list of tests must never look like "every test was removed". It gets `integrity/unparseable` instead: a gate with `onParseError: "fail"` (the default), a warning with `"warn"` (for per-edit hooks). If only the old version fails to parse, the file is treated as new and a note is added.
+
+## Rewritten and renamed in place
+
+A test that was renamed and rewritten has neither the same name nor the same body, so it would look removed. If it sits in the same place, between the same two tests that did not change, in the same suite, and it calls mostly the same functions as the test that was there (at least a third in common, and either a shared word in the title or three or more calls in common), it is taken to be that test. That only stops it counting as removed: a match by place is a guess, so the assertion and matcher checks do not compare the two. A test that is deleted and replaced there by something unrelated is still a removal.

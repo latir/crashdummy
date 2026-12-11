@@ -34,16 +34,19 @@ Besides `expect(...)`, `assert.*` and `t.assert.*`:
 
 - `expect` taken from the test context, as in vitest's `it('x', ({ expect }) => { ... })`.
 - `expectTypeOf(...)` type assertions (`toEqualTypeOf`, `toMatchTypeOf` and the rest).
+- `expect.element(...)` (vitest browser mode), `sinon.assert.*`, supertest's `.expect(status)` on a request chain, and the assertions a runner puts on the test's own argument (`t.is`, `t.deepEqual`, `t.true` in ava and tap). They count as assertions without being scored for strength.
+
+A test whose title says that nothing going wrong is the point (`does not throw`, `renders without throwing`, `handles it gracefully`, `is safe`, `is a no-op`) is a smoke test on purpose and is not reported by `oracle/no-assertion`.
 
 The context is the first parameter of a `test(...)` callback and the second of a `test.for(table)(...)` callback. The parameters of a `test.each(table)(...)` callback are the table's data, not the context. If one named callback is registered in several forms, a parameter that is the context in any of them counts.
 
 ## What `oracle/weak-matcher` leaves alone
 
-It reports a test only when none of its assertions checks what a value is. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
+It reports a test only when none of its assertions checks what a value is. Looking up one specific thing on a page (`screen.getByText('x')`, `wrapper.find('select')`, `el.querySelector('[data-x]')`, an attribute read) and asking whether it was found is the check, so that is not reported either. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
 
 ## What `oracle/interaction-only` leaves alone
 
-Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)`, `toHaveBeenCalledOnce()` and their aliases. A test that asserts `not.toHaveBeenCalled()` is checking that nothing was sent. That is the behaviour, so it is not reported. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported either.
+It reports a test only when it stores the result of a call and never reads it again: the code under test was called, its result was ignored, and the only checks are calls. A result that is used (`const cleanup = build(); await cleanup(); expect(stop).toHaveBeenCalledTimes(1)`) means the code is being driven, and the call count is the behaviour. Only "was it called" and "how many times" count as an interaction check: `toHaveBeenCalled()`, `toHaveBeenCalledTimes(n)`, `toHaveBeenCalledOnce()` and their aliases. A test that asserts `not.toHaveBeenCalled()` is checking that nothing was sent. That is the behaviour, so it is not reported. A test that pins the arguments (`toHaveBeenCalledWith(...)`, `toHaveBeenCalledExactlyOnceWith(...)`) is checking what the code handed to a logger, a sender or an exit function, which is its output. It is not reported either.
 
 ## What it does not do
 

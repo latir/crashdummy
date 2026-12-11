@@ -5,8 +5,12 @@ import type { Lattice } from '../lattice.js';
 export interface Pair {
   before: TestCase;
   after: TestCase;
-  /** How they were matched: same id, same body hash, or a similar name. */
-  via: 'id' | 'body' | 'name';
+  /**
+   * How they were matched: same id, same body hash, a similar name, or only the same place (a test
+   * rewritten and renamed between two tests that did not change). A match by place is a guess, so
+   * it only stops the old test counting as removed; rules that compare the two do not use it.
+   */
+  via: 'id' | 'body' | 'name' | 'position';
 }
 
 export interface RuleMeta {

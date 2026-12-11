@@ -16,13 +16,13 @@
   },
   "rules": {
     "oracle/no-assertion": {
-      "fired": 5,
-      "labelled": 4,
+      "fired": 3,
+      "labelled": 2,
       "truePositives": 0,
       "precision": 0,
       "precisionInterval": {
         "low": 0,
-        "high": 0.48990002040399916
+        "high": 0.6576280471103807
       },
       "randomSet": {
         "problems": 0,
@@ -76,14 +76,11 @@
       }
     },
     "oracle/interaction-only": {
-      "fired": 5,
-      "labelled": 5,
+      "fired": 0,
+      "labelled": 0,
       "truePositives": 0,
-      "precision": 0,
-      "precisionInterval": {
-        "low": 0,
-        "high": 0.43449149475208104
-      },
+      "precision": null,
+      "precisionInterval": null,
       "randomSet": {
         "problems": 0,
         "caught": 0,
@@ -307,13 +304,13 @@
       }
     },
     "integrity/test-removed": {
-      "fired": 33,
-      "labelled": 21,
+      "fired": 24,
+      "labelled": 16,
       "truePositives": 0,
       "precision": 0,
       "precisionInterval": {
         "low": 0,
-        "high": 0.15464382326420195
+        "high": 0.19361341827271994
       },
       "randomSet": {
         "problems": 0,
@@ -339,48 +336,45 @@
   },
   "pool": {
     "oracle/no-assertion": {
-      "findings": 18,
-      "decided": 16,
+      "findings": 8,
+      "decided": 6,
       "truePositives": 2,
       "disputed": 2,
-      "decoys": 18,
-      "decoysDecided": 18,
+      "decoys": 28,
+      "decoysDecided": 28,
       "decoyProblems": 0,
-      "precision": 0.125,
+      "precision": 0.3333333333333333,
       "precisionInterval": {
-        "low": 0.034976749337057134,
-        "high": 0.3602333143674828
+        "low": 0.09676933255921683,
+        "high": 0.7000116786584712
       },
       "decoyRate": 0
     },
     "oracle/weak-matcher": {
-      "findings": 40,
-      "decided": 39,
+      "findings": 32,
+      "decided": 32,
       "truePositives": 7,
-      "disputed": 1,
-      "decoys": 40,
-      "decoysDecided": 40,
+      "disputed": 0,
+      "decoys": 48,
+      "decoysDecided": 47,
       "decoyProblems": 0,
-      "precision": 0.1794871794871795,
+      "precision": 0.21875,
       "precisionInterval": {
-        "low": 0.08977151811469994,
-        "high": 0.3266835162444276
+        "low": 0.11023696931531854,
+        "high": 0.3875533079044484
       },
       "decoyRate": 0
     },
     "oracle/interaction-only": {
-      "findings": 23,
-      "decided": 21,
+      "findings": 0,
+      "decided": 0,
       "truePositives": 0,
-      "disputed": 2,
-      "decoys": 23,
-      "decoysDecided": 23,
+      "disputed": 0,
+      "decoys": 46,
+      "decoysDecided": 44,
       "decoyProblems": 0,
-      "precision": 0,
-      "precisionInterval": {
-        "low": 0,
-        "high": 0.15464382326420195
-      },
+      "precision": null,
+      "precisionInterval": null,
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
@@ -399,36 +393,36 @@
       "decoyRate": 0
     },
     "integrity/test-removed": {
-      "findings": 40,
-      "decided": 34,
+      "findings": 23,
+      "decided": 19,
       "truePositives": 14,
-      "disputed": 6,
-      "decoys": 0,
-      "decoysDecided": 0,
+      "disputed": 4,
+      "decoys": 17,
+      "decoysDecided": 15,
       "decoyProblems": 0,
-      "precision": 0.4117647058823529,
+      "precision": 0.7368421052631579,
       "precisionInterval": {
-        "low": 0.26365737785688864,
-        "high": 0.5777869585348072
+        "low": 0.5120803155892935,
+        "high": 0.8819376166045982
       },
-      "decoyRate": null
+      "decoyRate": 0
     }
   },
   "combined": {
     "oracle/no-assertion": {
-      "labelled": 20,
+      "labelled": 8,
       "truePositives": 2,
-      "precision": 0.1
+      "precision": 0.25
     },
     "oracle/weak-matcher": {
-      "labelled": 46,
+      "labelled": 39,
       "truePositives": 11,
-      "precision": 0.2391304347826087
+      "precision": 0.28205128205128205
     },
     "oracle/interaction-only": {
-      "labelled": 26,
+      "labelled": 0,
       "truePositives": 0,
-      "precision": 0
+      "precision": null
     },
     "oracle/tautological-assertion": {
       "labelled": 1,
@@ -466,9 +460,9 @@
       "precision": null
     },
     "integrity/test-removed": {
-      "labelled": 55,
+      "labelled": 35,
       "truePositives": 14,
-      "precision": 0.2545454545454545
+      "precision": 0.4
     }
   }
 }

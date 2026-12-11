@@ -1,15 +1,15 @@
 {
   "oracle/no-assertion": {
     "default": "off",
-    "reason": "precision 10% is below 90%"
+    "reason": "only 8 labelled findings, need 20"
   },
   "oracle/weak-matcher": {
     "default": "off",
-    "reason": "precision 24% is below 90%"
+    "reason": "precision 28% is below 90%"
   },
   "oracle/interaction-only": {
     "default": "off",
-    "reason": "precision 0% is below 90%"
+    "reason": "only 0 labelled findings, need 20"
   },
   "oracle/tautological-assertion": {
     "default": "off",
@@ -41,6 +41,6 @@
   },
   "integrity/test-removed": {
     "default": "off",
-    "reason": "precision 25% is below 90%"
+    "reason": "precision 40% is below 90%"
   }
 }
