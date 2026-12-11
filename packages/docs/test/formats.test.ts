@@ -298,3 +298,39 @@ describe('the json schema is documented in the package README', () => {
     for (const key of keys) expect(schema, key).toMatch(new RegExp(`\\b${key}\\??:`));
   });
 });
+
+// Copilot round 2 on PR #35: labelling shared dead lines compared every pair of findings in a
+// file: quadratic. Asserted as growth (time at 4n against n, best of 3), never as milliseconds:
+// a quadratic grows about 16x; n log n stays well under 8x.
+describe('formatting scales with the number of findings', () => {
+  const N = 2000;
+
+  function growth(make: (n: number) => DocsReport, format: 'pretty' | 'agent'): number {
+    const best = (r: DocsReport) => {
+      let min = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const t = performance.now();
+        formatReport(r, format);
+        min = Math.min(min, performance.now() - t);
+      }
+      return min;
+    };
+    const small = make(N);
+    const large = make(4 * N);
+    best(small); // warm up
+    return best(large) / Math.max(best(small), 0.05);
+  }
+
+  /** n findings with dead tokens in one file, each on its own line. */
+  const oneFile = (n: number) =>
+    report(
+      Array.from({ length: n }, (_, i) =>
+        finding({ file: 'AGENTS.md', line: i + 1, ref: `x/${i}`, deadTokens: 1 }),
+      ),
+    );
+
+  test('shared dead lines are counted without comparing every pair', () => {
+    expect(growth(oneFile, 'pretty')).toBeLessThan(8);
+    expect(growth(oneFile, 'agent')).toBeLessThan(8);
+  });
+});
