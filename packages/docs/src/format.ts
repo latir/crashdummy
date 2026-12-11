@@ -29,11 +29,17 @@ const span = (f: Finding): readonly [number, number] | undefined =>
 const sharedNote = (shared: number) =>
   shared === 0 ? '' : `shared with ${plural(shared, 'other finding')}`;
 
+/** Counts comparisons, so tests can assert the work grows n log n, not n² (never time). */
+export interface Work {
+  steps: number;
+}
+
 /** The number of entries of a sorted array that are at most `x` (an upper bound). */
-function countAtMost(sorted: readonly number[], x: number): number {
+function countAtMost(sorted: readonly number[], x: number, work?: Work): number {
   let lo = 0;
   let hi = sorted.length;
   while (lo < hi) {
+    if (work) work.steps++;
     const mid = (lo + hi) >>> 1;
     if (sorted[mid]! <= x) lo = mid + 1;
     else hi = mid;
@@ -47,7 +53,7 @@ function countAtMost(sorted: readonly number[], x: number): number {
  * O(n log n) per file: the findings that overlap `[s, e]` are those starting at or before `e`,
  * less those ending before `s` (which all start before `s` too), less itself.
  */
-function sharedCounts(findings: readonly Finding[]): Map<Finding, number> {
+export function sharedCounts(findings: readonly Finding[], work?: Work): Map<Finding, number> {
   const byFile = new Map<string, { f: Finding; s: readonly [number, number] }[]>();
   for (const f of findings) {
     const s = span(f);
@@ -62,7 +68,7 @@ function sharedCounts(findings: readonly Finding[]): Map<Finding, number> {
     const starts = list.map(({ s }) => s[0]).sort((a, b) => a - b);
     const ends = list.map(({ s }) => s[1]).sort((a, b) => a - b);
     for (const { f, s } of list) {
-      const n = countAtMost(starts, s[1]) - countAtMost(ends, s[0] - 1) - 1;
+      const n = countAtMost(starts, s[1], work) - countAtMost(ends, s[0] - 1, work) - 1;
       if (n > 0) out.set(f, n);
     }
   }

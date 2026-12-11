@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { stableJson } from '@crashdummy/shared';
 import { describe, expect, test } from 'vitest';
-import { formatReport, REPORT_FORMATS } from '../src/format.js';
+import { formatReport, REPORT_FORMATS, sharedCounts, type Work } from '../src/format.js';
 import { run } from '../src/main.js';
 import { buildReport, type AgentFile, type DocsReport, type Finding } from '../src/report.js';
 import { fixtureNames, materialize } from './helpers/fixtures.js';
@@ -301,38 +301,24 @@ describe('the json schema is documented in the package README', () => {
 
 // Copilot round 2 on PR #35: labelling shared dead lines compared every pair of findings in a
 // file, and folding findings into a removed section scanned the whole report per section. Both
-// were quadratic. Asserted as growth (time at 4n against n, best of 3), never as milliseconds:
-// a quadratic grows about 16x; n log n stays well under 8x.
+// were quadratic. Asserted as deterministic work counts at n and 4n, never as time: linear or
+// n log n work grows about 4x to 5x; quadratic work grows 16x.
 describe('formatting scales with the number of findings', () => {
-  const N = 2000;
-
-  function growth(make: (n: number) => DocsReport, format: 'pretty' | 'agent'): number {
-    const best = (r: DocsReport) => {
-      let min = Infinity;
-      for (let i = 0; i < 3; i++) {
-        const t = performance.now();
-        formatReport(r, format);
-        min = Math.min(min, performance.now() - t);
-      }
-      return min;
-    };
-    const small = make(N);
-    const large = make(4 * N);
-    best(small); // warm up
-    return best(large) / Math.max(best(small), 0.05);
-  }
-
-  /** n findings with dead tokens in one file, each on its own line. */
+  /** n findings with dead tokens in one file, overlapping in threes. */
   const oneFile = (n: number) =>
-    report(
-      Array.from({ length: n }, (_, i) =>
-        finding({ file: 'AGENTS.md', line: i + 1, ref: `x/${i}`, deadTokens: 1 }),
-      ),
+    Array.from({ length: n }, (_, i) =>
+      finding({ file: 'AGENTS.md', line: Math.floor(i / 3) + 1, ref: `x/${i}`, deadTokens: 1 }),
     );
 
   test('shared dead lines are counted without comparing every pair', () => {
-    expect(growth(oneFile, 'pretty')).toBeLessThan(8);
-    expect(growth(oneFile, 'agent')).toBeLessThan(8);
+    const shared = sharedCounts(oneFile(6));
+    expect([...shared.values()]).toEqual([2, 2, 2, 2, 2, 2]);
+    const steps = (n: number) => {
+      const work: Work = { steps: 0 };
+      sharedCounts(oneFile(n), work);
+      return work.steps;
+    };
+    expect(steps(4000) / steps(1000)).toBeLessThan(6);
   });
 
   /**
