@@ -1,6 +1,6 @@
 # mixed-harness
 
-One of every discovery format. Nothing is stale or duplicated, so this fixture tests discovery and load type only.
+One of every discovery format. Nothing is stale or duplicated, so this fixture tests discovery, load types, sizes and token totals.
 
 | File | Format | Load |
 | --- | --- | --- |
@@ -19,19 +19,29 @@ The skill counts twice. Its frontmatter `description` is always loaded: it is re
 
 ## Expected
 
+Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, an estimate (spec §5). Totals: always-loaded 114 = `always.mdc` 27 + Copilot 17 + `AGENTS.md` 37 + `CLAUDE.md` 19 + the skill's description 14. Conditional 54 = `ts-files.mdc` 27 + `packages/api/AGENTS.md` 27. On-demand 47 = the skill body (41 − 14 = 27) + `checklist.md` 20.
+
 ```json
 {
   "files": [
-    { "path": ".claude/skills/release/SKILL.md", "load": "on-demand" },
-    { "path": ".claude/skills/release/reference/checklist.md", "load": "on-demand" },
-    { "path": ".cursor/rules/always.mdc", "load": "always" },
-    { "path": ".cursor/rules/ts-files.mdc", "load": "conditional" },
-    { "path": ".github/copilot-instructions.md", "load": "always" },
-    { "path": "AGENTS.md", "load": "always" },
-    { "path": "CLAUDE.md", "load": "always" },
-    { "path": "packages/api/AGENTS.md", "load": "conditional" }
+    {
+      "path": ".claude/skills/release/SKILL.md",
+      "load": "on-demand",
+      "bytes": 164,
+      "tokens": 41,
+      "descriptionTokens": 14,
+      "descriptionLoad": "always"
+    },
+    { "path": ".claude/skills/release/reference/checklist.md", "load": "on-demand", "bytes": 79, "tokens": 20 },
+    { "path": ".cursor/rules/always.mdc", "load": "always", "bytes": 107, "tokens": 27 },
+    { "path": ".cursor/rules/ts-files.mdc", "load": "conditional", "bytes": 105, "tokens": 27 },
+    { "path": ".github/copilot-instructions.md", "load": "always", "bytes": 65, "tokens": 17 },
+    { "path": "AGENTS.md", "load": "always", "bytes": 145, "tokens": 37 },
+    { "path": "CLAUDE.md", "load": "always", "bytes": 76, "tokens": 19 },
+    { "path": "packages/api/AGENTS.md", "load": "conditional", "bytes": 107, "tokens": 27 }
   ],
   "findings": [],
+  "totals": { "alwaysLoadedTokens": 114, "conditionalTokens": 54, "onDemandTokens": 47 },
   "score": 100
 }
 ```

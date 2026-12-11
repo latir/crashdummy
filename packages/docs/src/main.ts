@@ -28,6 +28,8 @@ Options
   --format <pretty|agent|json>     output format (default pretty)
   --help, --version
 
+Token counts are estimates: characters / 4 (~ in pretty and agent output).
+
 Exit codes: 0 report printed, 3 tool error.
 `;
 

@@ -92,7 +92,18 @@ describe.each(NAMES)('fixture %s', (name) => {
     expect(code).toBe(0);
     const report = JSON.parse(out) as DocsReport;
     expect(report.version).toBe(1);
-    expect(report.files.map((f) => ({ path: f.path, load: f.load }))).toEqual(expected.files);
+    // Paths and load types always; sizes and skill description fields when the block gives them.
+    expect(
+      report.files.map((f, i) => {
+        const want = expected.files[i] ?? { path: '', load: 'always' };
+        const keys = Object.keys(want) as (keyof typeof want)[];
+        return Object.fromEntries(keys.map((k) => [k, f[k]]));
+      }),
+    ).toEqual(expected.files);
+    if (expected.totals) {
+      const { alwaysLoadedTokens, conditionalTokens, onDemandTokens } = report.totals;
+      expect({ alwaysLoadedTokens, conditionalTokens, onDemandTokens }).toEqual(expected.totals);
+    }
     // Findings of the checks that exist so far; each check ticket adds its rules here.
     const rules = new Set(CHECKED_RULES);
     expect(
@@ -108,6 +119,14 @@ test('expected blocks agree with the fixtures they describe', () => {
   expect(readExpected('empty')).toEqual({ files: [], findings: [], score: null });
   expect(readExpected('clean').findings).toEqual([]);
   expect(readExpected('mixed-harness').findings).toEqual([]);
+  // The inventory fixture (CD-29): every file has a size, and the totals are given.
+  const mixed = readExpected('mixed-harness');
+  expect(mixed.files.every((f) => f.bytes !== undefined && f.tokens !== undefined)).toBe(true);
+  expect(mixed.totals).toEqual({
+    alwaysLoadedTokens: 114,
+    conditionalTokens: 54,
+    onDemandTokens: 47,
+  });
   expect(
     readExpected('mixed-harness')
       .files.filter((f) => f.load === 'conditional')
