@@ -137,8 +137,36 @@ describe('agent', () => {
   test('copies read by different tools: keep one copy, one line for the pair', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('duplicated'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
-      'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; different agent tools read each, so keep one copy and point the other tool at it.',
+      'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; keep one copy and reference it from the other file.',
     ]);
+  });
+
+  // Copilot on PR #35: no dead tokens does not mean different tools. A root CLAUDE.md and a
+  // nested, conditional packages/api/CLAUDE.md are both read by Claude Code.
+  test('copies one tool reads, one conditional: no claim about different tools', () => {
+    const files = [
+      file({ path: 'CLAUDE.md', harnesses: ['claude-md'] }),
+      file({ path: 'packages/api/CLAUDE.md', harnesses: ['claude-md'], load: 'conditional' }),
+    ];
+    const dup = (at: string, other: string): Finding =>
+      finding({
+        rule: 'duplicate/section',
+        file: at,
+        line: 1,
+        message: `The "Testing" section repeats ${other}:1.`,
+        related: { file: other, line: 1 },
+      });
+    const out = formatReport(
+      report(
+        [dup('CLAUDE.md', 'packages/api/CLAUDE.md'), dup('packages/api/CLAUDE.md', 'CLAUDE.md')],
+        files,
+      ),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'The "Testing" section in CLAUDE.md:1 repeats packages/api/CLAUDE.md:1; keep one copy and reference it from the other file.',
+    ]);
+    expect(out).not.toMatch(/different agent tools|other tool/);
   });
 
   test('at most 25 lines; the last says how many were cut', () => {

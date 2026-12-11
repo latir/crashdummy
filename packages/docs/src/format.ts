@@ -114,8 +114,10 @@ function asFix(f: Finding): string {
     if (f.deadTokens) {
       return `Remove the duplicate ${name} from ${location(f)}${dead}; it repeats ${other}.`;
     }
+    // Not dead says only that no tool pays for this copy twice: different tools may read each,
+    // or one copy may be conditional (a nested CLAUDE.md). So the advice names neither.
     const the = heading === undefined ? 'A section' : `The ${name}`;
-    return `${the} in ${location(f)} repeats ${other}; different agent tools read each, so keep one copy and point the other tool at it.`;
+    return `${the} in ${location(f)} repeats ${other}; keep one copy and reference it from the other file.`;
   }
   if (f.rule.startsWith('stale/') && f.ref !== undefined) {
     return `Fix or remove \`${f.ref}\` at ${location(f)}${dead}: ${f.message}`;
