@@ -22,7 +22,9 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+      - run: pnpm test
       # The labelled dogfood set (crashdummy-docs, spec §11 row 2): pinned commits of real repos.
+      # A step of its own, so parsing seven large repos never runs beside the unit suite.
       - uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/crashdummy-dogfood
@@ -31,7 +33,8 @@ jobs:
         run: node packages/docs/test/dogfood/fetch.mjs
         env:
           CRASHDUMMY_DOGFOOD_DIR: ${{ runner.temp }}/crashdummy-dogfood
-      - run: pnpm test
+      - name: Dogfood test
+        run: pnpm test:dogfood
         env:
           CRASHDUMMY_DOGFOOD_DIR: ${{ runner.temp }}/crashdummy-dogfood
       # crashdummy-docs speed budget (spec §11 row 5): median under 300 ms, node startup included.
