@@ -90,7 +90,7 @@ Each entry also names its **agent tool** (`tool`, §7): `agents-md` (the AGENTS.
 
 Frontmatter booleans also accept quoted `"true"`/`"false"` in any case, so a load is never understated.
 
-Provisional entries set `provisional: true` on the files they match. Their docs could not be read from this environment (the Cursor and Windsurf docs now redirect to other sites). CD-34 confirms or corrects them against real repos.
+Provisional entries set `provisional: true` on the files they match. Their docs could not be read from this environment (the Cursor and Windsurf docs now redirect to other sites). CD-34 could not confirm them either: cursor.com, docs.cursor.com and docs.windsurf.com were not reachable from its environment, so the entries stay provisional (see [dogfood-results.md](dogfood-results.md#registry)).
 
 ### Followed references
 
@@ -289,6 +289,7 @@ Same conventions as crashdummy:
 - **Never writes.** No file is created, changed or deleted under the report root or anywhere else ([ADR 0001](adr/0001-report-only.md)).
 - **No network, no LLM.**
 - **Speed:** under 300 ms for the largest dogfood repo, including Node startup, built bundle.
+  - **Measured (CD-34).** Met by the bench (`bench/docs.mjs`: a repo with 10 agent files, and this repo, about 100 ms each). **Not met** on the large dogfood monorepos (8,500 to 50,000 files: 0.4 to 2.5 s), where walking the tree and reading every JS/TS file for `stale/missing-symbol` dominate. Open for a decision: scope the budget to the bench, or make the symbol search faster or opt-in on large trees ([dogfood-results.md](dogfood-results.md#speed)).
 - **Dependencies:** at most 5 production dependencies (CI `check:deps`). `oxc-parser` is the first, added with CD-26/CD-31.
 - **Separation:** no dependency on the crashdummy tests product ([ADR 0004](adr/0004-separate-product-shared-core.md)).
 
@@ -305,6 +306,8 @@ Same conventions as crashdummy:
 
 Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not measured in v0.
 
+Row 2 runs as `packages/docs/test/dogfood.test.ts` over checkouts fetched by `packages/docs/test/dogfood/fetch.mjs` (skipped locally without them, required in CI). Row 5 runs as `node bench/docs.mjs` in CI. Results of the first dogfood round: [dogfood-results.md](dogfood-results.md).
+
 ## 12. Delivery
 
 - **One PR per ticket.** Each PR's first commit is its plan, `docs/crashdummy-docs/plans/CD-xx.md` (files that change, order of work, risks, proof), followed by the implementation on the same branch. The plan is reviewed with the code.
@@ -320,7 +323,7 @@ Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not m
 
 ## 14. Concerns
 
-1. **Cursor and Windsurf rules are unverified.** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34.
+1. **Cursor and Windsurf rules are unverified.** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34. CD-34 could not reach those docs either; they stay provisional until someone reads them.
 2. **AGENTS.md means different things to different harnesses.** Claude Code skips AGENTS.md when a CLAUDE.md exists; Copilot uses the nearest one. Most-expensive-wins overstates cost for a team that uses only Claude Code. Accepted: the tool must never understate, and `harnesses` shows the reason.
 3. **Gemini CLI's docs contradict each other** on when nested GEMINI.md files load (just-in-time vs. scanned at start). We treat them as conditional.
 4. **Token estimates are rough.** `chars / 4` is off for code-heavy or non-English text. Every format says it is an estimate.
