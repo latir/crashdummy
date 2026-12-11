@@ -227,3 +227,63 @@ describe('coreDefaults', () => {
     ).toEqual({ 'a/x': 'on', 'a/y': 'off' });
   });
 });
+
+describe('pool evidence', () => {
+  const it2 = (id, kind, rule = 'a/x') => ({ id, kind, rule });
+  const labels = (rows) =>
+    Object.fromEntries(
+      ['opus', 'sonnet', 'haiku'].map((m, i) => [
+        m,
+        new Map(Object.entries(rows).map(([id, v]) => [id, v[i]])),
+      ]),
+    );
+
+  it('counts only unanimous answers, and keeps the disputed ones apart', async () => {
+    const { measurePool } = await import('./measure.mjs');
+    const items = [
+      it2('f1', 'finding'),
+      it2('f2', 'finding'),
+      it2('f3', 'finding'),
+      it2('d1', 'decoy'),
+      it2('d2', 'decoy'),
+    ];
+    const r = measurePool(
+      items,
+      labels({
+        f1: ['yes', 'yes', 'yes'],
+        f2: ['no', 'no', 'no'],
+        f3: ['yes', 'no', 'yes'],
+        d1: ['no', 'no', 'no'],
+        d2: ['yes', 'yes', 'yes'],
+      }),
+    )['a/x'];
+    expect(r).toMatchObject({
+      findings: 3,
+      decided: 2,
+      truePositives: 1,
+      disputed: 1,
+      decoys: 2,
+      decoysDecided: 2,
+      decoyProblems: 1,
+    });
+    expect(r.precision).toBe(0.5);
+    expect(r.decoyRate).toBe(0.5);
+  });
+
+  it('a missing label file leaves everything disputed, not decided', async () => {
+    const { measurePool } = await import('./measure.mjs');
+    const r = measurePool([it2('f1', 'finding')], { opus: new Map([['f1', 'yes']]) })['a/x'];
+    expect(r.decided).toBe(0);
+    expect(r.disputed).toBe(1);
+  });
+
+  it('adds pool evidence to the corpus evidence, so a rule can reach the bar', async () => {
+    const { combine, defaultsFrom } = await import('./measure.mjs');
+    const rules = { 'a/x': { labelled: 8, truePositives: 8, precision: 1 } };
+    const pool = { 'a/x': { decided: 14, truePositives: 13 } };
+    const combined = combine(rules, pool);
+    expect(combined['a/x']).toMatchObject({ labelled: 22, truePositives: 21 });
+    expect(defaultsFrom(combined)['a/x'].default).toBe('on');
+    expect(defaultsFrom(combine(rules, undefined))['a/x'].default).toBe('off');
+  });
+});
