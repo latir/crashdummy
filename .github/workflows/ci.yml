@@ -22,7 +22,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+      # The labelled dogfood set (crashdummy-docs, spec §11 row 2): pinned commits of real repos.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/crashdummy-dogfood
+          key: dogfood-${{ hashFiles('packages/docs/test/dogfood/verdicts.json') }}
+      - name: Fetch dogfood repos
+        run: node packages/docs/test/dogfood/fetch.mjs
+        env:
+          CRASHDUMMY_DOGFOOD_DIR: ${{ runner.temp }}/crashdummy-dogfood
       - run: pnpm test
+        env:
+          CRASHDUMMY_DOGFOOD_DIR: ${{ runner.temp }}/crashdummy-dogfood
       - name: Mutant suite
         run: node corpus/tools/mutants.mjs --check
       # Production dependencies must stay at 5 or fewer.

@@ -1,0 +1,579 @@
+{
+  "version": 1,
+  "repos": [
+    {
+      "repo": "https://github.com/latir/crashdummy",
+      "commit": "9598578855ac69b1724509e92b841e1cd11a621c",
+      "findings": []
+    },
+    {
+      "repo": "https://github.com/vercel/ai",
+      "commit": "79c87ff7263c3d067cadb7c569d3c21dd70bb15f",
+      "findings": []
+    },
+    {
+      "repo": "https://github.com/getsentry/sentry-javascript",
+      "commit": "959720d03111cff7b6d5b5903b4970c708ee1947",
+      "findings": []
+    },
+    {
+      "repo": "https://github.com/modelcontextprotocol/typescript-sdk",
+      "commit": "afbf9de8303246c7af7a60fa5baa5c85fe6e20db",
+      "findings": []
+    },
+    {
+      "repo": "https://github.com/triggerdotdev/trigger.dev",
+      "commit": "44705fe826314695f5246e8a28a0e5535480df41",
+      "findings": [
+        {
+          "file": "internal-packages/run-engine/AGENTS.md",
+          "line": 28,
+          "rule": "stale/missing-path",
+          "ref": "src/locking.ts",
+          "verdict": "true-positive",
+          "reason": "The file moved to src/engine/locking.ts; src/locking.ts is gone."
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/twentyhq/twenty",
+      "commit": "172ab48db6e181a98aec646d0252949122a6645c",
+      "findings": [
+        {
+          "file": "packages/twenty-apps/public/call-recorder/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/call-recorder/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/call-recorder/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/call-recorder/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/call-recorder/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/call-recorder/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/companion/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/fathom/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/granola/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/last-contact/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/linkedin/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/AGENTS.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/CLAUDE.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/CLAUDE.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-apps/public/whatsapp/CLAUDE.md",
+          "line": 64,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        },
+        {
+          "file": "packages/twenty-cli/app-template/example/files/AGENTS.md",
+          "line": 40,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same section as the app copies, but for one clause."
+        },
+        {
+          "file": "packages/twenty-cli/app-template/example/files/AGENTS.md",
+          "line": 59,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The app AGENTS.md and CLAUDE.md files repeat this section word for word."
+        }
+      ]
+    },
+    {
+      "repo": "https://github.com/mastra-ai/mastra",
+      "commit": "8e5d9b89d55b2b90d6e4d1a402b5c2ef0b64d34f",
+      "findings": [
+        {
+          "file": ".claude/skills/builder-smoke-test/references/defaults.md",
+          "line": 5,
+          "rule": "stale/missing-path",
+          "ref": "packages/core/src/agent-builder/ee/apply-builder-defaults.ts",
+          "verdict": "true-positive",
+          "reason": "No such file in packages/core/src/agent-builder/ee/ at this commit."
+        },
+        {
+          "file": ".claude/skills/live-mastracode-instrumentation/SKILL.md",
+          "line": 33,
+          "rule": "stale/missing-path",
+          "ref": "mastracode/factory-ui/src/ui/domains/chat/services/runtime.ts",
+          "verdict": "true-positive",
+          "reason": "chat/services/ has no runtime.ts at this commit."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 20,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 30,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 56,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 69,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 76,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 89,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/mastra-docs/references/DIAGRAM.md",
+          "line": 97,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": ".claude/skills/react-best-practices/SKILL.md",
+          "line": 22,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same priority table; the reference adds one column."
+        },
+        {
+          "file": ".claude/skills/react-best-practices/references/react-best-practices-reference.md",
+          "line": 15,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same priority table; the reference adds one column."
+        },
+        {
+          "file": "agent-sdks/claude/AGENTS.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same paragraph in each SDK package AGENTS.md."
+        },
+        {
+          "file": "agent-sdks/cursor/AGENTS.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same paragraph in each SDK package AGENTS.md."
+        },
+        {
+          "file": "agent-sdks/openai/AGENTS.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same paragraph in each SDK package AGENTS.md."
+        },
+        {
+          "file": "docs/CONTRIBUTING.md",
+          "line": 70,
+          "rule": "stale/missing-path",
+          "ref": "src/content/en/guides/",
+          "verdict": "true-positive",
+          "reason": "docs/src/content/en/ has docs, models and reference, but no guides/."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 20,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 30,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 56,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 69,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 76,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 89,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "docs/styleguides/DIAGRAM.md",
+          "line": 97,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The skill reference is a byte-identical copy of docs/styleguides/DIAGRAM.md."
+        },
+        {
+          "file": "packages/playground-ui/CLAUDE.md",
+          "line": 35,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same root commands section in both packages."
+        },
+        {
+          "file": "packages/playground/CLAUDE.md",
+          "line": 46,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same root commands section in both packages."
+        },
+        {
+          "file": "templates/template-factory-self-hosted/AGENTS.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same sections in each template AGENTS.md."
+        },
+        {
+          "file": "templates/template-factory-self-hosted/AGENTS.md",
+          "line": 7,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same sections in each template AGENTS.md."
+        },
+        {
+          "file": "templates/template-factory/AGENTS.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same sections in each template AGENTS.md."
+        },
+        {
+          "file": "templates/template-factory/AGENTS.md",
+          "line": 7,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same sections in each template AGENTS.md."
+        },
+        {
+          "file": "templates/template-starter-agent/AGENTS.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "The same sections in each template AGENTS.md."
+        }
+      ]
+    }
+  ]
+}
