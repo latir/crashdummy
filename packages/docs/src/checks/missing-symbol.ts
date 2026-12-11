@@ -68,6 +68,8 @@ const MAX_CONFIRM_PARSES = 8;
 export interface MissingSymbolOptions {
   /** Every file discovery walked under the root (`walk(root, options)`), root-relative. */
   paths: readonly string[];
+  /** Work counter for tests: each near-miss ranking of an exported name adds one. */
+  work?: { ranks: number };
 }
 
 /** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
@@ -280,13 +282,14 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     // No JS/TS code: nothing can be said (a Go or Python repo would flag every symbol).
     if (sources.length === 0) return [];
 
-    // Only a name that can be flagged is searched for: one with a near-miss export on the
-    // shortlist, or one named on a line with a path. Any other name is silent whether it is in
-    // the code or not, so the search for it is skipped (CD-34: on large repos the search for
-    // every library name dominated the run).
+    // Only a name that can be flagged is searched for: one that may have a near-miss export, or
+    // one named on a line with a path. Any other name is silent whether it is in the code or
+    // not, so the search for it is skipped (CD-34: on large repos the search for every library
+    // name dominated the run). Near misses past the ranking budget are ranked only for the names
+    // the search leaves missing (Copilot round 2 on PR #36).
     const names = new Set(occurrences.map((o) => o.name));
-    const shortlist = exportShortlist(ctx, sources, names);
-    const flaggable = new Set(shortlist.keys());
+    const index = nearMissIndex(ctx, sources, names, options.work);
+    const flaggable = new Set(index.flaggable);
     for (const o of occurrences) if (o.paths.length > 0) flaggable.add(o.name);
     if (flaggable.size === 0) return [];
     const searched = [...sources, ...options.paths.filter((p) => COMPONENT.test(p))];
@@ -299,7 +302,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     const missing = new Set([...flaggable].filter((n) => !found.has(n)));
     if (missing.size === 0) return [];
 
-    const near = confirmNearMisses(ctx, shortlist, missing);
+    const near = confirmNearMisses(ctx, index.shortlist(missing), missing);
     const tiedFile = tiedFiles(ctx);
     const findings: Finding[] = [];
     // Whether a line names an export, once per file, line and export: a long line can hold
@@ -351,71 +354,143 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
 /** Exported names that may be near misses of one name: rank and the files that seem to export them. */
 type Shortlist = Map<string, Map<string, { rank: number; paths: string[] }>>;
 
+/** The near-miss candidates of a set of names: ranked up front within a budget, else on demand. */
+interface NearMissIndex {
+  /**
+   * The names that may have a near miss: those ranked up front that have one, and those whose
+   * ranking was deferred. Every other name has none.
+   */
+  flaggable: Set<string>;
+  /** The near misses of `missing` (names in `flaggable`), ranking the deferred ones now. */
+  shortlist(missing: Iterable<string>): Shortlist;
+}
+
 /**
- * For each name, the exported names that are near misses of it by their text, with the files
- * that seem to export them (spec §6). Exports are shortlisted from the text only; each is
- * confirmed by parsing later, and only for names that are missing. A cheap pre-check (first and
- * last character and length for an inside edit, the tail for a renamed verb) rejects almost every
- * exported name before ranking; when no name can have a near miss at all, no source is scanned.
+ * Rankings spent up front per gated candidate and per name; past that, ranking waits for the
+ * presence search. Up to it, ranking first keeps the presence search to names with a real near
+ * miss, which is what makes large repos fast (CD-34).
  */
-function exportShortlist(
+const RANK_BUDGET = 8;
+
+/**
+ * The exported names that may be near misses of each name, by their text (spec §6). Scanning the
+ * sources applies only a cheap pre-check (first and last character and a length at most 2 apart
+ * for an inside edit, the tail for a renamed verb), keyed so each exported name costs a fixed
+ * number of lookups. Ranking every name against every export that passes it is quadratic when n
+ * documented names share a key with n exports (`apiThing0000Type`, …), even though every name is
+ * in the code (Copilot round 2 on PR #36). So ranking up front is held to a budget linear in the
+ * names and gated exports, spent on the names with the fewest candidates first; the rest are
+ * ranked only if the presence search leaves them missing. Ranking is the same either way, so the
+ * output is too. Each shortlisted export is confirmed by parsing later. When no name can have a
+ * near miss at all, no source is scanned.
+ */
+function nearMissIndex(
   ctx: CheckContext,
   sources: readonly string[],
   names: ReadonlySet<string>,
-): Shortlist {
+  work?: { ranks: number },
+): NearMissIndex {
   interface Probe {
     name: string;
-    length: number;
-    rank: (e: string) => number | undefined;
+    /** `${first}${last}\0${length}` keys of the exported names it may be an inside edit of. */
+    keys: string[];
+    tail: string;
   }
-  const byEnds = new Map<string, Probe[]>();
-  // tail length → tail → probes, so an exported name is looked up once per distinct length
-  const byTail = new Map<number, Map<string, Probe[]>>();
-  const push = <K>(map: Map<K, Probe[]>, key: K, probe: Probe) => {
-    const list = map.get(key);
-    if (list) list.push(probe);
-    else map.set(key, [probe]);
-  };
+  type Hit = { name: string; path: string };
+  const probes: Probe[] = [];
+  const wantedKeys = new Set<string>();
+  // tail length → tails, so an exported name is looked up once per distinct length
+  const wantedTails = new Map<number, Set<string>>();
   for (const name of names) {
     const key = keyOf(name);
-    const probe: Probe = { name, length: key.length, rank: nearMissTo(name) };
-    if (key.ends !== undefined) push(byEnds, key.ends, probe);
-    if (key.tail !== '') {
-      let tails = byTail.get(key.tail.length);
-      if (!tails) byTail.set(key.tail.length, (tails = new Map()));
-      push(tails, key.tail, probe);
+    const keys: string[] = [];
+    if (key.ends !== undefined) {
+      for (let d = -2; d <= 2; d++) keys.push(`${key.ends}\0${key.length + d}`);
+      for (const k of keys) wantedKeys.add(k);
     }
+    if (key.tail !== '') {
+      let tails = wantedTails.get(key.tail.length);
+      if (!tails) wantedTails.set(key.tail.length, (tails = new Set()));
+      tails.add(key.tail);
+    }
+    if (keys.length > 0 || key.tail !== '') probes.push({ name, keys, tail: key.tail });
   }
-  const shortlist: Shortlist = new Map();
-  if (byEnds.size === 0 && byTail.size === 0) return shortlist;
-
-  const consider = (probe: Probe, e: string, path: string) => {
-    const rank = probe.rank(e);
-    if (rank === undefined) return;
-    let byName = shortlist.get(probe.name);
-    if (!byName) shortlist.set(probe.name, (byName = new Map()));
-    const entry = byName.get(e);
-    if (!entry) byName.set(e, { rank, paths: [path] });
-    else if (!entry.paths.includes(path)) entry.paths.push(path);
+  const byKey = new Map<string, Hit[]>();
+  const byTail = new Map<string, Hit[]>();
+  let stored = 0;
+  const push = (map: Map<string, Hit[]>, key: string, hit: Hit) => {
+    stored++;
+    const list = map.get(key);
+    if (list) list.push(hit);
+    else map.set(key, [hit]);
   };
-  for (const path of sources) {
-    const text = ctx.read(path);
-    if (!text.includes('export')) continue;
-    for (const e of exportedNames(text)) {
-      const sameEnds = byEnds.get(e[0]! + e[e.length - 1]!);
-      if (sameEnds) {
-        for (const probe of sameEnds) {
-          if (Math.abs(probe.length - e.length) <= 2) consider(probe, e, path);
+  if (probes.length > 0) {
+    for (const path of sources) {
+      const text = ctx.read(path);
+      if (!text.includes('export')) continue;
+      for (const e of exportedNames(text)) {
+        const key = `${e[0]!}${e[e.length - 1]!}\0${e.length}`;
+        if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        for (const [length, tails] of wantedTails) {
+          if (e.length < length) continue;
+          const tail = e.slice(e.length - length);
+          if (tails.has(tail)) push(byTail, tail, { name: e, path });
         }
       }
-      for (const [length, tails] of byTail) {
-        if (e.length < length) continue;
-        const probes = tails.get(e.slice(e.length - length));
-        if (probes) for (const probe of probes) consider(probe, e, path);
-      }
     }
   }
-  return shortlist;
+  const listsOf = (probe: Probe): Hit[][] => {
+    const lists: Hit[][] = [];
+    for (const k of probe.keys) {
+      const list = byKey.get(k);
+      if (list) lists.push(list);
+    }
+    const list = probe.tail !== '' ? byTail.get(probe.tail) : undefined;
+    if (list) lists.push(list);
+    return lists;
+  };
+
+  const shortlist: Shortlist = new Map();
+  const rank = (name: string, lists: Hit[][]) => {
+    const rankOf = nearMissTo(name);
+    for (const list of lists) {
+      for (const { name: e, path } of list) {
+        if (work) work.ranks++;
+        const r = rankOf(e);
+        if (r === undefined) continue;
+        let entries = shortlist.get(name);
+        if (!entries) shortlist.set(name, (entries = new Map()));
+        const entry = entries.get(e);
+        if (!entry) entries.set(e, { rank: r, paths: [path] });
+        else if (!entry.paths.includes(path)) entry.paths.push(path);
+      }
+    }
+  };
+  const gated = probes
+    .map((probe) => {
+      const lists = listsOf(probe);
+      return { name: probe.name, lists, cost: lists.reduce((n, l) => n + l.length, 0) };
+    })
+    .filter((g) => g.cost > 0)
+    .sort((a, b) => a.cost - b.cost || (a.name < b.name ? -1 : 1));
+  let budget = RANK_BUDGET * (stored + probes.length);
+  const deferred = new Map<string, Hit[][]>();
+  for (const g of gated) {
+    if (g.cost <= budget) {
+      budget -= g.cost;
+      rank(g.name, g.lists);
+    } else deferred.set(g.name, g.lists);
+  }
+  return {
+    flaggable: new Set([...shortlist.keys(), ...deferred.keys()]),
+    shortlist(missing) {
+      for (const name of missing) {
+        const lists = deferred.get(name);
+        if (lists) rank(name, lists);
+      }
+      return shortlist;
+    },
+  };
 }
 
 /**

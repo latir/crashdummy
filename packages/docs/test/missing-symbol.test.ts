@@ -692,6 +692,49 @@ describe('missing-symbol check', () => {
     expect(builds).toBeGreaterThan(0);
     expect(builds).toBeLessThanOrEqual(Math.ceil(Math.log2(n)) + 1);
   });
+
+  test('near-miss ranking is linear when many present names share a key with many exports', () => {
+    // Copilot round 2 on PR #36: ranking before the presence search ranked every exported name
+    // against every documented name sharing its first and last character and length, so a
+    // correct doc of n such exports cost n² rankings. Now ranking up front has a linear budget
+    // and the rest waits for the presence search, which finds every name here.
+    const corpus = (n: number, missing: string[] = []) => {
+      const names = Array.from(
+        { length: n },
+        (_, i) => `apiThing${String(i).padStart(4, '0')}Type`,
+      );
+      const work = { ranks: 0 };
+      const root = mkdtempSync(join(tmpdir(), 'crashdummy-docs-symbol-'));
+      dirs.push(root);
+      const doc = [...names, ...missing].map((x) => `- \`${x}\``).join('\n');
+      writeFileSync(join(root, 'AGENTS.md'), doc);
+      mkdirSync(join(root, 'src'));
+      writeFileSync(
+        join(root, 'src/api.ts'),
+        names.map((x) => `export type ${x} = number;`).join('\n'),
+      );
+      const ctx: CheckContext = {
+        root,
+        files: [
+          { path: 'AGENTS.md', harnesses: ['agents-md'], load: 'always', bytes: 0, tokens: 1 },
+        ],
+        read: (p) => readFileSync(join(root, p), 'utf8'),
+      };
+      const check = createMissingSymbol({ paths: walk(root, { git: () => null }), work });
+      return { findings: check(ctx), work };
+    };
+    for (const n of [100, 800]) {
+      const { findings, work } = corpus(n);
+      expect(findings).toEqual([]);
+      // 8 per name and per gated export (n each): 16n, where ranking all pairs is n².
+      expect(work.ranks).toBeLessThanOrEqual(16 * n);
+    }
+    // A missing name past the budget is ranked after the search, and its near miss still found.
+    const { findings, work } = corpus(800, ['apiThing00x5Type']);
+    expect(findings.map((f) => f.ref)).toEqual(['apiThing00x5Type']);
+    expect(findings[0]!.message).toContain('did you mean `apiThing0005Type`');
+    expect(work.ranks).toBeLessThanOrEqual(17 * 801);
+  });
 });
 
 describe('through the CLI', () => {
