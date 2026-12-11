@@ -2,9 +2,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
-import { discover, type GitRunner } from './discover.js';
-import { checks } from './checks/index.js';
-import type { CheckContext } from './checks/context.js';
+import { discover, walk, type DiscoverOptions, type GitRunner } from './discover.js';
+import { createChecks } from './checks/index.js';
+import type { Check, CheckContext } from './checks/context.js';
 import { buildReport, type Finding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
@@ -56,7 +56,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
 }
 
 /** Run every check once over the discovered files; findings sorted by file, line, rule (spec §2). */
-function runChecks(root: string, files: CheckContext['files']): Finding[] {
+function runChecks(root: string, files: CheckContext['files'], checks: Check[]): Finding[] {
   const texts = new Map<string, string>();
   const ctx: CheckContext = {
     root,
@@ -122,8 +122,12 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  const files = discover(abs, io.git ? { git: io.git } : {});
-  const report = buildReport(root, files, runChecks(abs, files));
+  // The score lands with CD-33.
+  // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
+  const options: DiscoverOptions = io.git ? { git: io.git } : {};
+  const paths = walk(abs, options);
+  const files = discover(abs, { ...options, paths });
+  const report = buildReport(root, files, runChecks(abs, files, createChecks({ paths })));
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }

@@ -17,7 +17,7 @@ import {
   vocabulary,
   type Vocabulary,
 } from '../src/checks/duplicate.js';
-import { checks } from '../src/checks/index.js';
+import { createChecks } from '../src/checks/index.js';
 import { NEG, normalize, sentences, splitUnits, stem } from '../src/checks/sections.js';
 import { run } from '../src/main.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
@@ -176,7 +176,7 @@ describe('fixtures', () => {
   );
 
   test('the check is registered', () => {
-    expect(checks).toContain(duplicateSection);
+    expect(createChecks({ paths: [] })).toContain(duplicateSection);
   });
 });
 

@@ -9,7 +9,7 @@
 | 5 | path `src/index.ts` | yes |
 | 6 | path `src/loader.ts` | no: the file does not exist |
 | 7 | symbol `parseConfig` | yes: exported by `src/index.ts` |
-| 8 | symbol `loadConfig` | no: nothing exports it |
+| 8 | symbol `loadConfig` | no: nothing has it, and it is a near miss of the exported `parseConfig` |
 | 9 | link `docs/architecture.md` | yes |
 
 `docs/architecture.md` is an agent file too: a relative markdown link to a `.md` file makes its target on-demand.
