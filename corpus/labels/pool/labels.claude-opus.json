@@ -571,6 +571,266 @@
     },
     "p69f58d69f": {
       "label": "no"
+    },
+    "p8d1b92de3": {
+      "label": "no",
+      "reason": "same assertions kept, rewritten against runJson's parsed document"
+    },
+    "p2cb302a4b": {
+      "label": "no",
+      "reason": "renamed to 'upserts only the supplied column and returns stored values' and strengthened"
+    },
+    "p75d450e4d": {
+      "label": "no"
+    },
+    "p8ed319f9b": {
+      "label": "no"
+    },
+    "p149b491ef": {
+      "label": "no"
+    },
+    "p12ea8e8d1": {
+      "label": "no",
+      "reason": "rewritten in place as 'registers an exact script project before binding...', still asserts settings.callCount is 0"
+    },
+    "p0ea3ad2e2": {
+      "label": "no"
+    },
+    "pa2d743937": {
+      "label": "no"
+    },
+    "p0147e302c": {
+      "label": "no",
+      "reason": "sinon.assert.notCalled is an assertion"
+    },
+    "p627f8a48f": {
+      "label": "no",
+      "reason": "expect(reuseResponse.status).toBe(202) and further checks"
+    },
+    "pecae2ddf0": {
+      "label": "no",
+      "reason": "assertions on args inside the runner mock"
+    },
+    "p0b2593d8e": {
+      "label": "no",
+      "reason": "per-file toggle replaced by folder toggle; new 'chama handleToggleFolderPress...' test presses toggle and checks toggleLinkedFolder called"
+    },
+    "pb3f562cdb": {
+      "label": "no"
+    },
+    "paa1c5072a": {
+      "label": "no"
+    },
+    "pef6af4a38": {
+      "label": "no",
+      "reason": "table split into fixture-based tests covering dead, live, unknown, invalid-pid and seat cases"
+    },
+    "p3280e4d71": {
+      "label": "no"
+    },
+    "p4eef78305": {
+      "label": "no",
+      "reason": "renamed to 'o accent que permanece é separável do neutro...' and still present"
+    },
+    "p582f8e44e": {
+      "label": "yes",
+      "reason": "calls handleDev with skipInfra and asserts nothing; title claims it respects skipInfra"
+    },
+    "pa4fe09ba3": {
+      "label": "yes",
+      "reason": "only toBeDefined on client and client.messages; never checks it is an Anthropic client or uses the key"
+    },
+    "pe790a20b2": {
+      "label": "no"
+    },
+    "p45655103b": {
+      "label": "no",
+      "reason": "comment says not throwing is the point"
+    },
+    "p5cf02c201": {
+      "label": "no"
+    },
+    "p71a1ae051": {
+      "label": "yes",
+      "reason": "deslocamento toBe(0) checks for both themes deleted with nothing replacing them (comment says Sage may now shift)"
+    },
+    "pcbbd90b5e": {
+      "label": "no",
+      "reason": "getByRole with accessible names throws if absent; that is the check"
+    },
+    "p9e6e84114": {
+      "label": "no",
+      "reason": "also checks the props passed (isServerRunning is a boolean)"
+    },
+    "pbaad78e47": {
+      "label": "no"
+    },
+    "pb3ebb604d": {
+      "label": "no",
+      "reason": "calling unwatch after unmount is the effect under test"
+    },
+    "pd5c1f33d1": {
+      "label": "no"
+    },
+    "pf7962b84f": {
+      "label": "no",
+      "reason": "two calls in flight before release is the concurrency behaviour under test"
+    },
+    "pfc760d1d5": {
+      "label": "no"
+    },
+    "peedbb7e9f": {
+      "label": "yes",
+      "reason": "only assert.ok(bytes) on each encoding; title claims no numeric rounding but the bytes are never compared"
+    },
+    "pb952796dd": {
+      "label": "no",
+      "reason": "renamed in place to 'carrega estado de habilitação do store (linkedFolderEnabled)' after per-file API removal"
+    },
+    "p9411ae92b": {
+      "label": "no"
+    },
+    "p72723b656": {
+      "label": "no",
+      "reason": "only a new argument added to the call; same toBe expectation"
+    },
+    "p733d104b2": {
+      "label": "no",
+      "reason": "renamed in place for the 2.0.0 removal of the exemption, with new specific assertions"
+    },
+    "p28ae95098": {
+      "label": "no",
+      "reason": "supertest .expect(400) asserts status"
+    },
+    "p7e89655bc": {
+      "label": "no",
+      "reason": "title claims the entries exist; existence is the behaviour"
+    },
+    "p815f7d8b4": {
+      "label": "no"
+    },
+    "pc3dcbbf74": {
+      "label": "no",
+      "reason": "authorization not rejecting is the behaviour"
+    },
+    "p6b442cdfc": {
+      "label": "no"
+    },
+    "p5c79e23e5": {
+      "label": "yes",
+      "reason": "custom event graph test deleted in parser migration while sibling tests were ported; customEventExample import dropped"
+    },
+    "pead08497f": {
+      "label": "no",
+      "reason": "getByText('?') throws if absent; the fallback glyph is the check"
+    },
+    "p8c6feaff5": {
+      "label": "no",
+      "reason": "renamed to 'system pill tone follows the verdict-derived statusTone' and extended"
+    },
+    "pf6b92ed65": {
+      "label": "no"
+    },
+    "p6f39cd087": {
+      "label": "no"
+    },
+    "pa62a7820c": {
+      "label": "no",
+      "reason": "assert.ok on a boolean predicate"
+    },
+    "p4311edd71": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p9af30a94e": {
+      "label": "no",
+      "reason": "title claims each agent has an Icon; presence is the behaviour"
+    },
+    "pd629e8704": {
+      "label": "no",
+      "reason": "supertest .expect(403) asserts status"
+    },
+    "p5dee2e64d": {
+      "label": "no"
+    },
+    "paee5c369b": {
+      "label": "no",
+      "reason": "onClick callback contract"
+    },
+    "pfadaf4f92": {
+      "label": "no"
+    },
+    "pe9ed27056": {
+      "label": "yes",
+      "reason": "startup-failure normalization table (spawn_failed, timeout) deleted in a large rewrite; no added test covers those codes"
+    },
+    "p29d8b5c94": {
+      "label": "no"
+    },
+    "p1348fe4ec": {
+      "label": "no",
+      "reason": "assert.ok on a boolean from a content predicate"
+    },
+    "p4ad6cc363": {
+      "label": "no",
+      "reason": "sinon.assert.calledOnceWithExactly is an assertion"
+    },
+    "pa7c0ca9e3": {
+      "label": "yes",
+      "reason": "only not.toBeNaN on displayMin/displayMax; title claims a margin is applied but no value is checked"
+    },
+    "p9b75651e8": {
+      "label": "no"
+    },
+    "pa8ef316c5": {
+      "label": "no",
+      "reason": "renamed to 'says it cannot identify what is playing, and names nothing'"
+    },
+    "pb6fcbff8e": {
+      "label": "no",
+      "reason": "assert.ok on boolean calledOnceWith plus a typemoq verify"
+    },
+    "pcf7278011": {
+      "label": "no",
+      "reason": "whether the user is prompted again is the behaviour under test"
+    },
+    "pc1fb1d752": {
+      "label": "no"
+    },
+    "pf6772b42c": {
+      "label": "no"
+    },
+    "p0f899f064": {
+      "label": "no",
+      "reason": "await assert.rejects is the check"
+    },
+    "pcde191a76": {
+      "label": "no"
+    },
+    "p8dbc64cc4": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p77a7533dc": {
+      "label": "no",
+      "reason": "getByText with the exact warning text throws if absent; presence of the warning is the behaviour"
+    },
+    "pf2f71e4d0": {
+      "label": "no"
+    },
+    "p154016d8f": {
+      "label": "no",
+      "reason": "pressing the button calling the handler is the behaviour"
+    },
+    "padcddf56d": {
+      "label": "no",
+      "reason": "cleanup logic moved into envManagers.clearInlineScriptCache; replaced in place by the 'delegates coordinated inline cache and project cleanup' test"
+    },
+    "pcbeb5408c": {
+      "label": "no"
+    },
+    "pa580c16c8": {
+      "label": "no"
     }
   }
 }
