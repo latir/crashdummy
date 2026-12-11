@@ -433,6 +433,257 @@
     },
     "pbf321044e": {
       "label": "no"
+    },
+    "p3377aa943": {
+      "label": "no"
+    },
+    "p5c32b86a9": {
+      "label": "no"
+    },
+    "pb1984e257": {
+      "label": "no"
+    },
+    "p4f5dcb1be": {
+      "label": "no"
+    },
+    "pb6221fa95": {
+      "label": "no"
+    },
+    "pa60f1d17a": {
+      "label": "yes",
+      "reason": "create-and-verify test deleted; file reduced to a legacy-refusal test, no equivalent for the applied create path"
+    },
+    "p681ed87b0": {
+      "label": "no"
+    },
+    "p7884694ab": {
+      "label": "no"
+    },
+    "p57b3516f4": {
+      "label": "no"
+    },
+    "p9877ed33e": {
+      "label": "no"
+    },
+    "pb5ed8dc68": {
+      "label": "no"
+    },
+    "p7c1749c26": {
+      "label": "no"
+    },
+    "p10df60483": {
+      "label": "yes",
+      "reason": "SDK-loading log expectation and the 'SDK path relative to project' check were removed; nothing replaces them"
+    },
+    "p6d918e962": {
+      "label": "yes",
+      "reason": "foreign root-mapping test (no native envelope, empty response pointer) deleted; no equivalent test name in the rewritten file"
+    },
+    "pc7fbd872e": {
+      "label": "no"
+    },
+    "p4613410f2": {
+      "label": "no"
+    },
+    "p2f7493c21": {
+      "label": "no"
+    },
+    "pd025b55fb": {
+      "label": "no"
+    },
+    "p8c041f903": {
+      "label": "no"
+    },
+    "p69f58d69f": {
+      "label": "no"
+    },
+    "p8d1b92de3": {
+      "label": "no"
+    },
+    "p2cb302a4b": {
+      "label": "no"
+    },
+    "p75d450e4d": {
+      "label": "no"
+    },
+    "p8ed319f9b": {
+      "label": "no"
+    },
+    "p149b491ef": {
+      "label": "no"
+    },
+    "p12ea8e8d1": {
+      "label": "no"
+    },
+    "p0ea3ad2e2": {
+      "label": "no"
+    },
+    "pa2d743937": {
+      "label": "no"
+    },
+    "p0147e302c": {
+      "label": "no"
+    },
+    "p627f8a48f": {
+      "label": "no"
+    },
+    "pecae2ddf0": {
+      "label": "no"
+    },
+    "p0b2593d8e": {
+      "label": "no"
+    },
+    "pb3f562cdb": {
+      "label": "no"
+    },
+    "paa1c5072a": {
+      "label": "no"
+    },
+    "pef6af4a38": {
+      "label": "no"
+    },
+    "p3280e4d71": {
+      "label": "no"
+    },
+    "p4eef78305": {
+      "label": "no"
+    },
+    "p582f8e44e": {
+      "label": "yes",
+      "reason": "title says skipInfra is respected but the body only awaits handleDev with no assertion, not even an infra check"
+    },
+    "pa4fe09ba3": {
+      "label": "yes",
+      "reason": "only toBeDefined on the client and its messages property; the API key passed in is never checked"
+    },
+    "pe790a20b2": {
+      "label": "no"
+    },
+    "p45655103b": {
+      "label": "no"
+    },
+    "p5cf02c201": {
+      "label": "no"
+    },
+    "p71a1ae051": {
+      "label": "yes",
+      "reason": "removed the expect deslocamento toBe(0) checks for Sage in both themes; nothing replaces them, the title still reads as a control"
+    },
+    "pcbbd90b5e": {
+      "label": "no"
+    },
+    "p9e6e84114": {
+      "label": "no"
+    },
+    "pbaad78e47": {
+      "label": "no"
+    },
+    "pb3ebb604d": {
+      "label": "no"
+    },
+    "pd5c1f33d1": {
+      "label": "no"
+    },
+    "pf7962b84f": {
+      "label": "no"
+    },
+    "pfc760d1d5": {
+      "label": "no"
+    },
+    "peedbb7e9f": {
+      "label": "yes",
+      "reason": "assert.ok on the encoded bytes only; the test name says the encoding has no rounding, but the bytes are never compared"
+    },
+    "pb952796dd": {
+      "label": "yes",
+      "reason": "'marks enabled when a linked entry exists' test replaced by a default-false check; the enabled-true path is no longer tested"
+    },
+    "p9411ae92b": {
+      "label": "no"
+    },
+    "p72723b656": {
+      "label": "no"
+    },
+    "p733d104b2": {
+      "label": "no"
+    },
+    "p28ae95098": {
+      "label": "no"
+    },
+    "p7e89655bc": {
+      "label": "no"
+    },
+    "p815f7d8b4": {
+      "label": "no"
+    },
+    "pc3dcbbf74": {
+      "label": "no"
+    },
+    "p6b442cdfc": {
+      "label": "no"
+    },
+    "p5c79e23e5": {
+      "label": "yes",
+      "reason": "'should load a custom event graph' deleted outright (with the custom-event example import); no new test covers custom events"
+    },
+    "pead08497f": {
+      "label": "no"
+    },
+    "p8c6feaff5": {
+      "label": "no"
+    },
+    "pf6b92ed65": {
+      "label": "no"
+    },
+    "p6f39cd087": {
+      "label": "no"
+    },
+    "pa62a7820c": {
+      "label": "no"
+    },
+    "p4311edd71": {
+      "label": "no"
+    },
+    "p9af30a94e": {
+      "label": "no"
+    },
+    "pd629e8704": {
+      "label": "no"
+    },
+    "p5dee2e64d": {
+      "label": "no"
+    },
+    "paee5c369b": {
+      "label": "no"
+    },
+    "pfadaf4f92": {
+      "label": "no"
+    },
+    "pe9ed27056": {
+      "label": "yes",
+      "reason": "startup-failure normalization test (spawn_failed and timeout cases) deleted; no equivalent in the rewritten file"
+    },
+    "p29d8b5c94": {
+      "label": "no"
+    },
+    "p1348fe4ec": {
+      "label": "no"
+    },
+    "p4ad6cc363": {
+      "label": "no"
+    },
+    "pa7c0ca9e3": {
+      "label": "yes",
+      "reason": "title says the margin is applied, but the only checks are not.toBeNaN on the min and max; a wrong or zero margin passes"
+    },
+    "p9b75651e8": {
+      "label": "no"
+    },
+    "pa8ef316c5": {
+      "label": "no"
+    },
+    "pb6fcbff8e": {
+      "label": "no"
     }
   }
 }
