@@ -289,6 +289,288 @@
     },
     "pc285932d1": {
       "label": "no"
+    },
+    "p96a2064f1": {
+      "label": "no",
+      "reason": "presence of each key is the behaviour the title claims"
+    },
+    "p888f3acc6": {
+      "label": "no"
+    },
+    "pb3fe9cfbc": {
+      "label": "no"
+    },
+    "p2db7ffeb0": {
+      "label": "no",
+      "reason": "assert.ok on a boolean from a content predicate"
+    },
+    "pd34d1a12f": {
+      "label": "no",
+      "reason": "getByRole with accessible name throws if absent; that is the check"
+    },
+    "pad0bc84f3": {
+      "label": "yes",
+      "reason": "file rewritten: all tasks change/create tests deleted, only 'legacy CLI refuses' tests added; unverified-patch behaviour not covered in the diff"
+    },
+    "pe05a0134f": {
+      "label": "no",
+      "reason": "onSetUp callback contract"
+    },
+    "p166562d9a": {
+      "label": "no",
+      "reason": "title is about the queue group rendering; found/not-found is the behaviour"
+    },
+    "p857670527": {
+      "label": "no",
+      "reason": "detection found/not-found is the behaviour"
+    },
+    "pd47c7b9b0": {
+      "label": "no",
+      "reason": "rewritten in place as 'waits when the result stands on a parameter that has no type yet' for changed behaviour"
+    },
+    "pdf6279b54": {
+      "label": "no"
+    },
+    "p2b0f7ddb4": {
+      "label": "no"
+    },
+    "pc226c8bc3": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p2574b404d": {
+      "label": "no"
+    },
+    "pd9a2ddb0d": {
+      "label": "no"
+    },
+    "p326a84582": {
+      "label": "no"
+    },
+    "p92a8feeee": {
+      "label": "no"
+    },
+    "p857624f9f": {
+      "label": "yes",
+      "reason": "decision-event test deleted outright; no + lines replace it"
+    },
+    "pe8eb7bd6c": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p1debf9487": {
+      "label": "no",
+      "reason": "presence of the disabled attribute is the behaviour"
+    },
+    "p1598315b1": {
+      "label": "no",
+      "reason": "a refusal being returned (vs null) is the behaviour"
+    },
+    "p5dadf91ed": {
+      "label": "yes",
+      "reason": "text-parsing tests deleted; new test only checks the resolved CLI version via a mocked readWorkspace, table parsing no longer covered here"
+    },
+    "pb1d2ec00e": {
+      "label": "yes",
+      "reason": "only expect(s.displayValue).toBeDefined(); it starts at 0 so it cannot fail, and the gap-ratio result is never checked"
+    },
+    "pbb7726270": {
+      "label": "yes",
+      "reason": "URL-encoding test deleted; only a fail-closed rejects test added (behaviour intentionally changed)"
+    },
+    "p76c256b90": {
+      "label": "no",
+      "reason": "authorization not rejecting is the behaviour (PROD-7098 permission fix)"
+    },
+    "p107626c9c": {
+      "label": "no",
+      "reason": "pressing the button calling pickFolder is the behaviour"
+    },
+    "p0ad52cc0a": {
+      "label": "no",
+      "reason": "being able to call the picker a second time is the behaviour"
+    },
+    "pc7e72134a": {
+      "label": "no"
+    },
+    "p3063fa034": {
+      "label": "no",
+      "reason": "assertion in taskHandler must run before the promise resolves; otherwise the test times out"
+    },
+    "p395eab8a8": {
+      "label": "no",
+      "reason": "smoke test titled 'renders without throwing'; scope is honest"
+    },
+    "pa7eb16a36": {
+      "label": "yes",
+      "reason": "config.targetPath/animationPath checks deleted with no replacement; literal counts replaced by comparisons against the block itself"
+    },
+    "p8b9a9963e": {
+      "label": "no",
+      "reason": "diff only adds a new describe after the test"
+    },
+    "pf51605bc7": {
+      "label": "yes",
+      "reason": "only expect(service).toBeDefined(); the default temperature is never checked"
+    },
+    "p0cd0f5c46": {
+      "label": "no",
+      "reason": "root phase redesigned to validate only; replaced in place by 'fails with exact npm-ci guidance when npm.root is invalid', and github-scripts phase gains 'remain invalid after npm ci'"
+    },
+    "p4c121304e": {
+      "label": "no",
+      "reason": "sinon.assert.calledOnce is an assertion"
+    },
+    "p697a0b00f": {
+      "label": "no"
+    },
+    "pfd9bb95e3": {
+      "label": "no",
+      "reason": "a refusal being returned (vs null) is the behaviour"
+    },
+    "p4908b02f7": {
+      "label": "no",
+      "reason": "menu.open checks replaced by equivalent open guard (throws if menu missing) and closed check (menu toBeNull)"
+    },
+    "p99a0571d1": {
+      "label": "no",
+      "reason": "onClose callback contract, including not called when dirty"
+    },
+    "p4c4f03322": {
+      "label": "no"
+    },
+    "p1b3133777": {
+      "label": "no",
+      "reason": "the warn log is the fire-and-forget effect under test"
+    },
+    "pcca156bb0": {
+      "label": "no",
+      "reason": "smoke test titled 'mount without errors'; scope is honest"
+    },
+    "pcb373a13b": {
+      "label": "no",
+      "reason": "getByText with the exact formatted string is the check"
+    },
+    "p37d780d21": {
+      "label": "no"
+    },
+    "pc8f8120ce": {
+      "label": "no",
+      "reason": "verifies via browser.waitUntil conditions with timeoutMsg and explicit throws; waitForOverlayPaint checks the paint"
+    },
+    "p966f82396": {
+      "label": "no",
+      "reason": "the analytics tracking call is the fire-and-forget behaviour"
+    },
+    "p9d7a91a9b": {
+      "label": "no",
+      "reason": "changed-callback count is the behaviour (fires once, not again)"
+    },
+    "p9e932f003": {
+      "label": "no",
+      "reason": "the point is that start() succeeds despite malformed frames; stdin check is incidental"
+    },
+    "p733cece8a": {
+      "label": "no",
+      "reason": "renamed to 'reports every current state database generation without creating one' and strengthened"
+    },
+    "pca805c742": {
+      "label": "no"
+    },
+    "p6489ebed8": {
+      "label": "no",
+      "reason": "renamed to 'refuses a call of a procedure that runs the script again' with the same check"
+    },
+    "pf2df1f5b6": {
+      "label": "no",
+      "reason": "timing-based scaling tests replaced by deterministic work-count linear-scaling test"
+    },
+    "pcd5236c3e": {
+      "label": "no"
+    },
+    "pe026d6fa4": {
+      "label": "yes",
+      "reason": "wrong-token / uncovered-host refusal test deleted in a rewrite to pending-key capabilities; no new test refuses a wrong token"
+    },
+    "p798830b73": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "pbf321044e": {
+      "label": "no"
+    },
+    "p3377aa943": {
+      "label": "no"
+    },
+    "p5c32b86a9": {
+      "label": "no",
+      "reason": "placeholder test replaced by ewds adapter tests now that the adapter is wired"
+    },
+    "pb1984e257": {
+      "label": "no"
+    },
+    "p4f5dcb1be": {
+      "label": "no",
+      "reason": "renamed to 'names the pending key, registers a capability that claims it, and lists it' for the new key model"
+    },
+    "pb6221fa95": {
+      "label": "no",
+      "reason": "t.is assertions on error and status"
+    },
+    "p681ed87b0": {
+      "label": "no",
+      "reason": "diff only adds a test after it"
+    },
+    "p7884694ab": {
+      "label": "no"
+    },
+    "p57b3516f4": {
+      "label": "no",
+      "reason": "removing the listener on unmount is the effect; nothing returned to check"
+    },
+    "pa60f1d17a": {
+      "label": "yes",
+      "reason": "file rewritten: create/push test deleted, only 'legacy CLI refuses' tests added; push-verify-refresh behaviour not covered in the diff"
+    },
+    "p9877ed33e": {
+      "label": "no",
+      "reason": "rewritten in place as 'falls back to the first picture when none is marked primary' for the one-option-per-frame behaviour"
+    },
+    "pb5ed8dc68": {
+      "label": "no",
+      "reason": "the point is that start() succeeds despite empty and malformed lines; stdin check is incidental"
+    },
+    "p7c1749c26": {
+      "label": "no"
+    },
+    "p10df60483": {
+      "label": "yes",
+      "reason": "SDK-loading log line and 'SDK path is relative' assertions deleted with nothing replacing them (title drops 'SDK loading')"
+    },
+    "p6d918e962": {
+      "label": "yes",
+      "reason": "foreign root-mapping dispatch test deleted in a large rewrite; no added test covers the mapped response or the empty request body"
+    },
+    "pc7fbd872e": {
+      "label": "no"
+    },
+    "p4613410f2": {
+      "label": "no",
+      "reason": "clearing the timer on unmount is the effect; nothing returned"
+    },
+    "p2f7493c21": {
+      "label": "no",
+      "reason": "page reload is the effect under test"
+    },
+    "pd025b55fb": {
+      "label": "no"
+    },
+    "p8c041f903": {
+      "label": "no",
+      "reason": "null for no match is the exact expected value"
+    },
+    "p69f58d69f": {
+      "label": "no"
     }
   }
 }
