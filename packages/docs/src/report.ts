@@ -31,9 +31,9 @@ export interface AgentFile {
   load: LoadType;
   /** Size on disk. */
   bytes: number;
-  /** Estimated tokens of the whole file (an estimate, never an exact count). */
+  /** Estimated tokens of the whole file: `ceil(characters / 4)` (spec §5), never an exact count. */
   tokens: number;
-  /** Skills only: estimated tokens of the frontmatter description. */
+  /** Skills only: estimated tokens of the frontmatter description (same estimate). */
   descriptionTokens?: number;
   /** Skills only: when the description is loaded; absent when it is never loaded. */
   descriptionLoad?: 'always' | 'conditional';
@@ -69,8 +69,9 @@ export interface DocsReport {
   findings: Finding[];
   /** Share of always-loaded tokens that are live, out of 100, or null when nothing is always loaded. */
   score: number | null;
+  /** Token totals by load type. Every token number in the report is an estimate (spec §5). */
   totals: {
-    /** Includes skill descriptions whose `descriptionLoad` is `always`. */
+    /** The headline number (spec §5). Includes skill descriptions whose `descriptionLoad` is `always`. */
     alwaysLoadedTokens: number;
     /** Includes skill descriptions whose `descriptionLoad` is `conditional`. */
     conditionalTokens: number;
@@ -92,30 +93,48 @@ export function emptyReport(root: string): DocsReport {
   };
 }
 
+/** One load-typed share of a file's tokens (spec §4). */
+export interface TokenPart {
+  /** `file`: the whole file. A skill whose description loads apart: `description` and `body`. */
+  part: 'file' | 'description' | 'body';
+  load: LoadType;
+  /** Estimated tokens (spec §5). */
+  tokens: number;
+}
+
 /**
- * Totals as far as discovery knows them (spec §2, §4). A file's tokens count by its `load`.
- * A skill's description counts separately, by `descriptionLoad`, only when that is more
- * expensive than the file's `load`; the file then adds only the rest (the body). Otherwise the
- * description is already in the file's tokens. Dead tokens stay 0 until the stale and
- * duplicate checks exist.
+ * What a file counts as, by load type (spec §4). A skill counts twice: its description by
+ * `descriptionLoad`, but only when that is more expensive than the file's `load`, and the rest
+ * (the body) by `load`. Otherwise the description is already in the file's tokens and the file
+ * is one part. The parts always sum to the file's `tokens`. Totals and the pretty inventory both
+ * read this, so they cannot disagree.
+ */
+export function tokenParts(file: AgentFile): TokenPart[] {
+  const { descriptionLoad, descriptionTokens } = file;
+  if (
+    descriptionLoad === undefined ||
+    descriptionTokens === undefined ||
+    moreExpensive(descriptionLoad, file.load) === file.load
+  ) {
+    return [{ part: 'file', load: file.load, tokens: file.tokens }];
+  }
+  const description = Math.min(descriptionTokens, file.tokens);
+  return [
+    { part: 'description', load: descriptionLoad, tokens: description },
+    { part: 'body', load: file.load, tokens: file.tokens - description },
+  ];
+}
+
+/**
+ * Load-type totals (spec §2, §4): the sum of every file's `tokenParts`. Dead tokens stay 0
+ * until the score lands (CD-33).
  */
 export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
   const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
-  const add = (load: LoadType, tokens: number) => {
+  for (const { load, tokens } of files.flatMap(tokenParts)) {
     if (load === 'always') totals.alwaysLoadedTokens += tokens;
     else if (load === 'conditional') totals.conditionalTokens += tokens;
     else totals.onDemandTokens += tokens;
-  };
-  for (const file of files) {
-    const separate =
-      file.descriptionLoad !== undefined &&
-      file.descriptionTokens !== undefined &&
-      moreExpensive(file.descriptionLoad, file.load) !== file.load;
-    if (separate) {
-      const description = Math.min(file.descriptionTokens!, file.tokens);
-      add(file.descriptionLoad!, description);
-      add(file.load, file.tokens - description);
-    } else add(file.load, file.tokens);
   }
   return totals;
 }
