@@ -2,18 +2,22 @@
  * Complexity checks that survive a loaded machine. An absolute "within N ms" flakes when other
  * workers share the CPU; the growth of the time with the input does not, and it is measured in
  * CPU time of this process, which other processes do not inflate. `expectLinear` times the work
- * at n and at 4n (best of a few interleaved runs) and fails when the time grew by 10× or more:
- * quadratic work grows about 16×, linear work about 4×, though caches and the garbage collector
- * push long single strings to 6–8×.
+ * at n and at 8n (best of 7 interleaved runs) and fails when the time grew by 32× or more, a
+ * log-log slope of 5/3. Quadratic work grows about 64× (slope 2). Linear work grows about 8×,
+ * but caches and the garbage collector push functions that build one long string to about 20×
+ * (slope 1.45) under load; 32× sits between the two, with a margin of 1.6× or more either way.
  */
 import { expect } from 'vitest';
 
-const FACTOR = 4;
-const MAX_RATIO = 10;
+const FACTOR = 8;
+const MAX_RATIO = 32;
 const RUNS = 7;
 /** Below this the timer and the scheduler dominate: the starting size doubles until it is reached. */
-const MIN_MS = 2;
+const MIN_MS = 1;
 const MAX_DOUBLINGS = 6;
+
+/** Timeout for a test that checks growth: the large size runs eight times, on a loaded CI runner. */
+export const GROWTH_TIMEOUT = 30_000;
 
 /** Builds the input of size n (untimed) and returns the work to time on it. */
 export type Prepare = (n: number) => () => unknown;

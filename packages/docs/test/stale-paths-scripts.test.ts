@@ -8,7 +8,7 @@ import { lineDeadTokens } from '../src/checks/dead.js';
 import { scriptRefs } from '../src/checks/missing-script.js';
 import { run } from '../src/main.js';
 import type { DocsReport, Finding } from '../src/report.js';
-import { expectLinear, expectLinearAsync } from './helpers/growth.js';
+import { GROWTH_TIMEOUT, expectLinear, expectLinearAsync } from './helpers/growth.js';
 
 const made: string[] = [];
 afterAll(() => {
@@ -641,50 +641,58 @@ describe('review fixes, round 2', () => {
     ).toEqual(['AGENTS.md:6 pnpm gone']);
   });
 
-  test('dead tokens of 5,000 findings in one file take linear time', () => {
-    const setupOf = (n: number) => {
-      const text = Array.from({ length: n }, (_, i) => `\`pnpm run gone${i}\``).join('\n');
-      const ctx = { root: '/', files: [], read: () => text };
-      const file = {
-        path: 'AGENTS.md',
-        harnesses: [],
-        load: 'always' as const,
-        bytes: text.length,
-        tokens: n * 10,
+  test(
+    'dead tokens of 5,000 findings in one file take linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      const setupOf = (n: number) => {
+        const text = Array.from({ length: n }, (_, i) => `\`pnpm run gone${i}\``).join('\n');
+        const ctx = { root: '/', files: [], read: () => text };
+        const file = {
+          path: 'AGENTS.md',
+          harnesses: [],
+          load: 'always' as const,
+          bytes: text.length,
+          tokens: n * 10,
+        };
+        const skill = {
+          ...file,
+          load: 'conditional' as const,
+          descriptionLoad: 'always' as const,
+          descriptionTokens: n * 10,
+        };
+        return { ctx, file, skill };
       };
-      const skill = {
-        ...file,
-        load: 'conditional' as const,
-        descriptionLoad: 'always' as const,
-        descriptionTokens: n * 10,
-      };
-      return { ctx, file, skill };
-    };
-    const { ctx, file, skill } = setupOf(5_000);
-    let always = 0;
-    let described = 0;
-    for (let line = 1; line <= 5_000; line++) always += lineDeadTokens(ctx, file, line);
-    for (let line = 1; line <= 5_000; line++) described += lineDeadTokens(ctx, skill, line);
-    expect(always).toBeGreaterThan(48_000);
-    expect(described).toBe(always);
-    expectLinear((n) => {
-      const { ctx, file, skill } = setupOf(n);
-      return () => {
-        for (let line = 1; line <= n; line++) lineDeadTokens(ctx, file, line);
-        for (let line = 1; line <= n; line++) lineDeadTokens(ctx, skill, line);
-      };
-    }, 1_000);
-  });
+      const { ctx, file, skill } = setupOf(5_000);
+      let always = 0;
+      let described = 0;
+      for (let line = 1; line <= 5_000; line++) always += lineDeadTokens(ctx, file, line);
+      for (let line = 1; line <= 5_000; line++) described += lineDeadTokens(ctx, skill, line);
+      expect(always).toBeGreaterThan(48_000);
+      expect(described).toBe(always);
+      expectLinear((n) => {
+        const { ctx, file, skill } = setupOf(n);
+        return () => {
+          for (let line = 1; line <= n; line++) lineDeadTokens(ctx, file, line);
+          for (let line = 1; line <= n; line++) lineDeadTokens(ctx, skill, line);
+        };
+      }, 1_000);
+    },
+  );
 
-  test('10,000 code spans on one line are checked in linear time', async () => {
-    const spans = (n: number) =>
-      repo({ 'src/a.ts': '', 'AGENTS.md': `${'Use `src/a.ts`. '.repeat(n)}\n` });
-    expect((await report(spans(10_000))).findings).toEqual([]);
-    await expectLinearAsync(async (n) => {
-      const dir = spans(n);
-      return () => report(dir);
-    }, 2_000);
-  });
+  test(
+    '10,000 code spans on one line are checked in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    async () => {
+      const spans = (n: number) =>
+        repo({ 'src/a.ts': '', 'AGENTS.md': `${'Use `src/a.ts`. '.repeat(n)}\n` });
+      expect((await report(spans(10_000))).findings).toEqual([]);
+      await expectLinearAsync(async (n) => {
+        const dir = spans(n);
+        return () => report(dir);
+      }, 2_000);
+    },
+  );
 
   test('the creation verb is read from the span sentence only', async () => {
     expect(

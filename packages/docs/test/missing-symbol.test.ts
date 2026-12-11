@@ -16,7 +16,7 @@ import { run } from '../src/main.js';
 import { estimateTokens } from '../src/tokens.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { materialize, readExpected } from './helpers/fixtures.js';
-import { expectLinear } from './helpers/growth.js';
+import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 async function report(dir: string, git?: GitRunner): Promise<DocsReport> {
   let out = '';
@@ -149,23 +149,27 @@ describe('symbolCandidates', () => {
     ]);
   });
 
-  test('a line with many names and many paths shares one path array', () => {
-    // Copilot round 2 on PR #32: copying the paths per name was quadratic.
-    const lineOf = (n: number) =>
-      Array.from({ length: n }, (_, i) => `\`nameXy${i}\``).join(' ') +
-      ' ' +
-      Array.from({ length: n }, (_, i) => `\`src/f${i}.ts\``).join(' ');
-    const found = symbolCandidates(lineOf(5000));
-    expect(found).toHaveLength(5000);
-    expect(found[0]!.paths).toHaveLength(5000);
-    expect(found[4999]!.paths).toBe(found[0]!.paths);
-    expectLinear((n) => {
-      const line = lineOf(n);
-      return () => symbolCandidates(line);
-    }, 1000);
-  });
+  test(
+    'a line with many names and many paths shares one path array',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Copilot round 2 on PR #32: copying the paths per name was quadratic.
+      const lineOf = (n: number) =>
+        Array.from({ length: n }, (_, i) => `\`nameXy${i}\``).join(' ') +
+        ' ' +
+        Array.from({ length: n }, (_, i) => `\`src/f${i}.ts\``).join(' ');
+      const found = symbolCandidates(lineOf(5000));
+      expect(found).toHaveLength(5000);
+      expect(found[0]!.paths).toHaveLength(5000);
+      expect(found[4999]!.paths).toBe(found[0]!.paths);
+      expectLinear((n) => {
+        const line = lineOf(n);
+        return () => symbolCandidates(line);
+      }, 1000);
+    },
+  );
 
-  test('linear on long input', () => {
+  test('linear on long input', { timeout: GROWTH_TIMEOUT }, () => {
     expect(symbolCandidates('`fooBar` '.repeat(20000))).toHaveLength(20000);
     expectLinear((n) => {
       const text = '`fooBar` '.repeat(n);
@@ -571,7 +575,7 @@ describe('missing-symbol check', () => {
     expect(reads).not.toContain('dir/server.ts');
   });
 
-  test('unterminated export lists are scanned once', () => {
+  test('unterminated export lists are scanned once', { timeout: GROWTH_TIMEOUT }, () => {
     // Copilot round 2 on PR #32: `[^}]*` rescanned the rest of the file per list.
     expect(exportedNames('export {\n'.repeat(50000))).toEqual([]);
     expect(exportedNames('export { a, b as c,\n type D }\nexport {')).toEqual(['a', 'c', 'D']);
@@ -629,7 +633,7 @@ describe('missing-symbol check', () => {
     for (const text of cases) expect(exportedNames(text)).toEqual(reference(text));
   });
 
-  test('reporting is linear: many findings on one long line', () => {
+  test('reporting is linear: many findings on one long line', { timeout: GROWTH_TIMEOUT }, () => {
     // Copilot review on PR #32: line lengths are counted once, not per finding.
     const many = (n: number) =>
       setup({
@@ -644,19 +648,23 @@ describe('missing-symbol check', () => {
     }, 2000);
   });
 
-  test('the textual search is linear: a long comment line full of the name', () => {
-    const long = (n: number) =>
-      setup({
-        'AGENTS.md': '`loadConfig`',
-        'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(n),
-      });
-    const { ctx, check } = long(200000);
-    expect(check(ctx)).toHaveLength(1);
-    expectLinear((n) => {
-      const { ctx, check } = long(n);
-      return () => check(ctx);
-    }, 20000);
-  });
+  test(
+    'the textual search is linear: a long comment line full of the name',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      const long = (n: number) =>
+        setup({
+          'AGENTS.md': '`loadConfig`',
+          'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(n),
+        });
+      const { ctx, check } = long(200000);
+      expect(check(ctx)).toHaveLength(1);
+      expectLinear((n) => {
+        const { ctx, check } = long(n);
+        return () => check(ctx);
+      }, 20000);
+    },
+  );
   test('the search regex is rebuilt only when the names left have halved', () => {
     // Copilot round 1 on PR #36: rebuilding after every file that found a name built one regex
     // per file, each over all the names left: quadratic in the names.

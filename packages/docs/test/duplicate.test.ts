@@ -23,7 +23,7 @@ import { run } from '../src/main.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { estimateTokens } from '../src/tokens.js';
 import { fixtureNames, materialize, readExpected } from './helpers/fixtures.js';
-import { expectLinear } from './helpers/growth.js';
+import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 const temps: string[] = [];
 afterAll(() => {
@@ -262,14 +262,18 @@ describe('normalize and sentences', () => {
     expect(sectionSimilarity(rule('docs/a(b)/alpha.md'), rule('docs/a(b)/beta.md'))).toBe(1);
   });
 
-  test('normalizing is linear: unmatched openers do not rescan the line', () => {
-    for (const opener of ['[', '](', '][', '<a', '`', '![']) {
-      expectLinear((n) => {
-        const line = `${opener.repeat(n)}x`;
-        return () => normalize(line);
-      }, 5000);
-    }
-  });
+  test(
+    'normalizing is linear: unmatched openers do not rescan the line',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      for (const opener of ['[', '](', '][', '<a', '`', '![']) {
+        expectLinear((n) => {
+          const line = `${opener.repeat(n)}x`;
+          return () => normalize(line);
+        }, 5000);
+      }
+    },
+  );
 
   test('blank lines and fences inside a section end a sentence', () => {
     const units = splitUnits(
@@ -514,37 +518,42 @@ describe('duplicate/section check', () => {
     expect(expected).toBeGreaterThan(0);
   });
 
-  test('scales: 2,000 sections across 200 files with one planted pair, in linear time', () => {
-    // Generated text over a 2,000-word vocabulary: every word recurs in many sections, so
-    // posting lists are long and an all-pairs loop would be quadratic in the number of files.
-    const vocab = Array.from({ length: 2000 }, (_, i) => `word${i.toString(36)}x`);
-    const corpus = (count: number) => {
-      let seed = 7;
-      const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-      const sentence = () =>
-        Array.from({ length: 8 }, () => vocab[Math.floor(rnd() * vocab.length)]).join(' ');
-      const files: Record<string, [LoadType, string]> = {};
-      for (let f = 0; f < count; f++) {
-        let text = '';
-        for (let k = 0; k < 10; k++)
-          text += `## S${k}\n\n${sentence()}. ${sentence()}. ${sentence()}.\n\n`;
-        files[`rules/${String(f).padStart(3, '0')}.md`] = ['always', text];
-      }
-      files['rules/000.md']![1] += TESTING_A;
-      files[`rules/${String(count - 1).padStart(3, '0')}.md`]![1] += TESTING_B;
-      return context(files);
-    };
-    const ctx = corpus(200);
-    expect(sectionsOf(ctx)).toHaveLength(2002);
-    expect(duplicateSection(ctx).map((f) => f.file)).toEqual(['rules/000.md', 'rules/199.md']);
-    expectLinear((n) => {
-      const c = corpus(n);
-      return () => duplicateSection(c);
-    }, 50);
-  });
+  test(
+    'scales: 2,000 sections across 200 files with one planted pair, in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Generated text over a 2,000-word vocabulary: every word recurs in many sections, so
+      // posting lists are long and an all-pairs loop would be quadratic in the number of files.
+      const vocab = Array.from({ length: 2000 }, (_, i) => `word${i.toString(36)}x`);
+      const corpus = (count: number) => {
+        let seed = 7;
+        const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+        const sentence = () =>
+          Array.from({ length: 8 }, () => vocab[Math.floor(rnd() * vocab.length)]).join(' ');
+        const files: Record<string, [LoadType, string]> = {};
+        for (let f = 0; f < count; f++) {
+          let text = '';
+          for (let k = 0; k < 10; k++)
+            text += `## S${k}\n\n${sentence()}. ${sentence()}. ${sentence()}.\n\n`;
+          files[`rules/${String(f).padStart(3, '0')}.md`] = ['always', text];
+        }
+        files['rules/000.md']![1] += TESTING_A;
+        files[`rules/${String(count - 1).padStart(3, '0')}.md`]![1] += TESTING_B;
+        return context(files);
+      };
+      const ctx = corpus(200);
+      expect(sectionsOf(ctx)).toHaveLength(2002);
+      expect(duplicateSection(ctx).map((f) => f.file)).toEqual(['rules/000.md', 'rules/199.md']);
+      expectLinear((n) => {
+        const c = corpus(n);
+        return () => duplicateSection(c);
+      }, 50);
+    },
+  );
 
   test.each([20, 300, 1200])(
     'bounded work: files × 40 sections × 5 sentences over %i common words, in linear time',
+    { timeout: GROWTH_TIMEOUT },
     (size) => {
       // Generated from common words (never distinctive), Zipf-weighted, so frequent words have
       // posting lists in the thousands: without the cap the search is quadratic.
@@ -602,38 +611,46 @@ describe('duplicate/section check', () => {
     ]);
   });
 
-  test('repetitive sections are bounded: thousands of copies of one sentence, in linear time', () => {
-    const anchor = 'Publish the Zephyrine bundle through the Quillfeather mirror on Tuesdays.\n';
-    const pair = (copies: number) => {
-      const text = `## Notes\n\n${anchor}${'Run the tests.\n'.repeat(copies)}`;
-      return context({ 'AGENTS.md': ['always', text], 'CLAUDE.md': ['always', text] });
-    };
-    expect(duplicateSection(pair(3000)).map((f) => f.file)).toEqual(['AGENTS.md', 'CLAUDE.md']);
-    expectLinear((n) => {
-      const ctx = pair(n);
-      return () => duplicateSection(ctx);
-    }, 500);
-  });
+  test(
+    'repetitive sections are bounded: thousands of copies of one sentence, in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      const anchor = 'Publish the Zephyrine bundle through the Quillfeather mirror on Tuesdays.\n';
+      const pair = (copies: number) => {
+        const text = `## Notes\n\n${anchor}${'Run the tests.\n'.repeat(copies)}`;
+        return context({ 'AGENTS.md': ['always', text], 'CLAUDE.md': ['always', text] });
+      };
+      expect(duplicateSection(pair(3000)).map((f) => f.file)).toEqual(['AGENTS.md', 'CLAUDE.md']);
+      expectLinear((n) => {
+        const ctx = pair(n);
+        return () => duplicateSection(ctx);
+      }, 500);
+    },
+  );
 
-  test('dead-token accounting reads each file once: thousands of dead sections, in linear time', () => {
-    // Every section of the second file repeats one of the first, and both are read by one tool.
-    const words = (k: number) =>
-      Array.from({ length: 8 }, (_, w) => `term${(k * 8 + w).toString(36)}q`).join(' ');
-    const pair = (count: number) => {
-      let text = '';
-      for (let k = 0; k < count; k++) text += `## S${k}\n\n${words(k)}.\n\n`;
-      const ctx = context({ 'AGENTS.md': ['always', text], 'GEMINI.md': ['always', text] });
-      ctx.files.forEach((f) => (f.harnesses = ['claude-md']));
-      return ctx;
-    };
-    const findings = duplicateSection(pair(3000));
-    expect(findings).toHaveLength(6000);
-    expect(findings.filter((f) => f.deadTokens! > 0)).toHaveLength(3000);
-    expectLinear((n) => {
-      const ctx = pair(n);
-      return () => duplicateSection(ctx);
-    }, 500);
-  });
+  test(
+    'dead-token accounting reads each file once: thousands of dead sections, in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Every section of the second file repeats one of the first, and both are read by one tool.
+      const words = (k: number) =>
+        Array.from({ length: 8 }, (_, w) => `term${(k * 8 + w).toString(36)}q`).join(' ');
+      const pair = (count: number) => {
+        let text = '';
+        for (let k = 0; k < count; k++) text += `## S${k}\n\n${words(k)}.\n\n`;
+        const ctx = context({ 'AGENTS.md': ['always', text], 'GEMINI.md': ['always', text] });
+        ctx.files.forEach((f) => (f.harnesses = ['claude-md']));
+        return ctx;
+      };
+      const findings = duplicateSection(pair(3000));
+      expect(findings).toHaveLength(6000);
+      expect(findings.filter((f) => f.deadTokens! > 0)).toHaveLength(3000);
+      expectLinear((n) => {
+        const ctx = pair(n);
+        return () => duplicateSection(ctx);
+      }, 500);
+    },
+  );
 
   test('compareSections pairs sentences exactly as sorting every matching position pair', () => {
     // The definition (spec §7): all matching pairs by score, then position; greedy one to one.

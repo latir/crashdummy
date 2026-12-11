@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { findImports, findMarkdownLinks, proseLines } from '../src/references.js';
-import { expectLinear } from './helpers/growth.js';
+import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 describe('code is blanked out', () => {
   test('fences and code spans, line numbers kept', () => {
@@ -112,7 +112,7 @@ describe('code spans follow CommonMark', () => {
     expect(proseLines('`a\\` @shown.md')[0]).toBe(`${' '.repeat(4)} @shown.md`);
   });
 
-  test('10,000 code spans are masked in linear time', () => {
+  test('10,000 code spans are masked in linear time', { timeout: GROWTH_TIMEOUT }, () => {
     const links = (n: number) => `${'`a` '.repeat(n)}[l](x.md) ${'``b`` '.repeat(n)}`;
     const imports = (n: number) => `${'``a`` '.repeat(n)}\` @y.md`;
     expect(findMarkdownLinks(links(10_000))).toEqual(['x.md']);
@@ -195,23 +195,27 @@ describe('a link needs its opening bracket', () => {
     ]);
   });
 
-  test('10,000 `](` and unclosed destinations are scanned in linear time', () => {
-    const lines = (n: number) => [
-      `${'](x.md) '.repeat(n)}[l](a.md)`,
-      '[a](<'.repeat(n),
-      '[a](x('.repeat(n),
-      '[a](x "'.repeat(n),
-      `${'[a]('.repeat(n)}[l](b.md)`,
-      `${'[[[['.repeat(n)}[l](c.md)`,
-    ];
-    expect(findMarkdownLinks(lines(10_000).join('\n'))).toEqual(['a.md', 'b.md', 'c.md']);
-    for (let k = 0; k < 6; k++) {
-      expectLinear((n) => {
-        const line = lines(n)[k]!;
-        return () => findMarkdownLinks(line);
-      }, 1000);
-    }
-  });
+  test(
+    '10,000 `](` and unclosed destinations are scanned in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      const lines = (n: number) => [
+        `${'](x.md) '.repeat(n)}[l](a.md)`,
+        '[a](<'.repeat(n),
+        '[a](x('.repeat(n),
+        '[a](x "'.repeat(n),
+        `${'[a]('.repeat(n)}[l](b.md)`,
+        `${'[[[['.repeat(n)}[l](c.md)`,
+      ];
+      expect(findMarkdownLinks(lines(10_000).join('\n'))).toEqual(['a.md', 'b.md', 'c.md']);
+      for (let k = 0; k < 6; k++) {
+        expectLinear((n) => {
+          const line = lines(n)[k]!;
+          return () => findMarkdownLinks(line);
+        }, 1000);
+      }
+    },
+  );
 });
 
 describe('escapes count backslashes', () => {
