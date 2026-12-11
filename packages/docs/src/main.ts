@@ -5,6 +5,7 @@ import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, walk, type DiscoverOptions, type GitRunner } from './discover.js';
 import { createChecks } from './checks/index.js';
 import type { Check, CheckContext } from './checks/context.js';
+import { aliasesOf } from './aliases.js';
 import { buildReport, type CheckFinding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
@@ -133,7 +134,8 @@ function dispatch(argv: readonly string[], io: Io): number {
       return text;
     },
   };
-  const report = buildReport(root, files, runChecks(ctx, createChecks({ paths })), ctx.read);
+  const findings = runChecks(ctx, createChecks({ paths }));
+  const report = buildReport(root, files, findings, ctx.read, aliasesOf(abs, files));
   io.stdout(`${formatReport(report, format, { color: io.color === true })}\n`);
   return EXIT.ok;
 }

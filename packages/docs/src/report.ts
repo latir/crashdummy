@@ -169,7 +169,8 @@ function withoutDeadLines(finding: CheckFinding): Finding {
 /**
  * The report for a set of discovered files and their findings, with the score and dead tokens
  * (spec §8). `read` gives a file's text by report path; it is needed only when a finding has
- * `deadLines`.
+ * `deadLines`. `aliases` groups paths of the same real file (`aliasesOf`), so dead lines found
+ * through one path count where that text is always loaded.
  */
 export function buildReport(
   root: string,
@@ -178,10 +179,14 @@ export function buildReport(
   read: (path: string) => string = (path) => {
     throw new Error(`buildReport: no reader for ${path}`);
   },
+  aliases?: ReadonlyMap<string, readonly string[]>,
 ): DocsReport {
   const sorted = [...files].sort((a, b) => byString(a.path, b.path));
   const totals = totalsOf(sorted);
-  totals.deadTokens = Math.min(totals.alwaysLoadedTokens, totalDeadTokens(sorted, findings, read));
+  totals.deadTokens = Math.min(
+    totals.alwaysLoadedTokens,
+    totalDeadTokens(sorted, findings, read, aliases),
+  );
   return {
     ...emptyReport(root),
     files: sorted,

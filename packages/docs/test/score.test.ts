@@ -1,8 +1,12 @@
 // Score and dead tokens (CD-33, spec §8, ADR 0003): per-file dead tokens from merged character
 // ranges, the score, and how checks' findings feed them.
-import { describe, expect, test } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, test } from 'vitest';
 import { deadTokensOf, measure } from '../src/checks/dead.js';
-import { buildReport, type AgentFile } from '../src/report.js';
+import { run } from '../src/main.js';
+import { buildReport, type AgentFile, type DocsReport } from '../src/report.js';
 import { scoreOf } from '../src/score.js';
 import { estimateTokens } from '../src/tokens.js';
 import type { CheckFinding } from '../src/checks/context.js';
@@ -210,5 +214,87 @@ describe('buildReport fills the score and dead totals', () => {
   test('without a reader, findings without dead lines still build (no score input)', () => {
     const r = buildReport('.', [agentFile('AGENTS.md', 'x\n')]);
     expect(r.score).toBe(100);
+  });
+});
+
+describe('symlinked paths: dead lines count where the text is always loaded', () => {
+  const temps: string[] = [];
+  afterAll(() => {
+    for (const dir of temps.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function tree(files: Record<string, string>, links: Record<string, string>): string {
+    const dir = mkdtempSync(join(tmpdir(), 'crashdummy-docs-score-'));
+    temps.push(dir);
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+    for (const [path, target] of Object.entries(links)) symlinkSync(target, join(dir, path));
+    return dir;
+  }
+
+  async function jsonReport(dir: string): Promise<DocsReport> {
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    return JSON.parse(out) as DocsReport;
+  }
+
+  const TESTING_A = `## Testing
+
+Write a failing test first. Run the whole suite before you commit.
+Never skip a test to get a build green; fix the cause instead.
+Keep tests small and name them after the behaviour they check.
+`;
+  const TESTING_B = `## Testing
+
+Write a failing test before the fix. Run the full suite before committing.
+Do not skip tests to make the build green: fix the underlying cause.
+Keep each test small and name it after the behaviour it checks.
+`;
+
+  // Copilot on PR #35: the root CLAUDE.md is a symlink to a conditional rule file that repeats
+  // an always-loaded rule. The duplicate check merges the two paths (Claude Code loads the copy
+  // always through CLAUDE.md), so the copy is dead, but the score read the conditional path's
+  // own load and counted nothing.
+  test('a dead copy found through a conditional path counts on its always-loaded alias', async () => {
+    const dir = tree(
+      {
+        '.claude/rules/a.md': TESTING_A,
+        '.claude/rules/z.md': `---\npaths:\n  - "src/**"\n---\n\n${TESTING_B}`,
+      },
+      { 'CLAUDE.md': '.claude/rules/z.md' },
+    );
+    const r = await jsonReport(dir);
+    expect(r.files.map((f) => [f.path, f.load])).toEqual([
+      ['.claude/rules/a.md', 'always'],
+      ['.claude/rules/z.md', 'conditional'],
+      ['CLAUDE.md', 'always'],
+    ]);
+    const dead = r.findings.find((f) => f.file === '.claude/rules/z.md');
+    expect(dead?.deadTokens).toBeGreaterThan(0);
+    expect(r.totals.deadTokens).toBe(dead!.deadTokens);
+    expect(r.score).toBe(scoreOf(r.totals.alwaysLoadedTokens, dead!.deadTokens!));
+    expect(r.score).toBeLessThan(100);
+  });
+
+  test('the same lines through two paths count once', () => {
+    const text = 'x\ny `a/b`\n';
+    const files = [
+      agentFile('.claude/rules/z.md', text, { load: 'conditional' }),
+      agentFile('CLAUDE.md', text),
+    ];
+    const aliases = new Map([
+      ['.claude/rules/z.md', ['.claude/rules/z.md', 'CLAUDE.md']],
+      ['CLAUDE.md', ['.claude/rules/z.md', 'CLAUDE.md']],
+    ]);
+    const r = buildReport(
+      '.',
+      files,
+      [stale('.claude/rules/z.md', 2), stale('CLAUDE.md', 2)],
+      () => text,
+      aliases,
+    );
+    expect(r.totals.deadTokens).toBe(deadTokensOf(measure(files[1]!, text), [[2, 2]]));
   });
 });

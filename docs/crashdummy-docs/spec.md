@@ -267,6 +267,7 @@ Token estimates are not additive across lines (`ceil` per line overcounts), and 
 2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies (§7: only where one agent tool loads an earlier copy too), intersected with its always-loaded text, and merged so overlapping text counts once. A line is its characters (code points) with its line break, so a file whose every line is dead has 0 live tokens. A skill's always-loaded description text is its description's source lines (§6).
 3. `fileDead = round(fileAlwaysTokens × deadChars / alwaysChars)`, and `fileDead = 0` when `alwaysChars` is 0 (no always-loaded text, or an empty file). It can never exceed the file's always-loaded tokens and is never `NaN`.
 4. `totals.deadTokens` is the sum of `fileDead`, so the score stays within 0 to 100.
+5. **Symlinked paths.** Paths that resolve to the same real file share one alias mapping (`packages/docs/src/aliases.ts`) with the duplicate check (§7). A finding on a path with no always-loaded text of its own has its dead lines counted on the first alias by path that has always-loaded text (a conditional `.claude/rules/z.md` that the root `CLAUDE.md` symlinks to counts on `CLAUDE.md`), merged with that entry's own dead lines so nothing counts twice.
 
 A finding's own `deadTokens` uses the same formula on its range alone, with the same zero rule. It orders findings in the agent format; findings can overlap, so their `deadTokens` are not summed.
 
