@@ -1,0 +1,294 @@
+{
+  "labeller": "claude-opus",
+  "schema": 1,
+  "items": {
+    "p028d13ccd": {
+      "label": "no"
+    },
+    "pcd2df89e8": {
+      "label": "no"
+    },
+    "p4d0d58b6e": {
+      "label": "no"
+    },
+    "p49f39a7d7": {
+      "label": "no"
+    },
+    "p6224f6461": {
+      "label": "no",
+      "reason": "no diff lines overlap this test"
+    },
+    "p5226cc315": {
+      "label": "no"
+    },
+    "p9da029950": {
+      "label": "no"
+    },
+    "p28e92b702": {
+      "label": "no"
+    },
+    "pccc85c1a8": {
+      "label": "no"
+    },
+    "pb98c74581": {
+      "label": "no",
+      "reason": "old toBeDefined/exists/startsWith replaced by stronger toBe(cachedCaddy)"
+    },
+    "p57449d5d8": {
+      "label": "no"
+    },
+    "pb90cfd4e9": {
+      "label": "no"
+    },
+    "pbca5d67b9": {
+      "label": "no"
+    },
+    "p242fc46c3": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "pb5399aa37": {
+      "label": "no",
+      "reason": "split into one test per screen with same assertions"
+    },
+    "p028ec19a9": {
+      "label": "no"
+    },
+    "p542c0caba": {
+      "label": "no"
+    },
+    "p7c377c41a": {
+      "label": "no",
+      "reason": "late-cancellation assert.rejects was moved into the preceding test in the same change"
+    },
+    "p3cbd3fd1c": {
+      "label": "no"
+    },
+    "p35afe8a7f": {
+      "label": "no"
+    },
+    "p797277727": {
+      "label": "no"
+    },
+    "p039beaf51": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p30c6589d2": {
+      "label": "no"
+    },
+    "p7f42f60ab": {
+      "label": "no",
+      "reason": "only dropped assertion is workspace-creation setup status, moved to a fixture"
+    },
+    "pfa8bb65e6": {
+      "label": "no"
+    },
+    "pf54267c27": {
+      "label": "no",
+      "reason": "awaits `done` which only resolves when the abort signal fires; a bug makes the test time out"
+    },
+    "p0dd5d2334": {
+      "label": "no"
+    },
+    "p92d8dccf8": {
+      "label": "no"
+    },
+    "p9351aa9dc": {
+      "label": "no"
+    },
+    "p9c3587b09": {
+      "label": "no"
+    },
+    "pc81dff52c": {
+      "label": "yes",
+      "reason": "whole resolveSandboxBackend describe deleted, no equivalent added in the diff"
+    },
+    "pb39cef735": {
+      "label": "no",
+      "reason": "supertest .expect(400) asserts status"
+    },
+    "p64545b72f": {
+      "label": "no",
+      "reason": "fixture guard test: existence of the recorded run is the point; later tests check values"
+    },
+    "pabe2de334": {
+      "label": "no"
+    },
+    "paa3ccb1d9": {
+      "label": "no",
+      "reason": "pins call arguments with toEqual"
+    },
+    "pc97c57a09": {
+      "label": "yes",
+      "reason": "only constructs the service via createInstance; no assertion and title does not say not-throwing is the point"
+    },
+    "p9dbb4fb8e": {
+      "label": "no"
+    },
+    "p4d4f79227": {
+      "label": "no",
+      "reason": "delegates to an imported conformance suite case's run(), which asserts by name"
+    },
+    "pc265008b9": {
+      "label": "no"
+    },
+    "pbfc257003": {
+      "label": "yes",
+      "reason": "hover-popover test deleted outright; replacement test only checks inbox excludes agent traffic, popover action hiding not covered"
+    },
+    "p1c116fbd7": {
+      "label": "no",
+      "reason": "teardown idempotence: the call count is the behaviour, cleanup has no result"
+    },
+    "p4f456de50": {
+      "label": "no",
+      "reason": "getByText throws if absent; presence of the label is the behaviour"
+    },
+    "pae9eaa3d2": {
+      "label": "no",
+      "reason": "idempotent delete: not calling delete twice is the behaviour"
+    },
+    "p77b1a6ccb": {
+      "label": "no"
+    },
+    "p23f4d008b": {
+      "label": "no",
+      "reason": "file existence is the behaviour (links resolvable)"
+    },
+    "p0ed69ad62": {
+      "label": "no",
+      "reason": "assertions on args inside the runner mock"
+    },
+    "p1a803dcb3": {
+      "label": "no",
+      "reason": "onClick callback contract: the call is the behaviour"
+    },
+    "pdc837be8a": {
+      "label": "no"
+    },
+    "p010e651ad": {
+      "label": "yes",
+      "reason": "cancellation-reference test deleted; only a fail-closed rejects test added, returned reference behaviour no longer covered (behaviour intentionally changed)"
+    },
+    "pd3b20612a": {
+      "label": "no",
+      "reason": "diff only adds tests above; nothing removed from this test"
+    },
+    "pdd2f86af5": {
+      "label": "yes",
+      "reason": "whole resolveSandboxBackend describe deleted, unknown-backend throw not covered elsewhere in the diff"
+    },
+    "p6736f0289": {
+      "label": "no"
+    },
+    "p7a3cb3dc8": {
+      "label": "no",
+      "reason": "renamed; same source still tested with a new specific disabled message"
+    },
+    "pa9dd52669": {
+      "label": "no",
+      "reason": "renamed and extended with an extra state"
+    },
+    "pf93a3da33": {
+      "label": "no"
+    },
+    "pd8bea3d2b": {
+      "label": "no",
+      "reason": "diff only adds a helper; test unchanged"
+    },
+    "p621f7d956": {
+      "label": "no",
+      "reason": "test renamed to 'release tags in the v* namespace are immutable', still present"
+    },
+    "p8a469a540": {
+      "label": "yes",
+      "reason": "removed nodeVersion/rootPackageLockSha256 preservation checks; title still claims unrelated fingerprints are preserved, nothing replaces them"
+    },
+    "p803f91027": {
+      "label": "no",
+      "reason": "helper asserts the expected error message pattern matched"
+    },
+    "p76103b6c5": {
+      "label": "no",
+      "reason": "fire-and-forget handler whose only effect is calling the service"
+    },
+    "p50d36d32b": {
+      "label": "yes",
+      "reason": "forum-activity open-detail test deleted; new test only asserts channel traffic is excluded (behaviour changed), detail view not covered"
+    },
+    "p9c85695d3": {
+      "label": "no",
+      "reason": "only dropped assertion is workspace-creation setup status, moved to a fixture"
+    },
+    "p9ab7e0cf0": {
+      "label": "yes",
+      "reason": "Node-drift restore + idempotence test deleted in a redesign; no new test covers drift or idempotent re-run"
+    },
+    "peda79f627": {
+      "label": "no",
+      "reason": "rewritten in place as 'registers every batch script before binding the inline environment' for redesigned behaviour"
+    },
+    "p1f56c1ad8": {
+      "label": "no",
+      "reason": "the settle/alert call is the behaviour under test"
+    },
+    "p3b8feffa3": {
+      "label": "no",
+      "reason": "receiving a response at all is the behaviour (found vs not found)"
+    },
+    "p951c5efd2": {
+      "label": "yes",
+      "reason": "only check is getByTestId('epic-sidebar') not.toBeNull; title claims loading chat and artifact panels but neither is checked"
+    },
+    "p7920237d3": {
+      "label": "no",
+      "reason": "assertion in taskHandler must run 3 times before the promise resolves; otherwise the test times out"
+    },
+    "p9fa0f8f86": {
+      "label": "yes",
+      "reason": "only expect(service).toBeDefined(); the custom temperature is never checked"
+    },
+    "peeef53865": {
+      "label": "no"
+    },
+    "p2c383ba30": {
+      "label": "yes",
+      "reason": "only expect(result).toBeDefined(); never checks CLAUDE_MEM_MODEL is 'bom-model'"
+    },
+    "pc2331dc58": {
+      "label": "no",
+      "reason": "renamed to 'reports a forbidden request without ending the session' for changed behaviour"
+    },
+    "pa2cf9cafa": {
+      "label": "no",
+      "reason": "cleanup calls to docker/iptables are the effect under test"
+    },
+    "pa74437f27": {
+      "label": "no"
+    },
+    "p87f2b7e78": {
+      "label": "no",
+      "reason": "receiving a response at all is the behaviour (found vs not found)"
+    },
+    "p80fac3eda": {
+      "label": "no",
+      "reason": "no diff overlaps the test"
+    },
+    "p3b3b8ff93": {
+      "label": "yes",
+      "reason": "forbidden-word refusal test deleted outright, nothing equivalent added in the diff"
+    },
+    "p26e0a9080": {
+      "label": "no",
+      "reason": "getByText with a specific regex is the check"
+    },
+    "p551911854": {
+      "label": "no",
+      "reason": "title says existence on construction is the behaviour"
+    },
+    "pc285932d1": {
+      "label": "no"
+    }
+  }
+}
