@@ -278,6 +278,55 @@ Keep each test small and name it after the behaviour it checks.
     expect(r.score).toBeLessThan(100);
   });
 
+  // Copilot round 2 on PR #35: CLAUDE.md is a symlink to a skill whose body repeats an
+  // always-loaded rule. The skill path has always-loaded text of its own (its description), so the
+  // body's dead lines stayed there and intersected with the description to 0: score 100.
+  test('a dead copy in a skill body counts on the alias that loads the whole file', async () => {
+    const dir = tree(
+      {
+        '.claude/rules/a.md': TESTING_A,
+        '.claude/skills/z/SKILL.md': `---\nname: z\ndescription: Testing rules for the repo.\n---\n\n${TESTING_B}`,
+      },
+      { 'CLAUDE.md': '.claude/skills/z/SKILL.md' },
+    );
+    const r = await jsonReport(dir);
+    const skill = r.files.find((f) => f.path === '.claude/skills/z/SKILL.md');
+    expect(skill?.descriptionLoad).toBe('always');
+    expect(r.files.find((f) => f.path === 'CLAUDE.md')?.load).toBe('always');
+    const dead = r.findings.find((f) => f.file === '.claude/skills/z/SKILL.md');
+    expect(dead?.deadTokens).toBeGreaterThan(0);
+    expect(r.totals.deadTokens).toBe(dead!.deadTokens);
+    expect(r.score).toBeLessThan(100);
+  });
+
+  test('description and body lines of one skill merge on the whole-file alias', () => {
+    const text = '---\ndescription: Uses `a/b`.\n---\n\nBody `c/d`.\n';
+    const files = [
+      agentFile('.claude/skills/z/SKILL.md', text, {
+        harnesses: ['claude-skills'],
+        load: 'on-demand',
+        descriptionTokens: 4,
+        descriptionLoad: 'always',
+      }),
+      agentFile('CLAUDE.md', text),
+    ];
+    const group = ['.claude/skills/z/SKILL.md', 'CLAUDE.md'];
+    const aliases = new Map(group.map((p) => [p, group]));
+    const r = buildReport(
+      '.',
+      files,
+      [stale(group[0]!, 2), stale(group[0]!, 5), stale('CLAUDE.md', 5)],
+      () => text,
+      aliases,
+    );
+    expect(r.totals.deadTokens).toBe(
+      deadTokensOf(measure(files[1]!, text), [
+        [2, 2],
+        [5, 5],
+      ]),
+    );
+  });
+
   test('the same lines through two paths count once', () => {
     const text = 'x\ny `a/b`\n';
     const files = [
