@@ -43,6 +43,8 @@ const ESCAPE = /\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})/g;
  */
 const EXPORT_TEXT =
   /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)|^[ \t]*export\s+(?:type\s+)?(\{)/gm;
+/** `EXPORT_TEXT` tried at one line start (sticky), so the scan can skip to each `export`. */
+const EXPORT_AT = new RegExp(EXPORT_TEXT.source, 'my');
 /**
  * First words a renamed leading word must use on both sides (`loadConfig` / `parseConfig`):
  * plain action verbs. Fixed and small on purpose, so a noun prefix (`HttpClient` / `ApiClient`,
@@ -66,6 +68,8 @@ const MAX_CONFIRM_PARSES = 8;
 export interface MissingSymbolOptions {
   /** Every file discovery walked under the root (`walk(root, options)`), root-relative. */
   paths: readonly string[];
+  /** Work counter for tests: each near-miss ranking of an exported name adds one. */
+  work?: { ranks: number };
 }
 
 /** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
@@ -79,19 +83,29 @@ function decodeEscapes(text: string): string {
 
 const escapeRegExp = (s: string) => s.replace(/[$]/g, '\\$&');
 
+/** A regex for any of `names` as a whole word, longest first. */
+function wordPattern(names: Iterable<string>): RegExp {
+  const pattern = [...names]
+    .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
+    .map(escapeRegExp)
+    .join('|');
+  return new RegExp(`(?<![\\w$])(?:${pattern})(?![\\w$])`, 'g');
+}
+
 /**
  * The names among `names` that occur as a whole word on a non-comment line of some file in
- * `texts`. One regex pass per file; stops once every name is found. Linear: line starts are
- * tracked forward, never searched backwards.
+ * `texts`. One regex pass per file; stops once every name is found. Once the names still sought
+ * are at most half of those the regex was built from, it is rebuilt from them, so names found
+ * early stop costing on the remaining files (CD-34: the regex's cost grows with its
+ * alternatives). Rebuilding only on halving keeps the total build cost linear in the names
+ * (Copilot round 1 on PR #36: rebuilding after every file that found a name was quadratic).
+ * Linear: line starts are tracked forward, never searched backwards.
  */
 function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<string> {
   const found = new Set<string>();
   if (names.size === 0) return found;
-  const pattern = [...names]
-    .sort((a, b) => b.length - a.length)
-    .map(escapeRegExp)
-    .join('|');
-  const word = new RegExp(`(?<![\\w$])(?:${pattern})(?![\\w$])`, 'g');
+  let word = wordPattern(names);
+  let sought = names.size; // the names `word` was built from
   for (const raw of texts) {
     const text = decodeEscapes(raw);
     let lineStart = 0;
@@ -106,6 +120,11 @@ function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<s
         comment = COMMENT_LINE.test(text.slice(lineStart, Math.min(lineEnd, lineStart + 200)));
       }
       if (!comment && found.add(m[0]).size === names.size) return found;
+    }
+    if (names.size - found.size <= sought / 2) {
+      const left = [...names].filter((n) => !found.has(n));
+      word = wordPattern(left);
+      sought = left.length;
     }
   }
   return found;
@@ -263,18 +282,27 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     // No JS/TS code: nothing can be said (a Go or Python repo would flag every symbol).
     if (sources.length === 0) return [];
 
+    // Only a name that can be flagged is searched for: one that may have a near-miss export, or
+    // one named on a line with a path. Any other name is silent whether it is in the code or
+    // not, so the search for it is skipped (CD-34: on large repos the search for every library
+    // name dominated the run). Near misses past the ranking budget are ranked only for the names
+    // the search leaves missing (Copilot round 2 on PR #36).
     const names = new Set(occurrences.map((o) => o.name));
+    const index = nearMissIndex(ctx, sources, names, options.work);
+    const flaggable = new Set(index.flaggable);
+    for (const o of occurrences) if (o.paths.length > 0) flaggable.add(o.name);
+    if (flaggable.size === 0) return [];
     const searched = [...sources, ...options.paths.filter((p) => COMPONENT.test(p))];
     const found = foundInText(
       (function* () {
         for (const p of searched) yield ctx.read(p);
       })(),
-      names,
+      flaggable,
     );
-    const missing = new Set([...names].filter((n) => !found.has(n)));
+    const missing = new Set([...flaggable].filter((n) => !found.has(n)));
     if (missing.size === 0) return [];
 
-    const near = nearMisses(ctx, sources, missing);
+    const near = confirmNearMisses(ctx, index.shortlist(missing), missing);
     const tiedFile = tiedFiles(ctx);
     const findings: Finding[] = [];
     // Whether a line names an export, once per file, line and export: a long line can hold
@@ -323,62 +351,159 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
   };
 }
 
+/** Exported names that may be near misses of one name: rank and the files that seem to export them. */
+type Shortlist = Map<string, Map<string, { rank: number; paths: string[] }>>;
+
+/** The near-miss candidates of a set of names: ranked up front within a budget, else on demand. */
+interface NearMissIndex {
+  /**
+   * The names that may have a near miss: those ranked up front that have one, and those whose
+   * ranking was deferred. Every other name has none.
+   */
+  flaggable: Set<string>;
+  /** The near misses of `missing` (names in `flaggable`), ranking the deferred ones now. */
+  shortlist(missing: Iterable<string>): Shortlist;
+}
+
 /**
- * For each missing name, its closest near miss among the names the repo exports, with the file
- * that exports it. Exports are shortlisted from the text and confirmed by parsing; a file with a
- * syntax error confirms nothing. A cheap pre-check (first and last character and length for an
- * inside edit, the tail for a renamed verb) rejects almost every exported name before ranking;
- * when no missing name can have a near miss at all, no source is scanned for exports.
+ * Rankings spent up front per gated candidate and per name; past that, ranking waits for the
+ * presence search. Up to it, ranking first keeps the presence search to names with a real near
+ * miss, which is what makes large repos fast (CD-34).
  */
-function nearMisses(
+const RANK_BUDGET = 8;
+
+/**
+ * The exported names that may be near misses of each name, by their text (spec §6). Scanning the
+ * sources applies only a cheap pre-check (first and last character and a length at most 2 apart
+ * for an inside edit, the tail for a renamed verb), keyed so each exported name costs a fixed
+ * number of lookups. Ranking every name against every export that passes it is quadratic when n
+ * documented names share a key with n exports (`apiThing0000Type`, …), even though every name is
+ * in the code (Copilot round 2 on PR #36). So ranking up front is held to a budget linear in the
+ * names and gated exports, spent on the names with the fewest candidates first; the rest are
+ * ranked only if the presence search leaves them missing. Ranking is the same either way, so the
+ * output is too. Each shortlisted export is confirmed by parsing later. When no name can have a
+ * near miss at all, no source is scanned.
+ */
+function nearMissIndex(
   ctx: CheckContext,
   sources: readonly string[],
-  missing: ReadonlySet<string>,
-): Map<string, { name: string; path: string }> {
+  names: ReadonlySet<string>,
+  work?: { ranks: number },
+): NearMissIndex {
   interface Probe {
     name: string;
-    length: number;
-    rank: (e: string) => number | undefined;
+    /** `${first}${last}\0${length}` keys of the exported names it may be an inside edit of. */
+    keys: string[];
+    tail: string;
   }
-  const byEnds = new Map<string, Probe[]>();
-  const byTail: (Probe & { tail: string })[] = [];
-  for (const name of missing) {
+  type Hit = { name: string; path: string };
+  const probes: Probe[] = [];
+  const wantedKeys = new Set<string>();
+  // tail length → tails, so an exported name is looked up once per distinct length
+  const wantedTails = new Map<number, Set<string>>();
+  for (const name of names) {
     const key = keyOf(name);
-    const probe: Probe = { name, length: key.length, rank: nearMissTo(name) };
+    const keys: string[] = [];
     if (key.ends !== undefined) {
-      const list = byEnds.get(key.ends);
-      if (list) list.push(probe);
-      else byEnds.set(key.ends, [probe]);
+      for (let d = -2; d <= 2; d++) keys.push(`${key.ends}\0${key.length + d}`);
+      for (const k of keys) wantedKeys.add(k);
     }
-    if (key.tail !== '') byTail.push({ ...probe, tail: key.tail });
+    if (key.tail !== '') {
+      let tails = wantedTails.get(key.tail.length);
+      if (!tails) wantedTails.set(key.tail.length, (tails = new Set()));
+      tails.add(key.tail);
+    }
+    if (keys.length > 0 || key.tail !== '') probes.push({ name, keys, tail: key.tail });
   }
-  const result = new Map<string, { name: string; path: string }>();
-  if (byEnds.size === 0 && byTail.length === 0) return result;
-
-  // name → exported name → rank and the files that seem to export it
-  const shortlist = new Map<string, Map<string, { rank: number; paths: string[] }>>();
-  const consider = (probe: Probe, e: string, path: string) => {
-    const rank = probe.rank(e);
-    if (rank === undefined) return;
-    let byName = shortlist.get(probe.name);
-    if (!byName) shortlist.set(probe.name, (byName = new Map()));
-    const entry = byName.get(e);
-    if (!entry) byName.set(e, { rank, paths: [path] });
-    else if (!entry.paths.includes(path)) entry.paths.push(path);
+  const byKey = new Map<string, Hit[]>();
+  const byTail = new Map<string, Hit[]>();
+  let stored = 0;
+  const push = (map: Map<string, Hit[]>, key: string, hit: Hit) => {
+    stored++;
+    const list = map.get(key);
+    if (list) list.push(hit);
+    else map.set(key, [hit]);
   };
-  for (const path of sources) {
-    const text = ctx.read(path);
-    if (!text.includes('export')) continue;
-    for (const e of exportedNames(text)) {
-      const sameEnds = byEnds.get(e[0]! + e[e.length - 1]!);
-      if (sameEnds) {
-        for (const probe of sameEnds) {
-          if (Math.abs(probe.length - e.length) <= 2) consider(probe, e, path);
+  if (probes.length > 0) {
+    for (const path of sources) {
+      const text = ctx.read(path);
+      if (!text.includes('export')) continue;
+      for (const e of exportedNames(text)) {
+        const key = `${e[0]!}${e[e.length - 1]!}\0${e.length}`;
+        if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        for (const [length, tails] of wantedTails) {
+          if (e.length < length) continue;
+          const tail = e.slice(e.length - length);
+          if (tails.has(tail)) push(byTail, tail, { name: e, path });
         }
       }
-      for (const probe of byTail) if (e.endsWith(probe.tail)) consider(probe, e, path);
     }
   }
+  const listsOf = (probe: Probe): Hit[][] => {
+    const lists: Hit[][] = [];
+    for (const k of probe.keys) {
+      const list = byKey.get(k);
+      if (list) lists.push(list);
+    }
+    const list = probe.tail !== '' ? byTail.get(probe.tail) : undefined;
+    if (list) lists.push(list);
+    return lists;
+  };
+
+  const shortlist: Shortlist = new Map();
+  const rank = (name: string, lists: Hit[][]) => {
+    const rankOf = nearMissTo(name);
+    for (const list of lists) {
+      for (const { name: e, path } of list) {
+        if (work) work.ranks++;
+        const r = rankOf(e);
+        if (r === undefined) continue;
+        let entries = shortlist.get(name);
+        if (!entries) shortlist.set(name, (entries = new Map()));
+        const entry = entries.get(e);
+        if (!entry) entries.set(e, { rank: r, paths: [path] });
+        else if (!entry.paths.includes(path)) entry.paths.push(path);
+      }
+    }
+  };
+  const gated = probes
+    .map((probe) => {
+      const lists = listsOf(probe);
+      return { name: probe.name, lists, cost: lists.reduce((n, l) => n + l.length, 0) };
+    })
+    .filter((g) => g.cost > 0)
+    .sort((a, b) => a.cost - b.cost || (a.name < b.name ? -1 : 1));
+  let budget = RANK_BUDGET * (stored + probes.length);
+  const deferred = new Map<string, Hit[][]>();
+  for (const g of gated) {
+    if (g.cost <= budget) {
+      budget -= g.cost;
+      rank(g.name, g.lists);
+    } else deferred.set(g.name, g.lists);
+  }
+  return {
+    flaggable: new Set([...shortlist.keys(), ...deferred.keys()]),
+    shortlist(missing) {
+      for (const name of missing) {
+        const lists = deferred.get(name);
+        if (lists) rank(name, lists);
+      }
+      return shortlist;
+    },
+  };
+}
+
+/**
+ * For each missing name, its closest near miss among the shortlisted exports, with the file that
+ * exports it, confirmed by parsing: a file with a syntax error confirms nothing, and at most
+ * `MAX_CONFIRM_PARSES` files are parsed per name.
+ */
+function confirmNearMisses(
+  ctx: CheckContext,
+  shortlist: Shortlist,
+  missing: ReadonlySet<string>,
+): Map<string, { name: string; path: string }> {
+  const result = new Map<string, { name: string; path: string }>();
   const parsed = new Map<string, Set<string> | null>();
   const exportsIn = (path: string): Set<string> | null => {
     let out = parsed.get(path);
@@ -391,6 +516,7 @@ function nearMisses(
     return out;
   };
   for (const [name, byName] of shortlist) {
+    if (!missing.has(name)) continue;
     const ranked = [...byName].sort(
       ([a, x], [b, y]) => x.rank - y.rank || (a < b ? -1 : a > b ? 1 : 0),
     );
@@ -416,7 +542,7 @@ function nearMisses(
 export function exportedNames(text: string): string[] {
   const out: string[] = [];
   let close = -1; // the first `}` at or after the last list start; text.length when none is left
-  for (const m of text.matchAll(EXPORT_TEXT)) {
+  for (const m of exportMatches(text)) {
     if (m[1] !== undefined) {
       out.push(m[1]);
       continue;
@@ -430,6 +556,32 @@ export function exportedNames(text: string): string[] {
     out.push(...listNames(text.slice(open, close)));
   }
   return out;
+}
+
+/**
+ * The matches of `EXPORT_TEXT` in `text`, in order, found from each `export` with `indexOf` and
+ * tested at its line start: the same matches as `text.matchAll(EXPORT_TEXT)`, several times
+ * faster on large sources, as most positions are never tried (CD-34). A match never runs past a
+ * line that starts with `export` (no keyword it needs is `export`), so testing each line start
+ * once finds them all.
+ */
+function* exportMatches(text: string): Generator<RegExpExecArray> {
+  let i = text.indexOf('export');
+  while (i !== -1) {
+    let start = i;
+    while (start > 0 && (text[start - 1] === ' ' || text[start - 1] === '\t')) start--;
+    const before = start === 0 ? '\n' : text[start - 1]!;
+    if (before === '\n' || before === '\r' || before === '\u2028' || before === '\u2029') {
+      EXPORT_AT.lastIndex = start;
+      const m = EXPORT_AT.exec(text);
+      if (m) {
+        yield m;
+        i = text.indexOf('export', Math.max(m.index + m[0].length, i + 1));
+        continue;
+      }
+    }
+    i = text.indexOf('export', i + 1);
+  }
 }
 
 /** The exported names of an `export { a, b as c, type D }` list. */

@@ -12,6 +12,7 @@
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
+    "test:dogfood": "vitest run --config vitest.dogfood.config.ts",
     "lint": "oxlint && prettier --check .",
     "format": "prettier --write .",
     "check:deps": "node scripts/check-prod-deps.mjs",

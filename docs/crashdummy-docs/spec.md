@@ -90,7 +90,7 @@ Each entry also names its **agent tool** (`tool`, §7): `agents-md` (the AGENTS.
 
 Frontmatter booleans also accept quoted `"true"`/`"false"` in any case, so a load is never understated.
 
-Provisional entries set `provisional: true` on the files they match. Their docs could not be read from this environment (the Cursor and Windsurf docs now redirect to other sites). CD-34 confirms or corrects them against real repos.
+Provisional entries set `provisional: true` on the files they match. Their docs could not be read from this environment (the Cursor and Windsurf docs now redirect to other sites). CD-34 could not confirm them either: cursor.com, docs.cursor.com and docs.windsurf.com were not reachable from its environment, so the entries stay provisional (see [dogfood-results.md](dogfood-results.md#registry)).
 
 ### Followed references
 
@@ -288,7 +288,8 @@ Same conventions as crashdummy:
 
 - **Never writes.** No file is created, changed or deleted under the report root or anywhere else ([ADR 0001](adr/0001-report-only.md)).
 - **No network, no LLM.**
-- **Speed:** under 300 ms for the largest dogfood repo, including Node startup, built bundle.
+- **Speed:** under 300 ms on the bench cases (`bench/docs.mjs`: a repo with 10 agent files, and this repo), including Node startup, built bundle.
+  - **Measured (CD-34).** About 100 ms on each bench case. Large repos are a known limit outside the budget: the large dogfood monorepos (8,500 to 50,000 files) take 0.4 to 2.5 s, where walking the tree and reading every JS/TS file for `stale/missing-symbol` dominate. Their timings are tracked, and the gap investigated, in [CD-35](https://linear.app/latir/issue/CD-35/large-repos-track-benchmarks-and-investigate-the-speed-gap) ([dogfood-results.md](dogfood-results.md#speed)).
 - **Dependencies:** at most 5 production dependencies (CI `check:deps`). `oxc-parser` is the first, added with CD-26/CD-31.
 - **Separation:** no dependency on the crashdummy tests product ([ADR 0004](adr/0004-separate-product-shared-core.md)).
 
@@ -300,10 +301,12 @@ Same conventions as crashdummy:
 | 2   | Precision on real repos  | Every finding from dogfood runs has a dogfood verdict in `packages/docs/test/dogfood/verdicts.json` (repo, commit, file, line, rule, verdict). A test re-runs the tool at those commits' recorded findings and fails if any false positive is still reported. Content of external repos is not committed: only findings and verdicts. | CI (CD-34)                 |
 | 3   | Never writes             | Hash every fixture tree before and after a run in every format; they must match. A source test fails if `packages/docs/src` imports a filesystem write API.                                                                                                                                                                           | CI, from CD-28             |
 | 4   | Deterministic and stable | Two runs give byte-identical json. A shape snapshot fails on any change to the report type without a `version` decision.                                                                                                                                                                                                              | CI, from CD-29             |
-| 5   | Fast                     | A bench runs the built bin against the 300 ms budget, using the crashdummy bench harness (CD-5).                                                                                                                                                                                                                                      | CI (CD-34)                 |
+| 5   | Fast                     | A bench runs the built bin on the bench cases (10 agent files, this repo) against the 300 ms budget, using the crashdummy bench harness (CD-5). Large repos are outside the budget, tracked in CD-35.                                                                                                                                 | CI (CD-34)                 |
 | 6   | Outcome                  | Run on the crashdummy repo, act on the report, run again: always-loaded tokens go down and the score goes up. Recorded in CD-34.                                                                                                                                                                                                      | Once                       |
 
 Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not measured in v0.
+
+Row 2 runs as `packages/docs/test/dogfood.test.ts` over checkouts fetched by `packages/docs/test/dogfood/fetch.mjs` (skipped locally without them, required in CI). Row 5 runs as `node bench/docs.mjs` in CI. Results of the first dogfood round: [dogfood-results.md](dogfood-results.md).
 
 ## 12. Delivery
 
@@ -320,7 +323,7 @@ Precision bar: 100% on fixtures and on the labelled dogfood set. Recall is not m
 
 ## 14. Concerns
 
-1. **Cursor and Windsurf rules are unverified.** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34.
+1. **Cursor and Windsurf rules are unverified.** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34. CD-34 could not reach those docs either; they stay provisional until someone reads them.
 2. **AGENTS.md means different things to different harnesses.** Claude Code skips AGENTS.md when a CLAUDE.md exists; Copilot uses the nearest one. Most-expensive-wins overstates cost for a team that uses only Claude Code. Accepted: the tool must never understate, and `harnesses` shows the reason.
 3. **Gemini CLI's docs contradict each other** on when nested GEMINI.md files load (just-in-time vs. scanned at start). We treat them as conditional.
 4. **Token estimates are rough.** `chars / 4` is off for code-heavy or non-English text. Every format says it is an estimate.

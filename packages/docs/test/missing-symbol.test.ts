@@ -16,6 +16,7 @@ import { run } from '../src/main.js';
 import { estimateTokens } from '../src/tokens.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { materialize, readExpected } from './helpers/fixtures.js';
+import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 async function report(dir: string, git?: GitRunner): Promise<DocsReport> {
   let out = '';
@@ -148,25 +149,32 @@ describe('symbolCandidates', () => {
     ]);
   });
 
-  test('a line with many names and many paths shares one path array', () => {
-    // Copilot round 2 on PR #32: copying the paths per name was quadratic.
-    const line =
-      Array.from({ length: 5000 }, (_, i) => `\`nameXy${i}\``).join(' ') +
-      ' ' +
-      Array.from({ length: 5000 }, (_, i) => `\`src/f${i}.ts\``).join(' ');
-    const t = performance.now();
-    const found = symbolCandidates(line);
-    expect(found).toHaveLength(5000);
-    expect(found[0]!.paths).toHaveLength(5000);
-    expect(found[4999]!.paths).toBe(found[0]!.paths);
-    expect(performance.now() - t).toBeLessThan(1000);
-  });
+  test(
+    'a line with many names and many paths shares one path array',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Copilot round 2 on PR #32: copying the paths per name was quadratic.
+      const lineOf = (n: number) =>
+        Array.from({ length: n }, (_, i) => `\`nameXy${i}\``).join(' ') +
+        ' ' +
+        Array.from({ length: n }, (_, i) => `\`src/f${i}.ts\``).join(' ');
+      const found = symbolCandidates(lineOf(5000));
+      expect(found).toHaveLength(5000);
+      expect(found[0]!.paths).toHaveLength(5000);
+      expect(found[4999]!.paths).toBe(found[0]!.paths);
+      expectLinear((n) => {
+        const line = lineOf(n);
+        return () => symbolCandidates(line);
+      }, 1000);
+    },
+  );
 
-  test('linear on long input', () => {
-    const text = '`fooBar` '.repeat(20000);
-    const t = performance.now();
-    expect(symbolCandidates(text)).toHaveLength(20000);
-    expect(performance.now() - t).toBeLessThan(500);
+  test('linear on long input', { timeout: GROWTH_TIMEOUT }, () => {
+    expect(symbolCandidates('`fooBar` '.repeat(20000))).toHaveLength(20000);
+    expectLinear((n) => {
+      const text = '`fooBar` '.repeat(n);
+      return () => symbolCandidates(text);
+    }, 2000);
   });
 });
 
@@ -567,34 +575,165 @@ describe('missing-symbol check', () => {
     expect(reads).not.toContain('dir/server.ts');
   });
 
-  test('unterminated export lists are scanned once', () => {
+  test('unterminated export lists are scanned once', { timeout: GROWTH_TIMEOUT }, () => {
     // Copilot round 2 on PR #32: `[^}]*` rescanned the rest of the file per list.
-    const text = 'export {\n'.repeat(50000);
-    const t = performance.now();
-    expect(exportedNames(text)).toEqual([]);
+    expect(exportedNames('export {\n'.repeat(50000))).toEqual([]);
     expect(exportedNames('export { a, b as c,\n type D }\nexport {')).toEqual(['a', 'c', 'D']);
-    expect(performance.now() - t).toBeLessThan(500);
+    expectLinear((n) => {
+      const text = 'export {\n'.repeat(n);
+      return () => exportedNames(text);
+    }, 5000);
   });
 
-  test('reporting is linear: many findings on one long line', () => {
+  test('the export scanner finds exactly what the line-start regex finds', () => {
+    // CD-34: exportedNames jumps from `export` to `export` instead of trying every position.
+    // Reference: the original multiline regex over the whole text, with the same list rule.
+    const reference = (text: string): string[] => {
+      const re =
+        /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)|^[ \t]*export\s+(?:type\s+)?(\{)/gm;
+      const out: string[] = [];
+      for (const m of text.matchAll(re)) {
+        if (m[1] !== undefined) out.push(m[1]);
+        else {
+          const open = m.index + m[0].length;
+          const close = text.indexOf('}', open);
+          if (close === -1) continue;
+          for (const part of text.slice(open, close).split(',')) {
+            const n = part
+              .trim()
+              .replace(/^type\s+/, '')
+              .split(/\s+as\s+/)
+              .pop()!
+              .trim();
+            if (/^[A-Za-z_$][\w$]*$/.test(n)) out.push(n);
+          }
+        }
+      }
+      return out;
+    };
+    const cases = [
+      'export const a = 1;\r\nexport function b() {}\rexport class C {}',
+      '\t  export async function d() {} export let e export var f',
+      'const x = 1; export const notAtLineStart = 2;\n// export const commented\n',
+      'export\nconst g = 1\nexport\n\nexport type H = 1',
+      'export export const i = 1\nexport default\nexport const j = 1',
+      'export { k, l as m,\n type N }\nexport type { O }\nexport {\n',
+      'exports.p = 1\nexported q\nexport declare abstract class R {}',
+      'export default function* s() {}\nexport const enum T {}\nexport namespace U {}',
+    ];
+    // Deterministic fuzz: random lines from the pieces above and some noise.
+    const pieces = ['export', ' ', '\t', '\n', '\r\n', ' ', 'const', 'v', '{', '}', ',', 'as', 'x'];
+    let seed = 7;
+    const rand = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    for (let k = 0; k < 300; k++) {
+      let text = '';
+      for (let j = 0; j < 40; j++) text += pieces[rand(pieces.length)]! + (rand(3) ? ' ' : '');
+      cases.push(text);
+    }
+    for (const text of cases) expect(exportedNames(text)).toEqual(reference(text));
+  });
+
+  test('reporting is linear: many findings on one long line', { timeout: GROWTH_TIMEOUT }, () => {
     // Copilot review on PR #32: line lengths are counted once, not per finding.
-    const { ctx, check } = setup({
-      'AGENTS.md': '`loadConfig` '.repeat(20000),
-      'src/a.ts': CONFIG,
-    });
-    const t = performance.now();
+    const many = (n: number) =>
+      setup({
+        'AGENTS.md': '`loadConfig` '.repeat(n),
+        'src/a.ts': CONFIG,
+      });
+    const { ctx, check } = many(20000);
     expect(check(ctx)).toHaveLength(20000);
-    expect(performance.now() - t).toBeLessThan(1000);
+    expectLinear((n) => {
+      const { ctx, check } = many(n);
+      return () => check(ctx);
+    }, 2000);
   });
 
-  test('the textual search is linear: a long comment line full of the name', () => {
-    const { ctx, check } = setup({
-      'AGENTS.md': '`loadConfig`',
-      'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(200000),
+  test(
+    'the textual search is linear: a long comment line full of the name',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      const long = (n: number) =>
+        setup({
+          'AGENTS.md': '`loadConfig`',
+          'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(n),
+        });
+      const { ctx, check } = long(200000);
+      expect(check(ctx)).toHaveLength(1);
+      expectLinear((n) => {
+        const { ctx, check } = long(n);
+        return () => check(ctx);
+      }, 20000);
+    },
+  );
+  test('the search regex is rebuilt only when the names left have halved', () => {
+    // Copilot round 1 on PR #36: rebuilding after every file that found a name built one regex
+    // per file, each over all the names left: quadratic in the names.
+    const n = 1000;
+    const files: Record<string, string> = {
+      'AGENTS.md': Array.from({ length: n }, (_, i) => `\`nameXy${i}\` in \`src/f${i}.ts\`.`).join(
+        '\n',
+      ),
+    };
+    for (let i = 0; i < n; i++) files[`src/f${i}.ts`] = `const nameXy${i} = 1;\n`;
+    const { ctx, check } = setup(files);
+    const Native = globalThis.RegExp;
+    let builds = 0;
+    globalThis.RegExp = new Proxy(Native, {
+      construct(target, args: [string, string?]) {
+        if (String(args[0]).startsWith('(?<![\\w$])(?:')) builds++;
+        return Reflect.construct(target, args) as RegExp;
+      },
     });
-    const t = performance.now();
-    expect(check(ctx)).toHaveLength(1);
-    expect(performance.now() - t).toBeLessThan(1000);
+    try {
+      expect(check(ctx)).toEqual([]); // every name is found in its file
+    } finally {
+      globalThis.RegExp = Native;
+    }
+    expect(builds).toBeGreaterThan(0);
+    expect(builds).toBeLessThanOrEqual(Math.ceil(Math.log2(n)) + 1);
+  });
+
+  test('near-miss ranking is linear when many present names share a key with many exports', () => {
+    // Copilot round 2 on PR #36: ranking before the presence search ranked every exported name
+    // against every documented name sharing its first and last character and length, so a
+    // correct doc of n such exports cost n² rankings. Now ranking up front has a linear budget
+    // and the rest waits for the presence search, which finds every name here.
+    const corpus = (n: number, missing: string[] = []) => {
+      const names = Array.from(
+        { length: n },
+        (_, i) => `apiThing${String(i).padStart(4, '0')}Type`,
+      );
+      const work = { ranks: 0 };
+      const root = mkdtempSync(join(tmpdir(), 'crashdummy-docs-symbol-'));
+      dirs.push(root);
+      const doc = [...names, ...missing].map((x) => `- \`${x}\``).join('\n');
+      writeFileSync(join(root, 'AGENTS.md'), doc);
+      mkdirSync(join(root, 'src'));
+      writeFileSync(
+        join(root, 'src/api.ts'),
+        names.map((x) => `export type ${x} = number;`).join('\n'),
+      );
+      const ctx: CheckContext = {
+        root,
+        files: [
+          { path: 'AGENTS.md', harnesses: ['agents-md'], load: 'always', bytes: 0, tokens: 1 },
+        ],
+        read: (p) => readFileSync(join(root, p), 'utf8'),
+      };
+      const check = createMissingSymbol({ paths: walk(root, { git: () => null }), work });
+      return { findings: check(ctx), work };
+    };
+    for (const n of [100, 800]) {
+      const { findings, work } = corpus(n);
+      expect(findings).toEqual([]);
+      // 8 per name and per gated export (n each): 16n, where ranking all pairs is n².
+      expect(work.ranks).toBeLessThanOrEqual(16 * n);
+    }
+    // A missing name past the budget is ranked after the search, and its near miss still found.
+    const { findings, work } = corpus(800, ['apiThing00x5Type']);
+    expect(findings.map((f) => f.ref)).toEqual(['apiThing00x5Type']);
+    expect(findings[0]!.message).toContain('did you mean `apiThing0005Type`');
+    expect(work.ranks).toBeLessThanOrEqual(17 * 801);
   });
 });
 
