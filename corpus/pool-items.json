@@ -11,7 +11,8 @@
    "path": "packages/client/test/analytics/chartLegendWiring.component.test.tsx",
    "testId": "Keywords view legends > dims hidden slices on the color weight donut",
    "title": "dims hidden slices on the color weight donut",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pcd2df89e8",
@@ -23,7 +24,8 @@
    "path": "packages/cli/src/migrations/orders.test.ts",
    "testId": "migration orders across every shipped capability > the advertised next free order is actually free",
    "title": "the advertised next free order is actually free",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p4d0d58b6e",
@@ -35,7 +37,8 @@
    "path": "desktop/tests/e2e/profile.spec.ts",
    "testId": "proxies feedback attachment previews",
    "title": "proxies feedback attachment previews",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p49f39a7d7",
@@ -47,7 +50,8 @@
    "path": "src/theme/__tests__/hostTheme.test.ts",
    "testId": "hostSignalsToFluentTheme > ignores an unparseable accent without throwing",
    "title": "ignores an unparseable accent without throwing",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p6224f6461",
@@ -59,7 +63,8 @@
    "path": "ai/src/routes/routes.test.ts",
    "testId": "AI Routes > GPT Prompt route > uses per-request api key via x-ai-api-key header",
    "title": "uses per-request api key via x-ai-api-key header",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p5226cc315",
@@ -71,7 +76,8 @@
    "path": "scripts/setup.infrastructure.test.ts",
    "testId": "required port inspection > passes every required port to the injected read-only boundary in stable order",
    "title": "passes every required port to the injected read-only boundary in stable order",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p9da029950",
@@ -83,7 +89,8 @@
    "path": "services/dashboard/src/__tests__/predictions.test.ts",
    "testId": "UC-040 A44 BR-034: a decision's prediction and its scored outcome > UC-040/A44 a row re-fetched with its outcome replaces the pending one",
    "title": "UC-040/A44 a row re-fetched with its outcome replaces the pending one",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p28e92b702",
@@ -95,7 +102,8 @@
    "path": "libs/shared/src/domain/feature-planning/spec-plan-path.test.ts",
    "testId": "specPathOfPlan > is undefined for a spec plan that is not JSON",
    "title": "is undefined for a spec plan that is not JSON",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pccc85c1a8",
@@ -107,7 +115,8 @@
    "path": "src/screens/novel/components/__tests__/NovelScreenButtonGroup.test.tsx",
    "testId": "NovelScreenButtonGroup > refreshes the library after assigning a new category",
    "title": "refreshes the library after assigning a new category",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pb98c74581",
@@ -119,7 +128,8 @@
    "path": "src/commands/dev.test.ts",
    "testId": "pegas dev > finds Caddy from custom cacheDir or repository .cache/bin",
    "title": "finds Caddy from custom cacheDir or repository .cache/bin",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p57449d5d8",
@@ -131,7 +141,8 @@
    "path": "tests/planner-task.test.mjs",
    "testId": "heading aliases and case are accepted without requiring Task: on the title",
    "title": "heading aliases and case are accepted without requiring Task: on the title",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pb90cfd4e9",
@@ -143,7 +154,8 @@
    "path": "packages/react-native-livechart/tests/resolveConfig.test.ts",
    "testId": "resolveThresholdLine > merges an object over the defaults (incl. labelPosition)",
    "title": "merges an object over the defaults (incl. labelPosition)",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pbca5d67b9",
@@ -155,7 +167,8 @@
    "path": "packages/cli/src/commands/agent/_tests_/agent-command.test.ts",
    "testId": "agent commands > shows the guided semantic preview and treats an empty confirmation as no",
    "title": "shows the guided semantic preview and treats an empty confirmation as no",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p242fc46c3",
@@ -167,7 +180,8 @@
    "path": "tests/agent-inbox.test.ts",
    "testId": "AgentInbox > rebuilds canonical compact metadata within byte budget for a huge url",
    "title": "rebuilds canonical compact metadata within byte budget for a huge url",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pb5399aa37",
@@ -179,7 +193,8 @@
    "path": "apps/playground-spa/tests/muted-text-symmetry.spec.ts",
    "testId": "`${名}画面で薄い文字が地の上で読める`",
    "title": "`${名}画面で薄い文字が地の上で読める`",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p028ec19a9",
@@ -191,7 +206,8 @@
    "path": "src/main/repo-sync/index.test.ts",
    "testId": "pushRepo > wraps git failures with a \"git push failed:\" prefix",
    "title": "wraps git failures with a \"git push failed:\" prefix",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p542c0caba",
@@ -203,7 +219,8 @@
    "path": "packages/adapters/duffel/src/__tests__/money-path.test.ts",
    "testId": "Duffel money-path book > requires idempotencyKey in live mode",
    "title": "requires idempotencyKey in live mode",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p7c377c41a",
@@ -215,7 +232,8 @@
    "path": "scripts/graphcoder-e2e/helpers.test.mjs",
    "testId": "helper cancellation drains every process and cannot qualify a blocked suite",
    "title": "helper cancellation drains every process and cannot qualify a blocked suite",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p3cbd3fd1c",
@@ -227,7 +245,8 @@
    "path": "packages/ai/src/evaluate.test.ts",
    "testId": "buildUserPrompt > omits the grammar reference block when grammarGuidance is absent",
    "title": "omits the grammar reference block when grammarGuidance is absent",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p35afe8a7f",
@@ -239,7 +258,8 @@
    "path": "packages/backend/src/services/DashboardService/DashboardService.test.ts",
    "testId": "DashboardService > should reject an embed token exporting content as an image",
    "title": "should reject an embed token exporting content as an image",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p797277727",
@@ -251,7 +271,8 @@
    "path": "scripts/app-pruefungen.test.mjs",
    "testId": "`K5 Gegenprobe: local.properties ${JSON.stringify(text)}`",
    "title": "`K5 Gegenprobe: local.properties ${JSON.stringify(text)}`",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p039beaf51",
@@ -263,7 +284,8 @@
    "path": "tests/fpga-apicula-fs.test.ts",
    "testId": "parseGowinBitstream — reads the container > honours the device padding when slicing a frame line",
    "title": "honours the device padding when slicing a frame line",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p30c6589d2",
@@ -275,7 +297,8 @@
    "path": "frontend/src/render/typesafe.test.ts",
    "testId": "typeSafeMetrics > is empty for a direct response whose model matches the request",
    "title": "is empty for a direct response whose model matches the request",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p7f42f60ab",
@@ -287,7 +310,8 @@
    "path": "web/e2e/mobile-projects.spec.ts",
    "testId": "mobile project overview > phone project overview shows the header tabs, property pills and sections",
    "title": "phone project overview shows the header tabs, property pills and sections",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pfa8bb65e6",
@@ -299,7 +323,8 @@
    "path": "test/components.test.ts",
    "testId": "ticket menus > name a current label too long for the menu instead of showing it as no label",
    "title": "name a current label too long for the menu instead of showing it as no label",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pf54267c27",
@@ -311,7 +336,8 @@
    "path": "tests/unit/agent-talk.test.ts",
    "testId": "the control socket > tells the service when a CLI hangs up before its answer",
    "title": "tells the service when a CLI hangs up before its answer",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p0dd5d2334",
@@ -323,7 +349,8 @@
    "path": "packages/core/src/__tests__/damage.test.ts",
    "testId": "computeDamage > baseAttackOf prefers attackOverride over the growth-derived attack",
    "title": "baseAttackOf prefers attackOverride over the growth-derived attack",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p92d8dccf8",
@@ -335,7 +362,8 @@
    "path": "test/clock-floor.test.ts",
    "testId": "monotonic clock floor > covers a key the seeded clock itself wrote",
    "title": "covers a key the seeded clock itself wrote",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p9351aa9dc",
@@ -347,7 +375,8 @@
    "path": "src/vs/platform/agentHost/test/node/artifactServerTools.test.ts",
    "testId": "Artifact Server Tools > keeps deferral metadata local while advertising every enabled tool",
    "title": "keeps deferral metadata local while advertising every enabled tool",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p9c3587b09",
@@ -359,7 +388,8 @@
    "path": "packages/adapters/src/executor-approval-replay.test.ts",
    "testId": "executor approval replay > renders a uniquified direct name when collision renames the tool under the direct limit",
    "title": "renders a uniquified direct name when collision renames the tool under the direct limit",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pc81dff52c",
@@ -371,7 +401,8 @@
    "path": "packages/aai-server/apple-container-sandbox.test.ts",
    "testId": "resolveSandboxBackend > honors an explicit SANDBOX_BACKEND override in both directions",
    "title": "honors an explicit SANDBOX_BACKEND override in both directions",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb39cef735",
@@ -383,7 +414,8 @@
    "path": "src/__tests__/server.test.ts",
    "testId": "Server > POST /voice > returns 400 when neither audio nor text is provided",
    "title": "returns 400 when neither audio nor text is provided",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p64545b72f",
@@ -395,7 +427,8 @@
    "path": "web/test/inspector.test.tsx",
    "testId": "DfmView renders a run_dfm result (§6.4) > has a recorded run to assert against",
    "title": "has a recorded run to assert against",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pabe2de334",
@@ -407,7 +440,8 @@
    "path": "packages/vouchington-tooling/src/mcp-server/tools.test.mts",
    "testId": "tool contract > lists exactly the journal and retrospective tools",
    "title": "lists exactly the journal and retrospective tools",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "paa3ccb1d9",
@@ -419,7 +453,8 @@
    "path": "src/__tests__/scheduler.test.ts",
    "testId": "scheduler personal memory gating > runs routines without a user or options, so personal memory is never offered",
    "title": "runs routines without a user or options, so personal memory is never offered",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pc97c57a09",
@@ -431,7 +466,8 @@
    "path": "src/vs/workbench/contrib/chat/test/browser/aiCustomization/customizationMigrationServiceImpl.test.ts",
    "testId": "CustomizationMigrationService > uses provider-neutral service dependencies",
    "title": "uses provider-neutral service dependencies",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9dbb4fb8e",
@@ -443,7 +479,8 @@
    "path": "desktop/src/protectedFeatures/protectedFeatures.test.mjs",
    "testId": "protected feature build variants > adds Bestie as a default-off experiment only through the internal module",
    "title": "adds Bestie as a default-off experiment only through the internal module",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p4d4f79227",
@@ -455,7 +492,8 @@
    "path": "packages/cloudflare/test/storage.test.ts",
    "testId": "`durable object SQLite ${c.name}`",
    "title": "`durable object SQLite ${c.name}`",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pc265008b9",
@@ -467,7 +505,8 @@
    "path": "frontend/packages/syntara-ui/src/components/steps/SynStepExpandedAllContext.test.tsx",
    "testId": "SynStepExpandedAllContext > provides default EventTarget instances",
    "title": "provides default EventTarget instances",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pbfc257003",
@@ -479,7 +518,8 @@
    "path": "desktop/tests/e2e/smoke.spec.ts",
    "testId": "inbox agent hover hides actions without agent access",
    "title": "inbox agent hover hides actions without agent access",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p1c116fbd7",
@@ -491,7 +531,8 @@
    "path": "src/commands/main-action.test.ts",
    "testId": "createMainAction > extracted helper functions > buildCleanupFn tears down only once across repeated calls",
    "title": "buildCleanupFn tears down only once across repeated calls",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p4f456de50",
@@ -503,7 +544,8 @@
    "path": "src/features/files/components/__tests__/SharedFilesScreen.handlers.test.tsx",
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > mostra \"Trocar pasta\" quando já há uma pasta vinculada",
    "title": "mostra \"Trocar pasta\" quando já há uma pasta vinculada",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pae9eaa3d2",
@@ -515,7 +557,8 @@
    "path": "packages/cli/src/capabilities/testersProvisioner.test.ts",
    "testId": "deleteWorker is idempotent > re-running after a real delete is still a no-op",
    "title": "re-running after a real delete is still a no-op",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p77b1a6ccb",
@@ -527,7 +570,8 @@
    "path": "scripts/component-manifests.test.mjs",
    "testId": "source package channels retain public value aliases but not types, tests or stories",
    "title": "source package channels retain public value aliases but not types, tests or stories",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p23f4d008b",
@@ -539,7 +583,8 @@
    "path": "typescript/tests/ci/spec-docs.int.test.ts",
    "testId": "canonical onchain-action contract specifications > keeps local document, stylesheet, and renderer links resolvable",
    "title": "keeps local document, stylesheet, and renderer links resolvable",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p0ed69ad62",
@@ -551,7 +596,8 @@
    "path": "scripts/lib/__tests__/daemon-rebuild-auto-rebase.test.mjs",
    "testId": "established overlay auto rebase > selects related tests for a non-conflicting module edited by the fixer",
    "title": "selects related tests for a non-conflicting module edited by the fixer",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p1a803dcb3",
@@ -563,7 +609,8 @@
    "path": "frontend/packages/syntara-ui/src/components/steps/SynStep.test.tsx",
    "testId": "SynStep validation and interaction > calls onClick when Space key is pressed",
    "title": "calls onClick when Space key is pressed",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pdc837be8a",
@@ -575,7 +622,8 @@
    "path": "packages/fundamentals/state-tree/src/tests/array-of-instances-snapshot.test.ts",
    "testId": "snapshot — arrays / objects of model instances > applySnapshot reconciles same-shape arrays IN PLACE (instances preserved)",
    "title": "applySnapshot reconciles same-shape arrays IN PLACE (instances preserved)",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p010e651ad",
@@ -587,7 +635,8 @@
    "path": "packages/adapters/hotelbeds/src/__tests__/activities-adapter.test.ts",
    "testId": "HotelbedsAdapter.cancelActivity > returns the cancellation reference",
    "title": "returns the cancellation reference",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pd3b20612a",
@@ -599,7 +648,8 @@
    "path": "packages/oberflaeche/test/export-action.test.ts",
    "testId": "getrennte Gastgebertexte für $format/$weg und Abbruch ohne Meldungsänderung",
    "title": "getrennte Gastgebertexte für $format/$weg und Abbruch ohne Meldungsänderung",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pdd2f86af5",
@@ -611,7 +661,8 @@
    "path": "packages/aai-server/apple-container-sandbox.test.ts",
    "testId": "resolveSandboxBackend > throws on an unknown SANDBOX_BACKEND instead of silently using Modal",
    "title": "throws on an unknown SANDBOX_BACKEND instead of silently using Modal",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p6736f0289",
@@ -623,7 +674,8 @@
    "path": "web/src/lib/scenes/workspaceStore.test.ts",
    "testId": "eventFrameToLogEntry > maps core-scenes:scene_say to kind say",
    "title": "maps core-scenes:scene_say to kind say",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p7a3cb3dc8",
@@ -635,7 +687,8 @@
    "path": "compiler/src/analysis/code-actions.test.ts",
    "testId": "code actions: infer return type > refuses when the written type would collide with one the body declares",
    "title": "refuses when the written type would collide with one the body declares",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pa9dd52669",
@@ -647,7 +700,8 @@
    "path": "src/vs/sessions/contrib/chat/test/browser/sessionTurnChanges.test.ts",
    "testId": "SessionTurnChanges > falls back to request stats when another chat becomes most recent",
    "title": "falls back to request stats when another chat becomes most recent",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pf93a3da33",
@@ -659,7 +713,8 @@
    "path": "test/releaseSnapshotPolicy.test.js",
    "testId": "`snapshot branch guard rejects ${refType} ${branch}`",
    "title": "`snapshot branch guard rejects ${refType} ${branch}`",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd8bea3d2b",
@@ -671,7 +726,8 @@
    "path": "src/test/e2e/run-target-picker.spec.ts",
    "testId": "run target picker > hides class libraries and test projects",
    "title": "hides class libraries and test projects",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p621f7d956",
@@ -683,7 +739,8 @@
    "path": "tests/repository-governance.test.ts",
    "testId": "repository governance > release tags are immutable and constrained to the version namespace",
    "title": "release tags are immutable and constrained to the version namespace",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p8a469a540",
@@ -695,7 +752,8 @@
    "path": "scripts/setup.python.test.ts",
    "testId": "python virtual environment preparation > preserves unrelated tooling preferences and fingerprints while updating the Python fingerprint",
    "title": "preserves unrelated tooling preferences and fingerprints while updating the Python fingerprint",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p803f91027",
@@ -707,7 +765,8 @@
    "path": "scripts/app-pruefungen.test.mjs",
    "testId": "`K5 Gegenprobe: ${titel}`",
    "title": "`K5 Gegenprobe: ${titel}`",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p76103b6c5",
@@ -719,7 +778,8 @@
    "path": "apps/backend/src/features/activity/outbox-handler.test.ts",
    "testId": "ActivityFeedHandler > should process persona messages for mentions and notifications",
    "title": "should process persona messages for mentions and notifications",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p50d36d32b",
@@ -731,7 +791,8 @@
    "path": "desktop/tests/e2e/smoke.spec.ts",
    "testId": "opens a mocked forum activity item from the inbox feed",
    "title": "opens a mocked forum activity item from the inbox feed",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p9c85695d3",
@@ -743,7 +804,8 @@
    "path": "web/e2e/mobile-projects.spec.ts",
    "testId": "mobile project properties panel > phone project details panel sits at the right edge over the overview with split date rows",
    "title": "phone project details panel sits at the right edge over the overview with split date rows",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9ab7e0cf0",
@@ -755,7 +817,8 @@
    "path": "scripts/setup.workspace.test.ts",
    "testId": "workspace npm restoration > restores both npm trees exactly once after Node drift and is idempotent on the next complete run",
    "title": "restores both npm trees exactly once after Node drift and is idempotent on the next complete run",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "peda79f627",
@@ -767,7 +830,8 @@
    "path": "src/test/features/envManagers.lastKnown.unit.test.ts",
    "testId": "PythonEnvironmentManagers getLastKnownEnvironment > persists batch inline settings only for scripts registered as exact projects",
    "title": "persists batch inline settings only for scripts registered as exact projects",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p1f56c1ad8",
@@ -779,7 +843,8 @@
    "path": "scripts/operations/__tests__/review-job-red-team-skip.test.mjs",
    "testId": "PR 5890 settlement provenance and visible dedupe > %s without a visible result still alerts",
    "title": "%s without a visible result still alerts",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p3b8feffa3",
@@ -791,7 +856,8 @@
    "path": "packages/teams-js/test/internal/childCommunication.spec.ts",
    "testId": "childCommunication > childProxyingFeatureFlag on > handleIncomingMessageFromChild > disableEnforceOriginMatchForChildResponses on > if a child window changes origin it still receives response for request",
    "title": "if a child window changes origin it still receives response for request",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p951c5efd2",
@@ -803,7 +869,8 @@
    "path": "clients/gui-app/src/components/epic-canvas/sidebar/__tests__/epic-sidebar-selection-mode.test.tsx",
    "testId": "epic sidebar selection mode > renders loading chat and artifact panels before the epic session handle exists",
    "title": "renders loading chat and artifact panels before the epic session handle exists",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p7920237d3",
@@ -815,7 +882,8 @@
    "path": "src/__tests__/zeebe/integration/StreamJobs.spec.ts",
    "testId": "Backward compat: streams jobs created after the worker starts",
    "title": "Backward compat: streams jobs created after the worker starts",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9fa0f8f86",
@@ -827,7 +895,8 @@
    "path": "ai/src/service/aiService.test.ts",
    "testId": "AIService > constructor > should create an instance with custom temperature",
    "title": "should create an instance with custom temperature",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "peeef53865",
@@ -839,7 +908,8 @@
    "path": "src/vs/workbench/contrib/chat/test/browser/widget/input/modelPicker/modelPickerActionItem.test.ts",
    "testId": "ModelPickerActionItem > sizes a short model name to its label rather than the minimum label width",
    "title": "sizes a short model name to its label rather than the minimum label width",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p2c383ba30",
@@ -851,7 +921,8 @@
    "path": "tests/shared/settings-defaults-manager.test.ts",
    "testId": "SettingsDefaultsManager > loadFromFile > edge cases > should handle file with BOM",
    "title": "should handle file with BOM",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pc2331dc58",
@@ -863,7 +934,8 @@
    "path": "frontend/tests/hooks/useApiClient.test.ts",
    "testId": "useApiClient > logs out and shows an error when a request is forbidden",
    "title": "logs out and shows an error when a request is forbidden",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pa2cf9cafa",
@@ -875,7 +947,8 @@
    "path": "src/commands/main-action.test.ts",
    "testId": "createMainAction > performCleanup with containers started > stops containers and cleans host iptables when both flags are set",
    "title": "stops containers and cleans host iptables when both flags are set",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pa74437f27",
@@ -887,7 +960,8 @@
    "path": "src/vs/platform/agentHost/test/node/agentHostAuthenticationScope.test.ts",
    "testId": "AgentHostAuthenticationScope > whenAuthenticationSettled waits for an untargeted request for the resource and the request that replaces it",
    "title": "whenAuthenticationSettled waits for an untargeted request for the resource and the request that replaces it",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p87f2b7e78",
@@ -899,7 +973,8 @@
    "path": "packages/teams-js/test/internal/childCommunication.spec.ts",
    "testId": "childCommunication > childProxyingFeatureFlag on > handleIncomingMessageFromChild > the child window that sent the message receives the response back",
    "title": "the child window that sent the message receives the response back",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p80fac3eda",
@@ -911,7 +986,8 @@
    "path": "scripts/ado-script/src/compiler-smoke-e2e/__tests__/config.test.ts",
    "testId": "loadConfig > rejects a zero BUILD_BUILDID",
    "title": "rejects a zero BUILD_BUILDID",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p3b3b8ff93",
@@ -923,7 +999,8 @@
    "path": "tests/unit/lib/services/client-branded-content-provider-wiring.test.ts",
    "testId": "ClientBrandedContentService — client Vault (BYOK) path unchanged > refuses a portfolio brand prompt that names a forbidden word before any fetch",
    "title": "refuses a portfolio brand prompt that names a forbidden word before any fetch",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p26e0a9080",
@@ -935,7 +1012,8 @@
    "path": "lma-ai-stack/source/ui/src/components/virtual-participant-layout/vp-video-recording-setting.test.jsx",
    "testId": "Launch settings > says a scheduled one follows the setting saved when it starts",
    "title": "says a scheduled one follows the setting saved when it starts",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p551911854",
@@ -947,7 +1025,8 @@
    "path": "packages/dev/core/test/unit/Cameras/arcRotateCameraMovement.test.ts",
    "testId": "ArcRotateCameraMovement > always-on movement > movement is defined on construction without any opt-in",
    "title": "movement is defined on construction without any opt-in",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pc285932d1",
@@ -959,7 +1038,8 @@
    "path": "tests/integration/sandbox/sandboxMode.test.ts",
    "testId": "kernelcad CLI in sandbox mode > KERNELCAD_SANDBOX=1: in-workspace export succeeds; escapes are refused with the registered code",
    "title": "KERNELCAD_SANDBOX=1: in-workspace export succeeds; escapes are refused with the registered code",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p96a2064f1",
@@ -971,7 +1051,8 @@
    "path": "tests/shared/settings-defaults-manager.test.ts",
    "testId": "SettingsDefaultsManager > getAllDefaults > should include all expected keys",
    "title": "should include all expected keys",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p888f3acc6",
@@ -983,7 +1064,8 @@
    "path": "src/shared/lib/__tests__/hashUtils.test.ts",
    "testId": "hashUtils > hashSha256 > deve produzir hashes diferentes para entradas diferentes",
    "title": "deve produzir hashes diferentes para entradas diferentes",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pb3fe9cfbc",
@@ -995,7 +1077,8 @@
    "path": "tests/dotnet-test/code-testing-agent/graders/reference_cart.test.ts",
    "testId": "checkout refresh and asynchronous composition",
    "title": "checkout refresh and asynchronous composition",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p2db7ffeb0",
@@ -1007,7 +1090,8 @@
    "path": "test/features.test.mjs",
    "testId": "bare string sources still work (backward compatibility)",
    "title": "bare string sources still work (backward compatibility)",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd34d1a12f",
@@ -1019,7 +1103,8 @@
    "path": "src/dashboard/src/components/__tests__/table-region.test.tsx",
    "testId": "Table wrapper conditional keyboard focusability > forwards regionLabel as the region's accessible name",
    "title": "forwards regionLabel as the region's accessible name",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pad0bc84f3",
@@ -1031,7 +1116,8 @@
    "path": "test/cli/tasks-operate-cli.test.ts",
    "testId": "academic-os tasks change > reports a patch the live task did not take as unverified, register untouched",
    "title": "reports a patch the live task did not take as unverified, register untouched",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pe05a0134f",
@@ -1043,7 +1129,8 @@
    "path": "apps/studio/src/prompter/prompter.test.tsx",
    "testId": "the Prompter panel: what each state shows (07-ux 2.4) > offers Set up… to anyone when there is no key, which opens the wizard (WP13.6)",
    "title": "offers Set up… to anyone when there is no key, which opens the wizard (WP13.6)",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p166562d9a",
@@ -1055,7 +1142,8 @@
    "path": "modules/ui-web/src/shell-v0/components/StatusDeck.test.ts",
    "testId": "StatusDeck (slice 461) > queue group renders when pendingJobs > 0",
    "title": "queue group renders when pendingJobs > 0",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p857670527",
@@ -1067,7 +1155,8 @@
    "path": "scripts/no-polling.test.mjs",
    "testId": "host language sources cannot hide a wait behind a non-comment slash",
    "title": "host language sources cannot hide a wait behind a non-comment slash",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd47c7b9b0",
@@ -1079,7 +1168,8 @@
    "path": "compiler/src/analysis/code-actions.test.ts",
    "testId": "code actions: infer return type > still offers the return type when parameter types are missing too",
    "title": "still offers the return type when parameter types are missing too",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pdf6279b54",
@@ -1091,7 +1181,8 @@
    "path": "apps/blog/src/lib/pagination.test.ts",
    "testId": "pagination > links page 1 to the home page",
    "title": "links page 1 to the home page",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p2b0f7ddb4",
@@ -1103,7 +1194,8 @@
    "path": ".pi/extensions/pij/cli.inbox.integration.test.ts",
    "testId": "portable pij CLI baseline > runs whoami through process.execPath and the tsx entrypoint without tmux",
    "title": "runs whoami through process.execPath and the tsx entrypoint without tmux",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pc226c8bc3",
@@ -1115,7 +1207,8 @@
    "path": "e2e/helpers/managedStageParallel.test.js",
    "testId": "codexStateDatabaseDiagnostic > reports state_5.sqlite presence without creating it",
    "title": "reports state_5.sqlite presence without creating it",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p2574b404d",
@@ -1127,7 +1220,8 @@
    "path": "src/__tests__/user-preferences.test.ts",
    "testId": "user-preferences > setUserPreferences > turns personal memory off independently of memoryEnabled",
    "title": "turns personal memory off independently of memoryEnabled",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pd9a2ddb0d",
@@ -1139,7 +1233,8 @@
    "path": "tests/extract.test.ts",
    "testId": "extractSearchUnits — access labels (issue #9) > indexes public/internal and unlabeled content; excludes confidential",
    "title": "indexes public/internal and unlabeled content; excludes confidential",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p326a84582",
@@ -1151,7 +1246,8 @@
    "path": "web/src/lib/passport.test.ts",
    "testId": "sibling tier positioning on the passport view > measures coverage as partial, and names what is missing, when one is not",
    "title": "measures coverage as partial, and names what is missing, when one is not",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p92a8feeee",
@@ -1163,7 +1259,8 @@
    "path": "apps/explorer/src/lib/search-combobox.test.ts",
    "testId": "moveActiveIndex clamps without wrapping",
    "title": "moveActiveIndex clamps without wrapping",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p857624f9f",
@@ -1175,7 +1272,8 @@
    "path": "tests/auto-mode-jev.test.mjs",
    "testId": "sự kiện quyết định: Jev cho qua là sharp, gắn cờ là split tới giai đoạn 2, không có Jev là classifier",
    "title": "sự kiện quyết định: Jev cho qua là sharp, gắn cờ là split tới giai đoạn 2, không có Jev là classifier",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pe8eb7bd6c",
@@ -1187,7 +1285,8 @@
    "path": "tests/ui/edit-drawer.test.tsx",
    "testId": "<EditDrawer> > quadrant picker switches urgent/important flags",
    "title": "quadrant picker switches urgent/important flags",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p1debf9487",
@@ -1199,7 +1298,8 @@
    "path": "src/controls/form-a11y.test.ts",
    "testId": "cat-select readonly > still disables when disabled",
    "title": "still disables when disabled",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p1598315b1",
@@ -1211,7 +1311,8 @@
    "path": ".pi/extensions/pij/core/orchestration/pa-capability.test.ts",
    "testId": "paRefusal — only a PA is refused, and only for authority verbs > refuses obligation, testimony and grant verbs",
    "title": "refuses obligation, testimony and grant verbs",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p5dadf91ed",
@@ -1223,7 +1324,8 @@
    "path": "typescript/test/tooling/workspace-version.test.ts",
    "testId": "workspaceVersion > reads the version of the [workspace.package] table",
    "title": "reads the version of the [workspace.package] table",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb1d2ec00e",
@@ -1235,7 +1337,8 @@
    "path": "packages/react-native-livechart/tests/liveChartEngineTick.test.ts",
    "testId": "tickLiveChartEngineFrame > uses gap ratio zero when display range is zero",
    "title": "uses gap ratio zero when display range is zero",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pbb7726270",
@@ -1247,7 +1350,8 @@
    "path": "packages/adapters/hotelbeds/src/__tests__/activities-adapter.test.ts",
    "testId": "HotelbedsAdapter.cancelActivity > URL-encodes the booking reference",
    "title": "URL-encodes the booking reference",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p76c256b90",
@@ -1259,7 +1363,8 @@
    "path": "packages/backend/src/services/SavedSqlService/SavedSqlService.test.ts",
    "testId": "SavedSqlService - Scheduler authorization (PROD-7098) > createScheduler > editor can create scheduler on SQL chart (PROD-7098 fix)",
    "title": "editor can create scheduler on SQL chart (PROD-7098 fix)",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p107626c9c",
@@ -1271,7 +1376,8 @@
    "path": "src/features/files/components/__tests__/SharedFilesScreen.handlers.test.tsx",
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > chama pickFolder ao pressionar \"Vincular pasta\"",
    "title": "chama pickFolder ao pressionar \"Vincular pasta\"",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p0ad52cc0a",
@@ -1283,7 +1389,8 @@
    "path": "src/features/files/hooks/__tests__/useSharedFiles.test.tsx",
    "testId": "useSharedFiles hook > pickAndShareFiles > permite uma nova chamada após o picker anterior finalizar",
    "title": "permite uma nova chamada após o picker anterior finalizar",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pc7e72134a",
@@ -1295,7 +1402,8 @@
    "path": "src/vs/sessions/contrib/automations/test/browser/automationLeaderElection.test.ts",
    "testId": "AutomationLeaderElection > corrupt leader record is treated as empty and reclaimed",
    "title": "corrupt leader record is treated as empty and reclaimed",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p3063fa034",
@@ -1307,7 +1415,8 @@
    "path": "src/__tests__/zeebe/integration/StreamJobs.spec.ts",
    "testId": "Sidecar poll is accepted and worker still handles jobs",
    "title": "Sidecar poll is accepted and worker still handles jobs",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p395eab8a8",
@@ -1319,7 +1428,8 @@
    "path": "src/app/(tabs)/__tests__/compartilhados.test.tsx",
    "testId": "CompartilhadosTab ((tabs)/compartilhados.tsx) > renderiza sem lançar erro",
    "title": "renderiza sem lançar erro",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pa7eb16a36",
@@ -1331,7 +1441,8 @@
    "path": "packages/dev/core/test/unit/FlowGraph/flowGraphSerialization.test.ts",
    "testId": "Flow Graph Serialization > Serializes and parses a block",
    "title": "Serializes and parses a block",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p8b9a9963e",
@@ -1343,7 +1454,8 @@
    "path": "e2e/helpers/managedStageParallel.test.js",
    "testId": "codexStateDatabaseDiagnostic > reports state_5.sqlite presence without creating it",
    "title": "reports state_5.sqlite presence without creating it",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pf51605bc7",
@@ -1355,7 +1467,8 @@
    "path": "ai/src/service/aiService.test.ts",
    "testId": "AIService > constructor > should create an instance with default temperature",
    "title": "should create an instance with default temperature",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p0cd0f5c46",
@@ -1367,7 +1480,8 @@
    "path": "scripts/setup.workspace.test.ts",
    "testId": "workspace npm restoration > fails when the restored tree does not pass reinspection",
    "title": "fails when the restored tree does not pass reinspection",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p4c121304e",
@@ -1379,7 +1493,8 @@
    "path": "src/test/features/envCommands.unit.test.ts",
    "testId": "Clear Script Environment Cache Command Tests > delegates coordinated inline cache and project cleanup",
    "title": "delegates coordinated inline cache and project cleanup",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p697a0b00f",
@@ -1391,7 +1506,8 @@
    "path": "tests/auto-mode-jev.test.mjs",
    "testId": "jev: nạp kho key từ node_modules của runtime",
    "title": "jev: nạp kho key từ node_modules của runtime",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pfd9bb95e3",
@@ -1403,7 +1519,8 @@
    "path": ".pi/extensions/pij/core/orchestration/pa-capability.test.ts",
    "testId": "paRefusal — only a PA is refused, and only for authority verbs > refuses the lineage and seat-control verbs the bin owns",
    "title": "refuses the lineage and seat-control verbs the bin owns",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p4908b02f7",
@@ -1415,7 +1532,8 @@
    "path": "apps/desktop/src/conversation-list.test.tsx",
    "testId": "ConversationList regressions > closes the action menu before focusing the rename editor",
    "title": "closes the action menu before focusing the rename editor",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p99a0571d1",
@@ -1427,7 +1545,8 @@
    "path": "frontend/src/ng/ui/Dialog.test.tsx",
    "testId": "ng Dialog > closes on a backdrop press unless dirty",
    "title": "closes on a backdrop press unless dirty",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p4c4f03322",
@@ -1439,7 +1558,8 @@
    "path": "test/browser/events.test.tsx",
    "testId": "Events > should not open the editor on double click if onCellDoubleClick prevents default",
    "title": "should not open the editor on double click if onCellDoubleClick prevents default",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p1b3133777",
@@ -1451,7 +1571,8 @@
    "path": "apps/server/src/agent/agent.service.pi-runtime.test.ts",
    "testId": "AgentService pi-runtime prompt assembly (#12) > P0-①：status=rebuilt 时打 warn（上下文已丢，需可观测）",
    "title": "P0-①：status=rebuilt 时打 warn（上下文已丢，需可观测）",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pcca156bb0",
@@ -1463,7 +1584,8 @@
    "path": "test/nuxt/composables/use-session-refresh.spec.ts",
    "testId": "useSessionRefresh > should mount without errors",
    "title": "should mount without errors",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pcb373a13b",
@@ -1475,7 +1597,8 @@
    "path": "frontend/src/components/CompareView.test.ts",
    "testId": "CompareView > formats a negative multi-second delta with magnitude then sign",
    "title": "formats a negative multi-second delta with magnitude then sign",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p37d780d21",
@@ -1487,7 +1610,8 @@
    "path": "packages/backend/src/services/CoderService/CoderService.upsertContentAccess.test.ts",
    "testId": "CoderService content-as-code space permissions > allows write-only callers to create formula table calculations",
    "title": "allows write-only callers to create formula table calculations",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pc8f8120ce",
@@ -1499,7 +1623,8 @@
    "path": "tests/e2e/core/specs/native-overlay-layering.spec.ts",
    "testId": "NativeOverlay BrowserWindow layering > renders a layout-pill-style web NativeOverlay menu above the real Ghostty NSView",
    "title": "renders a layout-pill-style web NativeOverlay menu above the real Ghostty NSView",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p966f82396",
@@ -1511,7 +1636,8 @@
    "path": "packages/jaeger-ui/src/components/Monitor/ServicesView/index.test.jsx",
    "testId": "<MonitorATMServicesView> > User interactions and tracking > Should track view all traces",
    "title": "Should track view all traces",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9d7a91a9b",
@@ -1523,7 +1649,8 @@
    "path": "src/bundled/goose/setup.test.ts",
    "testId": "invalidates inherited sessions when a fresh check finds external defaults changes",
    "title": "invalidates inherited sessions when a fresh check finds external defaults changes",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9e932f003",
@@ -1535,7 +1662,8 @@
    "path": "packages/sandbox-vm-native/tests/engine.test.ts",
    "testId": "VmEngineImpl.start FD plumbing (R9/R10, L1 fake-spawn seam) > tolerates ≤2 malformed frames before a valid ready frame (HI-4)",
    "title": "tolerates ≤2 malformed frames before a valid ready frame (HI-4)",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p733cece8a",
@@ -1547,7 +1675,8 @@
    "path": "e2e/helpers/managedStageParallel.test.js",
    "testId": "codexStateDatabaseDiagnostic > reports state_5.sqlite presence without creating it",
    "title": "reports state_5.sqlite presence without creating it",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pca805c742",
@@ -1559,7 +1688,8 @@
    "path": "tests/process-liveness.test.js",
    "testId": "real ps with a different start time means pid reuse: not alive",
    "title": "real ps with a different start time means pid reuse: not alive",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p6489ebed8",
@@ -1571,7 +1701,8 @@
    "path": "packages/prompter/src/own-moves.test.ts",
    "testId": "the learner's own in a plan (spec 04, section 6.9): building > no new loop by calling > refuses a procedure calling itself",
    "title": "refuses a procedure calling itself",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pf2df1f5b6",
@@ -1583,7 +1714,8 @@
    "path": "packages/docx/src/layout/tab-density.test.ts",
    "testId": "scales tab fitting from n to 4n: rtl=$rtl float=$float",
    "title": "scales tab fitting from n to 4n: rtl=$rtl float=$float",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pcd5236c3e",
@@ -1595,7 +1727,8 @@
    "path": "test/protocol-discovery-review.spec.ts",
    "testId": "shows the homepage inspection description in the visible page as well as its schema",
    "title": "shows the homepage inspection description in the visible page as well as its schema",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pe026d6fa4",
@@ -1607,7 +1740,8 @@
    "path": "test/contract/loopback.test.ts",
    "testId": "loopback gateway contract > refuses a wrong token and a host no capability covers",
    "title": "refuses a wrong token and a host no capability covers",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p798830b73",
@@ -1619,7 +1753,8 @@
    "path": "web/src/lib/passport.test.ts",
    "testId": "sibling tier positioning on the passport view > measures coverage as complete only when every name in use is positioned",
    "title": "measures coverage as complete only when every name in use is positioned",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pbf321044e",
@@ -1631,7 +1766,8 @@
    "path": "test/commands/pages/export.test.ts",
    "testId": "rdme %s upload > should skip a page when its individual fetch fails and still export the rest",
    "title": "should skip a page when its individual fetch fails and still export the rest",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p3377aa943",
@@ -1643,7 +1779,8 @@
    "path": "vitest/cache.test.ts",
    "testId": "AnsiLoggerCache > should reject invalid capacity %s when constructing",
    "title": "should reject invalid capacity %s when constructing",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p5c32b86a9",
@@ -1655,7 +1792,8 @@
    "path": "services/participants/src/actors/actor-source.factory.spec.ts",
    "testId": "createActorSource (REQ-008) > returns null for ewds until WS4 adapter is wired",
    "title": "returns null for ewds until WS4 adapter is wired",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb1984e257",
@@ -1667,7 +1805,8 @@
    "path": "apps/daemon/src/folders/broad-areas.test.ts",
    "testId": "broadAreaSplit > $why",
    "title": "$why",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p4f5dcb1be",
@@ -1679,7 +1818,8 @@
    "path": "test/unit/loopback.test.ts",
    "testId": "loopback API > mints a delegate, registers its capability, and lists it",
    "title": "mints a delegate, registers its capability, and lists it",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb6221fa95",
@@ -1691,7 +1831,8 @@
    "path": "test/releaseSnapshotPolicy.test.js",
    "testId": "`snapshot branch guard accepts ${branch}`",
    "title": "`snapshot branch guard accepts ${branch}`",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pa60f1d17a",
@@ -1703,7 +1844,8 @@
    "path": "test/cli/tasks-operate-cli.test.ts",
    "testId": "academic-os tasks create > pushes to the live list, verifies it, then refreshes the register",
    "title": "pushes to the live list, verifies it, then refreshes the register",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p681ed87b0",
@@ -1715,7 +1857,8 @@
    "path": "widget/src/main/__tests__/studio-output-ipc.test.ts",
    "testId": "only the selected retry format crosses job and storyboard IPC, and partial movies remain in the response",
    "title": "only the selected retry format crosses job and storyboard IPC, and partial movies remain in the response",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p7884694ab",
@@ -1727,7 +1870,8 @@
    "path": "tests/attempts.test.js",
    "testId": "createAttempt stores the supervisor kernelBootId, and omits it when the host has none",
    "title": "createAttempt stores the supervisor kernelBootId, and omits it when the host has none",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p57b3516f4",
@@ -1739,7 +1883,8 @@
    "path": "packages/jaeger-ui/src/components/Monitor/ServicesView/index.test.jsx",
    "testId": "<MonitorATMServicesView> > ComponentWillUnmount remove listener",
    "title": "ComponentWillUnmount remove listener",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9877ed33e",
@@ -1751,7 +1896,8 @@
    "path": "src/lib/bible-compose.test.ts",
    "testId": "buildFrameOptions > uses just the frame name when there is a single take",
    "title": "uses just the frame name when there is a single take",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb5ed8dc68",
@@ -1763,7 +1909,8 @@
    "path": "packages/sandbox-vm-native/tests/engine.test.ts",
    "testId": "VmEngineImpl.start FD plumbing (R9/R10, L1 fake-spawn seam) > ignores empty lines without counting them as malformed (HI-4)",
    "title": "ignores empty lines without counting them as malformed (HI-4)",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p7c1749c26",
@@ -1775,7 +1922,8 @@
    "path": "web/src/lib/hooks/useCardUsage.test.tsx",
    "testId": "useCardUsage > reports loading while the counts are on their way",
    "title": "reports loading while the counts are on their way",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p10df60483",
@@ -1787,7 +1935,8 @@
    "path": "packages/hardhat-kms/test/integration/debug.test.ts",
    "testId": "debug output > logs config, providers and signing without any planted secret",
    "title": "logs config, providers and signing without any planted secret",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p6d918e962",
@@ -1799,7 +1948,8 @@
    "path": "packages/cli/src/commands/agent/_tests_/agent-command.test.ts",
    "testId": "agent authoring > dispatches a foreign root mapping without injecting the native Attest envelope",
    "title": "dispatches a foreign root mapping without injecting the native Attest envelope",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pc7fbd872e",
@@ -1811,7 +1961,8 @@
    "path": "plugins/openclaw-hass-node-assist-tools/src/shared/node-invoke-policy.test.ts",
    "testId": "createAssistToolsNodeInvokePolicy > denies ha.list_states without allowReadEntities configured",
    "title": "denies ha.list_states without allowReadEntities configured",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p4613410f2",
@@ -1823,7 +1974,8 @@
    "path": "packages/carousel/__tests__/Carousel.test.tsx",
    "testId": "Carousel – autoPlay > cleans up the interval timer on unmount",
    "title": "cleans up the interval timer on unmount",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p2f7493c21",
@@ -1835,7 +1987,8 @@
    "path": "frontend/src/test/Base.test.jsx",
    "testId": "Base > switching organizations > reloads the page after picking a different organization",
    "title": "reloads the page after picking a different organization",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd025b55fb",
@@ -1847,7 +2000,8 @@
    "path": "web/src/test/settings-status.test.tsx",
    "testId": "the now-playing panel > says the instance does not ask, and names the key that would change it",
    "title": "says the instance does not ask, and names the key that would change it",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p8c041f903",
@@ -1859,7 +2013,8 @@
    "path": "extension/witness-core.test.js",
    "testId": "matchProject > returns null for an unmatched path or a non-http URL",
    "title": "returns null for an unmatched path or a non-http URL",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p69f58d69f",
@@ -1871,7 +2026,8 @@
    "path": "scripts/ado-script/src/compiler-smoke-e2e/__tests__/config.test.ts",
    "testId": "loadConfig > COMPILER_SMOKE_CONCURRENCY bounds > defaults to 5 when unset",
    "title": "defaults to 5 when unset",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p8d1b92de3",
@@ -1883,7 +2039,8 @@
    "path": "packages/cli/src/commands/agent/_tests_/agent-command.test.ts",
    "testId": "agent commands > keeps dry runs deterministic and write-free and reports a stale --if-project-hash",
    "title": "keeps dry runs deterministic and write-free and reports a stale --if-project-hash",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p2cb302a4b",
@@ -1895,7 +2052,8 @@
    "path": "src/__tests__/user-preferences.test.ts",
    "testId": "user-preferences > setUserPreferences > upserts preferences",
    "title": "upserts preferences",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p75d450e4d",
@@ -1907,7 +2065,8 @@
    "path": "desktop/tests/e2e/smoke.spec.ts",
    "testId": "opens channel matches from search",
    "title": "opens channel matches from search",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p8ed319f9b",
@@ -1919,7 +2078,8 @@
    "path": "app/planFanoutCleanTerminal.test.ts",
    "testId": "ic_gw: ESCALATE is the default flow, so a missing/undefined status can never fall through to done",
    "title": "ic_gw: ESCALATE is the default flow, so a missing/undefined status can never fall through to done",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p149b491ef",
@@ -1931,7 +2091,8 @@
    "path": "apps/server/src/utils/sportType.test.ts",
    "testId": "SPORT_TYPES > has no duplicates and stays PascalCase",
    "title": "has no duplicates and stays PascalCase",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p12ea8e8d1",
@@ -1943,7 +2104,8 @@
    "path": "src/test/features/envManagers.lastKnown.unit.test.ts",
    "testId": "PythonEnvironmentManagers getLastKnownEnvironment > does not persist an inline-script manager for the containing project",
    "title": "does not persist an inline-script manager for the containing project",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p0ea3ad2e2",
@@ -1955,7 +2117,8 @@
    "path": "ai/src/routes/routes.test.ts",
    "testId": "AI Routes > AI Requests Explorer route > returns 400 for invalid endDate format",
    "title": "returns 400 for invalid endDate format",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pa2d743937",
@@ -1967,7 +2130,8 @@
    "path": "src/vs/workbench/contrib/chat/test/browser/aiCustomization/aiCustomizationDiscoveryPage.test.ts",
    "testId": "AICustomizationDiscoveryPage > effective source toggles cancel and clear available results without clearing the installed search",
    "title": "effective source toggles cancel and clear available results without clearing the installed search",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p0147e302c",
@@ -1979,7 +2143,8 @@
    "path": "src/test/features/envCommands.unit.test.ts",
    "testId": "Clear Script Environment Cache Command Tests > cancels without clearing the cache or touching project settings",
    "title": "cancels without clearing the cache or touching project settings",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p627f8a48f",
@@ -1991,7 +2156,8 @@
    "path": "apps/cloudflare/test/hosted-local-codex-image-media-delivery-e2e.test.ts",
    "testId": "hosted local Codex image media delivery e2e > reuses the generated image's vault capture as an edit reference",
    "title": "reuses the generated image's vault capture as an edit reference",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pecae2ddf0",
@@ -2003,7 +2169,8 @@
    "path": "scripts/lib/__tests__/daemon-rebuild-auto-rebase.test.mjs",
    "testId": "established overlay auto rebase > selects related tests for a non-conflicting module edited by the fixer",
    "title": "selects related tests for a non-conflicting module edited by the fixer",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p0b2593d8e",
@@ -2015,7 +2182,8 @@
    "path": "src/features/files/components/__tests__/SharedFilesScreen.handlers.test.tsx",
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-701 — compartilhar por pasta sem duplicar) > chama toggleFolderFile com o arquivo certo ao pressionar o toggle",
    "title": "chama toggleFolderFile com o arquivo certo ao pressionar o toggle",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb3f562cdb",
@@ -2027,7 +2195,8 @@
    "path": "packages/adapters/duffel/src/__tests__/money-path.test.ts",
    "testId": "Duffel money-path book > POST /air/orders is attempted exactly once on 503",
    "title": "POST /air/orders is attempted exactly once on 503",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "paa1c5072a",
@@ -2039,7 +2208,8 @@
    "path": "apps/stations/src/planning/plan-pass-end/station.test.ts",
    "testId": "planPassEndHandle > reports success and posts nothing for a first draft, which carries no refine need",
    "title": "reports success and posts nothing for a first draft, which carries no refine need",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pef6af4a38",
@@ -2051,7 +2221,8 @@
    "path": "scripts/operations/__tests__/review-job-red-team-skip.test.mjs",
    "testId": "review-job red-team skip settlement > raw queued fresh recovery: %s (%j)",
    "title": "raw queued fresh recovery: %s (%j)",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p3280e4d71",
@@ -2063,7 +2234,8 @@
    "path": "apps/bff/src/rbac.test.ts",
    "testId": "本番以外はロールグループ未設定なら従来どおり admin 扱い",
    "title": "本番以外はロールグループ未設定なら従来どおり admin 扱い",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p4eef78305",
@@ -2075,7 +2247,8 @@
    "path": "tests/unit/branding-contraste.test.ts",
    "testId": "marca acromática — o accent do produto permanece > o accent que permanece é cromático e separável do neutro do mesmo grau",
    "title": "o accent que permanece é cromático e separável do neutro do mesmo grau",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p582f8e44e",
@@ -2087,7 +2260,8 @@
    "path": "src/commands/dev.test.ts",
    "testId": "pegas dev > respects skipInfra option in handleDev",
    "title": "respects skipInfra option in handleDev",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pa4fe09ba3",
@@ -2099,7 +2273,8 @@
    "path": "packages/ai/src/evaluate.test.ts",
    "testId": "createClaudeClient > returns an Anthropic client instance",
    "title": "returns an Anthropic client instance",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pe790a20b2",
@@ -2111,7 +2286,8 @@
    "path": "apps/api/src/tests/business-rules.test.ts",
    "testId": "Draw Eligibility > excludes cancelled tickets",
    "title": "excludes cancelled tickets",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p45655103b",
@@ -2123,7 +2299,8 @@
    "path": "test/job-management-operations.test.ts",
    "testId": "Job Management Operations > obliterateQueue > should handle obliterate on non-existent queue",
    "title": "should handle obliterate on non-existent queue",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p5cf02c201",
@@ -2135,7 +2312,8 @@
    "path": "packages/vouchington-tooling/src/mcp-server/tools.test.mts",
    "testId": "tool contract > advertises a repository pattern that agrees with the parser on owner names",
    "title": "advertises a repository pattern that agrees with the parser on owner names",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p71a1ae051",
@@ -2147,7 +2325,8 @@
    "path": "tests/unit/branding-pares-pintados.test.ts",
    "testId": "controle positivo — o produto sem marca não pode se mexer > a Sage reproduz, pintada, os números do design system",
    "title": "a Sage reproduz, pintada, os números do design system",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pcbbd90b5e",
@@ -2159,7 +2338,8 @@
    "path": "apps/web/test/components/settings-desktop-sections.test.ts",
    "testId": "the desktop app adds hotkeys, the app section and the microphone mode",
    "title": "the desktop app adds hotkeys, the app section and the microphone mode",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9e6e84114",
@@ -2171,7 +2351,8 @@
    "path": "src/app/(tabs)/__tests__/compartilhados.test.tsx",
    "testId": "CompartilhadosTab ((tabs)/compartilhados.tsx) > renderiza o SharedFilesScreen (T-302) passando o status do servidor (T-801)",
    "title": "renderiza o SharedFilesScreen (T-302) passando o status do servidor (T-801)",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pbaad78e47",
@@ -2183,7 +2364,8 @@
    "path": "modules/agent-runtime/tests/projectDeletion.test.ts",
    "testId": "算力项目分配完整删除与原标识屏障 > 未装配正式删除许可不能建立屏障，事务内的准备记录一并回滚",
    "title": "未装配正式删除许可不能建立屏障，事务内的准备记录一并回滚",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pb3ebb604d",
@@ -2195,7 +2377,8 @@
    "path": "src/app/useActiveFileWatch.test.tsx",
    "testId": "useActiveFileWatch > does not leave a watcher active after unmounting during async setup",
    "title": "does not leave a watcher active after unmounting during async setup",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd5c1f33d1",
@@ -2207,7 +2390,8 @@
    "path": "apps/web/e2e/row47-link-types.spec.ts",
    "testId": "link types are editable with blocking cardinality (row 47)",
    "title": "link types are editable with blocking cardinality (row 47)",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pf7962b84f",
@@ -2219,7 +2403,8 @@
    "path": "tests/integrations/grok-bot-brainbeat.test.ts",
    "testId": "Grok Bot brainbeat webhook > dispatches every matching POST at once instead of one after another",
    "title": "dispatches every matching POST at once instead of one after another",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pfc760d1d5",
@@ -2231,7 +2416,8 @@
    "path": "packages/client/test/analytics/AtAGlance.component.test.tsx",
    "testId": "At a Glance release year axis with upcoming sets > keeps the future-dated card in its own year bucket",
    "title": "keeps the future-dated card in its own year bucket",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "peedbb7e9f",
@@ -2243,7 +2429,8 @@
    "path": "extensions/tmt-remote/typescript/remote-client/test/canonical-bytes.test.ts",
    "testId": "normal controls and integer endpoints encode without numeric rounding",
    "title": "normal controls and integer endpoints encode without numeric rounding",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pb952796dd",
@@ -2255,7 +2442,8 @@
    "path": "src/features/files/hooks/__tests__/useSharedFiles.test.tsx",
    "testId": "useSharedFiles hook > pasta vinculada (T-701 — compartilhar por pasta sem duplicar) > loadLinkedFolder > marca isFolderFileEnabled(uri) true quando já existe entrada linked com o mesmo localUri",
    "title": "marca isFolderFileEnabled(uri) true quando já existe entrada linked com o mesmo localUri",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p9411ae92b",
@@ -2267,7 +2455,8 @@
    "path": "apps/web/src/a11y.spec.ts",
    "testId": "AXE accessibility audit > `card page has no AXE violations under ${theme}`",
    "title": "`card page has no AXE violations under ${theme}`",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p72723b656",
@@ -2279,7 +2468,8 @@
    "path": "apps/server/src/services/threads/workspace-folder-instructions.test.ts",
    "testId": "renderWorkspaceFolderInstructions > names each folder with its repository status and marks missing ones",
    "title": "names each folder with its repository status and marks missing ones",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p733d104b2",
@@ -2291,7 +2481,8 @@
    "path": "tests/gates/edge-function-split.test.mjs",
    "testId": "eslint.config.mjs: the dated exemption covers exactly the seeded shell, and only the complexity block",
    "title": "eslint.config.mjs: the dated exemption covers exactly the seeded shell, and only the complexity block",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p28ae95098",
@@ -2303,7 +2494,8 @@
    "path": "packages/dashboard/src/routes/inbox.test.ts",
    "testId": "POST /inbox/trust/* — operator-tunable trust policy (B2) > rejects the global sentinel and an invalid level",
    "title": "rejects the global sentinel and an invalid level",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p7e89655bc",
@@ -2315,7 +2507,8 @@
    "path": "packages/dev/core/test/unit/Cameras/freeCameraInputMapping.test.ts",
    "testId": "FreeCamera/FlyCamera input map wiring > default inputMap > exposes keyboard translate/rotate and touch rotate/translate entries",
    "title": "exposes keyboard translate/rotate and touch rotate/translate entries",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p815f7d8b4",
@@ -2327,7 +2520,8 @@
    "path": "scripts/ops/workflow-guards.test.mjs",
    "testId": "every CI and Deploy job has a timeout so a hang fails instead of running for hours",
    "title": "every CI and Deploy job has a timeout so a hang fails instead of running for hours",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pc3dcbbf74",
@@ -2339,7 +2533,8 @@
    "path": "packages/backend/src/services/SavedSqlService/SavedSqlService.test.ts",
    "testId": "SavedSqlService - Scheduler authorization (PROD-7098) > createScheduler > admin can create scheduler on SQL chart",
    "title": "admin can create scheduler on SQL chart",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p6b442cdfc",
@@ -2351,7 +2546,8 @@
    "path": "packages/entitlements/test/features.test.ts",
    "testId": "FEATURES catalog parity > catalog keys match the shared FEATURES.json source of truth",
    "title": "catalog keys match the shared FEATURES.json source of truth",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p5c79e23e5",
@@ -2363,7 +2559,8 @@
    "path": "packages/dev/loaders/test/unit/Interactivity/babylon.interactivity.test.ts",
    "testId": "Babylon Interactivity > should load a custom event graph",
    "title": "should load a custom event graph",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pead08497f",
@@ -2375,7 +2572,8 @@
    "path": "packages/html-program-viewer/src/react/tree-navigation.test.tsx",
    "testId": "NodeIcon > falls back when type kind is missing",
    "title": "falls back when type kind is missing",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p8c6feaff5",
@@ -2387,7 +2585,8 @@
    "path": "modules/ui-web/src/shell-v0/components/StatusDeck.test.ts",
    "testId": "StatusDeck (slice 461) > inference status badge tone follows AI state tier",
    "title": "inference status badge tone follows AI state tier",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pf6b92ed65",
@@ -2399,7 +2598,8 @@
    "path": "app-v2/src/main/passport/persistence-client.test.ts",
    "testId": "PassportPersistenceClient failure domain > holds a worker that has not announced itself to the bring-up budget, not the worker budget",
    "title": "holds a worker that has not announced itself to the bring-up budget, not the worker budget",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p6f39cd087",
@@ -2411,7 +2611,8 @@
    "path": "apps/bff/src/session.test.ts",
    "testId": "version を持たない旧セッションは破棄する",
    "title": "version を持たない旧セッションは破棄する",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pa62a7820c",
@@ -2423,7 +2624,8 @@
    "path": "test/skills.test.js",
    "testId": "skillVisibleIn > a restricted skill matches by channel id",
    "title": "a restricted skill matches by channel id",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p4311edd71",
@@ -2435,7 +2637,8 @@
    "path": "tests/sync-server.test.js",
    "testId": "path traversal: pathId malicioso não escapa do DATA_DIR",
    "title": "path traversal: pathId malicioso não escapa do DATA_DIR",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p9af30a94e",
@@ -2447,7 +2650,8 @@
    "path": "src/agents/registry.test.ts",
    "testId": "every supported agent carries a brand Icon",
    "title": "every supported agent carries a brand Icon",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pd629e8704",
@@ -2459,7 +2663,8 @@
    "path": "src/__tests__/server.test.ts",
    "testId": "Server > should reject air purifier fan control for non-admin",
    "title": "should reject air purifier fan control for non-admin",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p5dee2e64d",
@@ -2471,7 +2676,8 @@
    "path": "e2e/helpers/managedStageParallel.test.js",
    "testId": "waitWithPaneTail > adds the failing member pane tail to a bind-wait error",
    "title": "adds the failing member pane tail to a bind-wait error",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "paee5c369b",
@@ -2483,7 +2689,8 @@
    "path": "frontend/packages/syntara-ui/src/components/steps/SynStep.test.tsx",
    "testId": "SynStep validation and interaction > calls onClick when Enter key is pressed",
    "title": "calls onClick when Enter key is pressed",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pfadaf4f92",
@@ -2495,7 +2702,8 @@
    "path": "src/vs/platform/agentHost/test/node/agentHostServices.test.ts",
    "testId": "Agent Host service registrations > registers the core-only test graph with complete, acyclic dependencies",
    "title": "registers the core-only test graph with complete, acyclic dependencies",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pe9ed27056",
@@ -2507,7 +2715,8 @@
    "path": "packages/cli/src/commands/agent/_tests_/agent-command.test.ts",
    "testId": "managed and streaming agent UX > normalizes $expectedCode startup failures into the public CLI contract",
    "title": "normalizes $expectedCode startup failures into the public CLI contract",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "p29d8b5c94",
@@ -2519,7 +2728,8 @@
    "path": "test/browser/events.test.tsx",
    "testId": "Events > should be able to open the editor on single click using onCellClick",
    "title": "should be able to open the editor on single click using onCellClick",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p1348fe4ec",
@@ -2531,7 +2741,8 @@
    "path": "test/features.test.mjs",
    "testId": "updateQuery can add a middleware pipeline to an existing query",
    "title": "updateQuery can add a middleware pipeline to an existing query",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p4ad6cc363",
@@ -2543,7 +2754,8 @@
    "path": "src/test/features/envManagers.lastKnown.unit.test.ts",
    "testId": "PythonEnvironmentManagers getLastKnownEnvironment > passes same-manager batch unsets to the manager atomically",
    "title": "passes same-manager batch unsets to the manager atomically",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pa7c0ca9e3",
@@ -2555,7 +2767,8 @@
    "path": "packages/react-native-livechart/tests/liveChartEngineTick.test.ts",
    "testId": "tickLiveChartEngineFrame > still applies margin from display value when points array is empty",
    "title": "still applies margin from display value when points array is empty",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p9b75651e8",
@@ -2567,7 +2780,8 @@
    "path": "apps/blog/src/lib/pagination.test.ts",
    "testId": "pagination > parses only canonical page numbers",
    "title": "parses only canonical page numbers",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pa8ef316c5",
@@ -2579,7 +2793,8 @@
    "path": "web/src/test/nowplaying.test.tsx",
    "testId": "the now-playing card > says something is playing that it cannot identify, and names nothing",
    "title": "says something is playing that it cannot identify, and names nothing",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pb6fcbff8e",
@@ -2591,7 +2806,8 @@
    "path": "src/test/features/envCommands.unit.test.ts",
    "testId": "Reveal Env In Manager View Command Tests > Focuses env-managers view and reveals environment when given a ProjectEnvironment",
    "title": "Focuses env-managers view and reveals environment when given a ProjectEnvironment",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pcf7278011",
@@ -2603,7 +2819,8 @@
    "path": "tests/vercel-app-port-flow.test.ts",
    "testId": "zero-config app port flow > prompts again when only the checkout revision changed",
    "title": "prompts again when only the checkout revision changed",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pc1fb1d752",
@@ -2615,7 +2832,8 @@
    "path": "services/gateway/test/book-trust.test.mjs",
    "testId": "Offline Verification > verify algorithm matches docs/VERIFY_ALGORITHM.md",
    "title": "verify algorithm matches docs/VERIFY_ALGORITHM.md",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pf6772b42c",
@@ -2627,7 +2845,8 @@
    "path": "src/vs/sessions/contrib/chat/test/browser/sessionComparisonSetupDialog.test.ts",
    "testId": "SessionComparisonDialogResizeController > setup behavior > keeps setup dialog controls in the keyboard focus loop",
    "title": "keeps setup dialog controls in the keyboard focus loop",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p0f899f064",
@@ -2639,7 +2858,8 @@
    "path": "extensions/tmt-remote/typescript/remote-client/test/canonical-bytes.test.ts",
    "testId": "`reject control single condition: ${name}`",
    "title": "`reject control single condition: ${name}`",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pcde191a76",
@@ -2651,7 +2871,8 @@
    "path": "frontend/src/utils/processStateNotifications.test.js",
    "testId": "mute does not suppress read tracking for a viewed session",
    "title": "mute does not suppress read tracking for a viewed session",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p8dbc64cc4",
@@ -2663,7 +2884,8 @@
    "path": "src/test/e2e/run-target-picker.spec.ts",
    "testId": "run target picker > lists every discovered project in the workspace",
    "title": "lists every discovered project in the workspace",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "p77a7533dc",
@@ -2675,7 +2897,8 @@
    "path": "src/features/files/components/__tests__/SharedFilesScreen.handlers.test.tsx",
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > gate de servidor (T-801 — isServerRunning prop) > deve mostrar card de aviso quando servidor não está rodando e pasta vinculada existe",
    "title": "deve mostrar card de aviso quando servidor não está rodando e pasta vinculada existe",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "pf2f71e4d0",
@@ -2687,7 +2910,8 @@
    "path": "test/unit/loopback.test.ts",
    "testId": "loopback payment > skips a capability inside the expiry margin",
    "title": "skips a capability inside the expiry margin",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "p154016d8f",
@@ -2699,7 +2923,8 @@
    "path": "src/features/files/components/__tests__/SharedFilesScreen.handlers.test.tsx",
    "testId": "SharedFilesScreen handlers (T-302) > handleSharePress > chama pickAndShareFiles ao pressionar \"Compartilhar arquivos\"",
    "title": "chama pickAndShareFiles ao pressionar \"Compartilhar arquivos\"",
-   "side": "after"
+   "side": "after",
+   "fired": true
   },
   {
    "id": "padcddf56d",
@@ -2711,7 +2936,8 @@
    "path": "src/test/features/envCommands.unit.test.ts",
    "testId": "Clear Script Environment Cache Command Tests > clears cache before inline settings cleanup and unloads removed projects",
    "title": "clears cache before inline settings cleanup and unloads removed projects",
-   "side": "before"
+   "side": "before",
+   "fired": true
   },
   {
    "id": "pcbeb5408c",
@@ -2723,7 +2949,8 @@
    "path": "packages/ai/src/evaluate.test.ts",
    "testId": "buildEvaluationTool — closed-key attribution > adds an optional grammarPointKey enum constrained to the supplied keys",
    "title": "adds an optional grammarPointKey enum constrained to the supplied keys",
-   "side": "after"
+   "side": "after",
+   "fired": false
   },
   {
    "id": "pa580c16c8",
@@ -2735,7 +2962,8 @@
    "path": ".pi/extensions/pij/core/orchestration/role.test.ts",
    "testId": "stored role vocabulary is admitted by every parser > accepts every member at pij link --role",
    "title": "accepts every member at pij link --role",
-   "side": "after"
+   "side": "after",
+   "fired": false
   }
  ]
 }

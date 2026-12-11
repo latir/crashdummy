@@ -208,9 +208,41 @@ export const metaOf = (item, described) => ({
   testId: item.testId,
   title: described.test.title,
   side: item.side,
+  // whether crashdummy reports this test for this rule: true for a finding when drawn, false for a
+  // decoy; `--refresh` recomputes it against the current engine
+  fired: item.kind === 'finding',
 });
 
+/** The `fired` flag of every item, from the current engine. Needs the local pool. */
+export function refreshFired(core, poolDir, items) {
+  const byFile = new Map();
+  for (const item of items) byFile.set(item.poolId, [...(byFile.get(item.poolId) ?? []), item]);
+  const out = items.map((i) => ({ ...i }));
+  const index = new Map(out.map((i) => [i.id, i]));
+  for (const [poolId, list] of byFile) {
+    const dir = join(poolDir, 'files', poolId);
+    const after = readFileSync(join(dir, 'after.txt'), 'utf8');
+    const beforePath = join(dir, 'before.txt');
+    const before = existsSync(beforePath) ? readFileSync(beforePath, 'utf8') : undefined;
+    const fired = new Set();
+    for (const f of caseFindings(core, list[0].path, { before, after })) {
+      for (const t of findingTests(f)) fired.add(`${f.ruleId}|${t}`);
+    }
+    for (const item of list) index.get(item.id).fired = fired.has(`${item.rule}|${item.testId}`);
+  }
+  return out;
+}
+
 async function main(argv) {
+  if (argv.includes('--refresh')) {
+    const core = await import(pathToFileURL(join(root, 'packages/core/dist/index.js')).href);
+    const file = join(root, 'corpus/pool-items.json');
+    const doc = JSON.parse(readFileSync(file, 'utf8'));
+    doc.items = refreshFired(core, join(root, 'corpus/.pool'), doc.items);
+    writeFileSync(file, `${JSON.stringify(doc, null, 1)}\n`);
+    console.log(`${doc.items.filter((i) => i.fired).length} of ${doc.items.length} items fire now`);
+    return 0;
+  }
   const out = argv[argv.indexOf('--out') + 1];
   if (!out || out.startsWith('--')) {
     console.error('usage: pool-items.mjs --out <dir>');

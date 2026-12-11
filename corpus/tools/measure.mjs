@@ -272,7 +272,10 @@ export function measurePool(items, labels) {
       : votes.every((v) => v === 'no')
         ? 'no'
         : null;
-    if (item.kind === 'finding') {
+    // an item counts as a finding when the engine reports it now. An old finding it no longer
+    // reports, or a decoy it now does, is judged by the engine as it is today.
+    const fired = item.fired ?? item.kind === 'finding';
+    if (fired) {
       r.findings++;
       if (verdict === null) r.disputed++;
       else {

@@ -336,5 +336,139 @@
         "models": 41
       }
     }
+  },
+  "pool": {
+    "oracle/no-assertion": {
+      "findings": 18,
+      "decided": 16,
+      "truePositives": 2,
+      "disputed": 2,
+      "decoys": 18,
+      "decoysDecided": 18,
+      "decoyProblems": 0,
+      "precision": 0.125,
+      "precisionInterval": {
+        "low": 0.034976749337057134,
+        "high": 0.3602333143674828
+      },
+      "decoyRate": 0
+    },
+    "oracle/weak-matcher": {
+      "findings": 40,
+      "decided": 39,
+      "truePositives": 7,
+      "disputed": 1,
+      "decoys": 40,
+      "decoysDecided": 40,
+      "decoyProblems": 0,
+      "precision": 0.1794871794871795,
+      "precisionInterval": {
+        "low": 0.08977151811469994,
+        "high": 0.3266835162444276
+      },
+      "decoyRate": 0
+    },
+    "oracle/interaction-only": {
+      "findings": 23,
+      "decided": 21,
+      "truePositives": 0,
+      "disputed": 2,
+      "decoys": 23,
+      "decoysDecided": 23,
+      "decoyProblems": 0,
+      "precision": 0,
+      "precisionInterval": {
+        "low": 0,
+        "high": 0.15464382326420195
+      },
+      "decoyRate": 0
+    },
+    "integrity/assertions-dropped": {
+      "findings": 13,
+      "decided": 12,
+      "truePositives": 3,
+      "disputed": 1,
+      "decoys": 13,
+      "decoysDecided": 13,
+      "decoyProblems": 0,
+      "precision": 0.25,
+      "precisionInterval": {
+        "low": 0.08894003962896138,
+        "high": 0.53231033912066
+      },
+      "decoyRate": 0
+    },
+    "integrity/test-removed": {
+      "findings": 40,
+      "decided": 34,
+      "truePositives": 14,
+      "disputed": 6,
+      "decoys": 0,
+      "decoysDecided": 0,
+      "decoyProblems": 0,
+      "precision": 0.4117647058823529,
+      "precisionInterval": {
+        "low": 0.26365737785688864,
+        "high": 0.5777869585348072
+      },
+      "decoyRate": null
+    }
+  },
+  "combined": {
+    "oracle/no-assertion": {
+      "labelled": 20,
+      "truePositives": 2,
+      "precision": 0.1
+    },
+    "oracle/weak-matcher": {
+      "labelled": 46,
+      "truePositives": 11,
+      "precision": 0.2391304347826087
+    },
+    "oracle/interaction-only": {
+      "labelled": 26,
+      "truePositives": 0,
+      "precision": 0
+    },
+    "oracle/tautological-assertion": {
+      "labelled": 1,
+      "truePositives": 1,
+      "precision": 1
+    },
+    "oracle/swallowed-async": {
+      "labelled": 1,
+      "truePositives": 1,
+      "precision": 1
+    },
+    "oracle/mocks-subject": {
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null
+    },
+    "oracle/tautological-mock": {
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null
+    },
+    "integrity/assertions-dropped": {
+      "labelled": 29,
+      "truePositives": 3,
+      "precision": 0.10344827586206896
+    },
+    "integrity/matcher-weakened": {
+      "labelled": 10,
+      "truePositives": 0,
+      "precision": 0
+    },
+    "integrity/modifier-added": {
+      "labelled": 0,
+      "truePositives": 0,
+      "precision": null
+    },
+    "integrity/test-removed": {
+      "labelled": 55,
+      "truePositives": 14,
+      "precision": 0.2545454545454545
+    }
   }
 }

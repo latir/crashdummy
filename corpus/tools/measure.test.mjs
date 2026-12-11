@@ -287,3 +287,31 @@ describe('pool evidence', () => {
     expect(defaultsFrom(combine(rules, undefined))['a/x'].default).toBe('off');
   });
 });
+
+describe('pool evidence follows the engine as it is now', () => {
+  it('judges an item by whether it fires now, not by how it was drawn', async () => {
+    const { measurePool } = await import('./measure.mjs');
+    const all = (l) => ({
+      opus: new Map([
+        ['i1', l],
+        ['i2', l],
+      ]),
+      sonnet: new Map([
+        ['i1', l],
+        ['i2', l],
+      ]),
+      haiku: new Map([
+        ['i1', l],
+        ['i2', l],
+      ]),
+    });
+    const items = [
+      { id: 'i1', rule: 'a/x', kind: 'finding', fired: false },
+      { id: 'i2', rule: 'a/x', kind: 'decoy', fired: true },
+    ];
+    const r = measurePool(items, all('no'))['a/x'];
+    expect(r.findings).toBe(1);
+    expect(r.decided).toBe(1);
+    expect(r.decoys).toBe(1);
+  });
+});

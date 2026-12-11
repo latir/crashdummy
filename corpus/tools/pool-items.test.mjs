@@ -147,3 +147,28 @@ describe('gather', () => {
     expect(new Set(all.findings.map((f) => f.cand.id))).toEqual(new Set(['aaa']));
   });
 });
+
+describe('refreshFired', () => {
+  it('recomputes whether each item fires with the current engine', async () => {
+    const { refreshFired } = await import('./pool-items.mjs');
+    const dir = mkdtempSync(join(tmpdir(), 'pool-'));
+    try {
+      mkdirSync(join(dir, 'files', 'aaa'), { recursive: true });
+      writeFileSync(
+        join(dir, 'files', 'aaa', 'after.txt'),
+        `import { test, expect } from 'vitest';\ntest('flagged', () => { f(); });\ntest('fine', () => { expect(f()).toBe(1); });\n`,
+      );
+      const base = { poolId: 'aaa', path: 'aaa.test.ts', rule: 'oracle/no-assertion' };
+      const out = refreshFired(core, dir, [
+        { ...base, id: 'p1', testId: 'flagged', fired: false },
+        { ...base, id: 'p2', testId: 'fine', fired: true },
+      ]);
+      expect(out.map((i) => [i.id, i.fired])).toEqual([
+        ['p1', true],
+        ['p2', false],
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
