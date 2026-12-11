@@ -300,7 +300,8 @@ describe('the json schema is documented in the package README', () => {
 });
 
 // Copilot round 2 on PR #35: labelling shared dead lines compared every pair of findings in a
-// file: quadratic. Asserted as growth (time at 4n against n, best of 3), never as milliseconds:
+// file, and folding findings into a removed section scanned the whole report per section. Both
+// were quadratic. Asserted as growth (time at 4n against n, best of 3), never as milliseconds:
 // a quadratic grows about 16x; n log n stays well under 8x.
 describe('formatting scales with the number of findings', () => {
   const N = 2000;
@@ -332,5 +333,53 @@ describe('formatting scales with the number of findings', () => {
   test('shared dead lines are counted without comparing every pair', () => {
     expect(growth(oneFile, 'pretty')).toBeLessThan(8);
     expect(growth(oneFile, 'agent')).toBeLessThan(8);
+  });
+
+  /**
+   * n dead duplicate sections, one per file, each with a finding inside it, and n other findings
+   * elsewhere. `reads` counts reads of the findings' `file`: deterministic work, unlike time.
+   */
+  function sections(n: number) {
+    const counter = { reads: 0 };
+    const counted = (f: Finding): Finding => {
+      const { file: path, ...rest } = f;
+      return Object.defineProperty(rest, 'file', {
+        enumerable: true,
+        get: () => (counter.reads++, path),
+      }) as Finding;
+    };
+    const out: Finding[] = [];
+    for (let i = 0; i < n; i++) {
+      const path = `d/${String(i).padStart(6, '0')}.md`;
+      out.push(
+        finding({
+          rule: 'duplicate/section',
+          file: path,
+          line: 1,
+          endLine: 3,
+          message: 'The "T" section repeats CLAUDE.md:1.',
+          related: { file: 'CLAUDE.md', line: 1 },
+          deadTokens: 9,
+        }),
+        finding({ file: path, line: 2, ref: `x/${i}`, deadTokens: 1 }),
+        finding({ file: 'z.md', line: i + 1, ref: `y/${i}` }),
+      );
+    }
+    return { report: report(out.map(counted)), counter };
+  }
+
+  test('a removed section visits only the findings inside it', () => {
+    const lines = formatReport(sections(3).report, 'agent').split('\n');
+    expect(lines[1]).toContain('d/000000.md:1-3');
+    expect(lines[1]).toContain('That also fixes 1 finding inside it.');
+    expect(lines.some((l) => l.includes('x/0'))).toBe(false);
+    expect(lines.some((l) => l.includes('y/0'))).toBe(true);
+    const reads = (n: number) => {
+      const { report: r, counter } = sections(n);
+      formatReport(r, 'agent');
+      return counter.reads;
+    };
+    // Linear work grows 4x at 4n; scanning the report per section grows 16x.
+    expect(reads(800) / reads(200)).toBeLessThan(6);
   });
 });

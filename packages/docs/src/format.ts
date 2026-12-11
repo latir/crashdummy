@@ -204,6 +204,16 @@ function agentFindings(report: DocsReport): string[] {
     .map((f, i) => ({ f, i }))
     .sort((a, b) => (b.f.deadTokens ?? 0) - (a.f.deadTokens ?? 0) || a.i - b.i)
     .map(({ f }) => f);
+  // Per file, the findings with a line, in line order, so a removed section finds the ones
+  // inside it by binary search instead of scanning the report.
+  const lined = new Map<string, Finding[]>();
+  for (const g of report.findings) {
+    if (g.line === undefined) continue;
+    let list = lined.get(g.file);
+    if (!list) lined.set(g.file, (list = []));
+    list.push(g);
+  }
+  for (const list of lined.values()) list.sort((a, b) => a.line! - b.line!);
   const said = new Set<string>();
   const shown: Finding[] = [];
   const done = new Set<Finding>();
@@ -220,16 +230,23 @@ function agentFindings(report: DocsReport): string[] {
     done.add(f);
     const s = span(f);
     if (!removesSection(f) || !s) continue;
-    const inside = report.findings.filter(
-      (g) =>
-        !done.has(g) &&
-        g.file === f.file &&
-        g.line !== undefined &&
-        g.line >= s[0] &&
-        g.line <= s[1],
-    );
-    for (const g of inside) done.add(g);
-    if (inside.length > 0) clears.set(f, inside.length);
+    // Only the findings inside the section: binary search to its first line, then walk.
+    const list = lined.get(f.file) ?? [];
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (list[mid]!.line! < s[0]) lo = mid + 1;
+      else hi = mid;
+    }
+    let inside = 0;
+    for (let i = lo; i < list.length && list[i]!.line! <= s[1]; i++) {
+      const g = list[i]!;
+      if (done.has(g)) continue;
+      done.add(g);
+      inside++;
+    }
+    if (inside > 0) clears.set(f, inside);
   }
   const shared = sharedCounts(shown);
   return shown.map((f) => asFix(f, shared.get(f) ?? 0, clears.get(f) ?? 0));
