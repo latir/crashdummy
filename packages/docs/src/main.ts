@@ -5,13 +5,16 @@ import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
 import { discover, walk, type DiscoverOptions, type GitRunner } from './discover.js';
 import { createChecks } from './checks/index.js';
 import type { Check, CheckContext } from './checks/context.js';
-import { buildReport, type Finding } from './report.js';
+import { aliasesOf } from './aliases.js';
+import { buildReport, type CheckFinding } from './report.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
   cwd: string;
   /** How to run git for ignored paths. Default: the `git` binary on the path. */
   git?: GitRunner;
+  /** ANSI colour in pretty output: the CLI sets it on a TTY without `NO_COLOR`. Default off. */
+  color?: boolean;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -57,18 +60,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   }
 }
 
-/** Run every check once over the discovered files; findings sorted by file, line, rule (spec §2). */
-function runChecks(root: string, files: CheckContext['files'], checks: Check[]): Finding[] {
-  const texts = new Map<string, string>();
-  const ctx: CheckContext = {
-    root,
-    files,
-    read(path) {
-      let text = texts.get(path);
-      if (text === undefined) texts.set(path, (text = readFileSync(join(root, path), 'utf8')));
-      return text;
-    },
-  };
+/**
+ * Run every check once over the discovered files; findings sorted by file, line, rule (spec §2).
+ * The context's cached reader is shared with the score (spec §8), so no file is read twice.
+ */
+function runChecks(ctx: CheckContext, checks: Check[]): CheckFinding[] {
   const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
   return checks
     .flatMap((check) => check(ctx))
@@ -124,12 +120,22 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  // The score lands with CD-33.
   // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
   const options: DiscoverOptions = io.git ? { git: io.git } : {};
   const paths = walk(abs, options);
   const files = discover(abs, { ...options, paths });
-  const report = buildReport(root, files, runChecks(abs, files, createChecks({ paths })));
-  io.stdout(`${formatReport(report, format)}\n`);
+  const texts = new Map<string, string>();
+  const ctx: CheckContext = {
+    root: abs,
+    files,
+    read(path) {
+      let text = texts.get(path);
+      if (text === undefined) texts.set(path, (text = readFileSync(join(abs, path), 'utf8')));
+      return text;
+    },
+  };
+  const findings = runChecks(ctx, createChecks({ paths }));
+  const report = buildReport(root, files, findings, ctx.read, aliasesOf(abs, files));
+  io.stdout(`${formatReport(report, format, { color: io.color === true })}\n`);
   return EXIT.ok;
 }

@@ -141,8 +141,9 @@ describe('every format labels tokens as an estimate and leads with the always-lo
     expect(section(always, conditional)).toMatch(
       /~14 tokens\s+\.claude\/skills\/release\/SKILL\.md \(description\)/,
     );
+    // Its bytes are the file's, labelled so (CD-33: they never read as the body's size).
     expect(section(onDemand, out.length)).toMatch(
-      /~27 tokens\s+164 B\s+\.claude\/skills\/release\/SKILL\.md \(body\)/,
+      /~27 tokens\s+\.claude\/skills\/release\/SKILL\.md \(body; file 164 B\)/,
     );
     expect(out).toContain('.cursor/rules/always.mdc (provisional)');
   });
@@ -150,7 +151,9 @@ describe('every format labels tokens as an estimate and leads with the always-lo
   test('agent: one plain line that leads with the always-loaded total', async () => {
     const out = await exec(['--format', 'agent'], dir);
     expect(out.trim().split('\n')).toHaveLength(1);
-    expect(out).toMatch(/^crashdummy-docs: ~114 always-loaded tokens/);
+    expect(out).toMatch(
+      /^crashdummy-docs \(token counts are estimates\): ~114 always-loaded tokens, score 100\/100;/,
+    );
     expect(out).toContain('~54 conditional');
     expect(out).toContain('~47 on demand');
     expect(out).toContain('estimate');
@@ -232,7 +235,15 @@ describe('deterministic and stable (spec §11 row 4)', () => {
       | 'provisional'
     >();
     expectTypeOf<keyof Finding>().toEqualTypeOf<
-      'rule' | 'severity' | 'file' | 'line' | 'message' | 'ref' | 'related' | 'deadTokens'
+      | 'rule'
+      | 'severity'
+      | 'file'
+      | 'line'
+      | 'endLine'
+      | 'message'
+      | 'ref'
+      | 'related'
+      | 'deadTokens'
     >();
 
     // Runtime key order is part of the byte-stable json.

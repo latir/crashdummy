@@ -1,3 +1,5 @@
+import { scoreOf, totalDeadTokens } from './score.js';
+
 /**
  * The report every docs check adds to (spec §2, docs/crashdummy-docs/spec.md). Kept in its own
  * module: later tickets extend these types (new finding kinds, new totals) without touching the
@@ -49,6 +51,8 @@ export interface Finding {
   file: string;
   /** 1-based line, when the finding points at one. */
   line?: number;
+  /** Last line (1-based, inclusive) when the finding spans several: a duplicate section. */
+  endLine?: number;
   message: string;
   /** The reference text, for example `src/loader.ts`. */
   ref?: string;
@@ -56,6 +60,15 @@ export interface Finding {
   related?: { file: string; line: number };
   /** Dead tokens of this finding's own text alone (spec §8); may overlap other findings. */
   deadTokens?: number;
+}
+
+/**
+ * A finding as a check returns it. `deadLines` (1-based, inclusive) is the text the finding makes
+ * dead where it is always loaded (spec §8): a stale finding's own line, a dead duplicate copy's
+ * section. Internal: `buildReport` reads it for the dead-token totals and drops it.
+ */
+export interface CheckFinding extends Finding {
+  deadLines?: readonly [number, number];
 }
 
 export interface DocsReport {
@@ -126,8 +139,8 @@ export function tokenParts(file: AgentFile): TokenPart[] {
 }
 
 /**
- * Load-type totals (spec §2, §4): the sum of every file's `tokenParts`. Dead tokens stay 0
- * until the score lands (CD-33).
+ * Load-type totals (spec §2, §4): the sum of every file's `tokenParts`. Dead tokens are filled
+ * by `buildReport` (spec §8).
  */
 export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
   const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
@@ -148,17 +161,39 @@ export function sortFindings(findings: readonly Finding[]): Finding[] {
   );
 }
 
-/** The report for a set of discovered files and their findings. Score stays null until CD-33. */
+/** A report finding: the internal `deadLines` dropped. */
+function withoutDeadLines(finding: CheckFinding): Finding {
+  const out = { ...finding };
+  delete out.deadLines;
+  return out;
+}
+
+/**
+ * The report for a set of discovered files and their findings, with the score and dead tokens
+ * (spec §8). `read` gives a file's text by report path; it is needed only when a finding has
+ * `deadLines`. `aliases` groups paths of the same real file (`aliasesOf`), so dead lines found
+ * through one path count where that text is always loaded.
+ */
 export function buildReport(
   root: string,
   files: readonly AgentFile[],
-  findings: readonly Finding[] = [],
+  findings: readonly CheckFinding[] = [],
+  read: (path: string) => string = (path) => {
+    throw new Error(`buildReport: no reader for ${path}`);
+  },
+  aliases?: ReadonlyMap<string, readonly string[]>,
 ): DocsReport {
   const sorted = [...files].sort((a, b) => byString(a.path, b.path));
+  const totals = totalsOf(sorted);
+  totals.deadTokens = Math.min(
+    totals.alwaysLoadedTokens,
+    totalDeadTokens(sorted, findings, read, aliases),
+  );
   return {
     ...emptyReport(root),
     files: sorted,
-    findings: sortFindings(findings),
-    totals: totalsOf(sorted),
+    findings: sortFindings(findings.map(withoutDeadLines)),
+    score: scoreOf(totals.alwaysLoadedTokens, totals.deadTokens),
+    totals,
   };
 }

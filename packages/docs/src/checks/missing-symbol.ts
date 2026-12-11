@@ -17,9 +17,9 @@ import { child, isNode, memberPath, parseFile, str, type AstNode } from '@crashd
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative } from 'node:path';
 import { exportsOf } from '../exports.js';
-import type { AgentFile, Finding } from '../report.js';
-import { estimateTokens } from '../tokens.js';
+import type { AgentFile, CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
+import { lineDeadTokens } from './dead.js';
 import { symbolCandidates, type SymbolCandidate } from './symbols.js';
 
 export const MISSING_SYMBOL = 'stale/missing-symbol';
@@ -234,33 +234,10 @@ function resolvePaths(from: string, path: string): string[] {
   );
 }
 
-/** Characters as code points, the unit of the token estimate (spec §5). */
-function codePoints(text: string): number {
-  let n = 0;
-  for (const _ of text) n++;
-  return n;
-}
-
-/**
- * Dead tokens per line (spec §8): the line's share of the file's tokens, line break included,
- * when the whole file is always loaded; 0 otherwise or for an empty file. Line lengths are
- * counted once, so any number of findings costs one pass over the file.
- */
-function lineDeadTokens(file: AgentFile, text: string): (line: number) => number {
-  if (file.load !== 'always') return () => 0;
-  const total = codePoints(text);
-  if (total === 0) return () => 0;
-  const tokens = estimateTokens(text);
-  const lines = text.split('\n');
-  const chars = lines.map((l, i) => codePoints(l) + (i < lines.length - 1 ? 1 : 0));
-  return (line) => Math.round((tokens * (chars[line - 1] ?? 0)) / total);
-}
-
 interface Occurrence extends SymbolCandidate {
   file: AgentFile;
   /** The raw text of the candidate's line. */
   text: string;
-  dead: (line: number) => number;
 }
 
 /** Whether `name` occurs as a whole word in `text`. */
@@ -279,8 +256,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         const candidates = symbolCandidates(text);
         if (candidates.length === 0) return [];
         const lines = text.split(/\r?\n/);
-        const dead = lineDeadTokens(file, text);
-        return candidates.map((c) => ({ ...c, file, text: lines[c.line - 1] ?? '', dead }));
+        return candidates.map((c) => ({ ...c, file, text: lines[c.line - 1] ?? '' }));
       });
     if (occurrences.length === 0) return [];
     const sources = options.paths.filter((p) => SOURCE.test(p));
@@ -339,7 +315,8 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         line: o.line,
         message,
         ref: o.name,
-        deadTokens: o.dead(o.line),
+        deadTokens: lineDeadTokens(ctx, o.file, o.line),
+        deadLines: [o.line, o.line],
       });
     }
     return findings;

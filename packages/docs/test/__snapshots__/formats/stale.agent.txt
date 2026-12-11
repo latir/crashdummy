@@ -1,0 +1,4 @@
+crashdummy-docs (token counts are estimates): ~74 always-loaded tokens, score 64/100; ~0 conditional, ~15 on demand, ~27 dead; 2 files, 3 findings.
+Fix or remove `src/loader.ts` at AGENTS.md:6 (~10 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.
+Fix or remove `loadConfig` at AGENTS.md:8 (~10 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?
+Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is not a script in package.json.

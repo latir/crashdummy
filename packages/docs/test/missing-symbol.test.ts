@@ -13,6 +13,7 @@ import { symbolCandidates } from '../src/checks/symbols.js';
 import { walk, type GitRunner } from '../src/discover.js';
 import { listExports } from '../src/exports.js';
 import { run } from '../src/main.js';
+import { estimateTokens } from '../src/tokens.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { materialize, readExpected } from './helpers/fixtures.js';
 
@@ -259,7 +260,7 @@ describe('missing-symbol check', () => {
       harnesses: ['agents-md'],
       load,
       bytes: 0,
-      tokens: 0,
+      tokens: estimateTokens(files[agentPath] ?? ''),
     };
     const ctx: CheckContext = {
       root,

@@ -16,6 +16,8 @@
 
 Exactly three findings, none for the valid references. Precision matters more than recall: a valid reference must never be flagged.
 
+Score (spec §8): `AGENTS.md` is the only always-loaded file, 294 characters, ~74 tokens. Its dead text is the three stale lines with their line breaks, merged per file: lines 4, 6 and 8, 32 + 38 + 39 = 109 characters, so dead tokens = round(74 × 109 / 294) = round(27.4) = 27, and the score is round(100 × (74 − 27) / 74) = round(63.5) = 64. Each finding's own `deadTokens` is 8, 10 and 10; they are not summed (28 would overcount by rounding).
+
 ## Expected
 
 ```json
@@ -29,6 +31,6 @@ Exactly three findings, none for the valid references. Precision matters more th
     { "rule": "stale/missing-path", "file": "AGENTS.md", "line": 6, "text": "src/loader.ts" },
     { "rule": "stale/missing-symbol", "file": "AGENTS.md", "line": 8, "text": "loadConfig" }
   ],
-  "score": "below-100"
+  "score": 64
 }
 ```

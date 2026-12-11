@@ -7,7 +7,7 @@
  */
 import { existsSync } from 'node:fs';
 import { join, posix } from 'node:path';
-import type { AgentFile, Finding } from '../report.js';
+import type { AgentFile, CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
 import { codeSpans, fencedLines } from './markdown.js';
@@ -287,5 +287,6 @@ function finding(
     message,
     ref,
     deadTokens: lineDeadTokens(ctx, file, line),
+    deadLines: [line, line],
   };
 }

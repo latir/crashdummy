@@ -1,22 +1,79 @@
-import { tokenParts, type DocsReport, type LoadType } from './report.js';
+import { capLines, painter, stableJson, type Painter, type ReportFormat } from '@crashdummy/shared';
+import { tokenParts, type DocsReport, type Finding, type LoadType } from './report.js';
 
-// TODO(CD-26): these minimal local formatters go away when the reporters are extracted into a
-// shared core package. Until then this package must not depend on the tests package.
+export { REPORT_FORMATS, type ReportFormat } from '@crashdummy/shared';
 
-export type ReportFormat = 'pretty' | 'agent' | 'json';
-export const REPORT_FORMATS: readonly ReportFormat[] = ['pretty', 'agent', 'json'];
+export interface FormatOptions {
+  /** ANSI colour in pretty output. The CLI sets it on a TTY without `NO_COLOR` (spec §9). */
+  color?: boolean;
+}
 
 /**
- * Stable, versioned JSON: key order follows the `DocsReport` type, so it diffs cleanly. Token
- * fields are estimates, as documented on the type (spec §5).
+ * The versioned `DocsReport` (spec §2, §9): key order follows the type, arrays are sorted by
+ * `buildReport`, so the same input gives byte-identical output. Token fields are estimates, as
+ * documented on the type and in the package README.
  */
 function formatJson(report: DocsReport): string {
-  return JSON.stringify(report, null, 2);
+  return stableJson(report);
 }
 
 /** A token number, labelled as an estimate (spec §5). */
 const est = (tokens: number) => `~${tokens}`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const scoreText = (score: number | null) => (score === null ? 'n/a' : `${score}/100`);
+const location = (f: Finding) => (f.line === undefined ? f.file : `${f.file}:${f.line}`);
+const deadNote = (f: Finding) => (f.deadTokens ? `${est(f.deadTokens)} dead tokens` : '');
+/** A finding's lines: `[line, endLine]`, one line when it has no `endLine`; none without a line. */
+const span = (f: Finding): readonly [number, number] | undefined =>
+  f.line === undefined ? undefined : [f.line, f.endLine ?? f.line];
+const sharedNote = (shared: number) =>
+  shared === 0 ? '' : `shared with ${plural(shared, 'other finding')}`;
+
+/** Counts comparisons, so tests can assert the work grows n log n, not n² (never time). */
+export interface Work {
+  steps: number;
+}
+
+/** The number of entries of a sorted array that are at most `x` (an upper bound). */
+function countAtMost(sorted: readonly number[], x: number, work?: Work): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    if (work) work.steps++;
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid]! <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Per finding with dead tokens, how many others with dead tokens in its file share a line with
+ * it (spec §9). Their per-finding numbers overlap: the dead total counts those lines once.
+ * O(n log n) per file: the findings that overlap `[s, e]` are those starting at or before `e`,
+ * less those ending before `s` (which all start before `s` too), less itself.
+ */
+export function sharedCounts(findings: readonly Finding[], work?: Work): Map<Finding, number> {
+  const byFile = new Map<string, { f: Finding; s: readonly [number, number] }[]>();
+  for (const f of findings) {
+    const s = span(f);
+    if (!f.deadTokens || !s) continue;
+    let list = byFile.get(f.file);
+    if (!list) byFile.set(f.file, (list = []));
+    list.push({ f, s });
+  }
+  const out = new Map<Finding, number>();
+  for (const list of byFile.values()) {
+    if (list.length < 2) continue;
+    const starts = list.map(({ s }) => s[0]).sort((a, b) => a - b);
+    const ends = list.map(({ s }) => s[1]).sort((a, b) => a - b);
+    for (const { f, s } of list) {
+      const n = countAtMost(starts, s[1], work) - countAtMost(ends, s[0] - 1, work) - 1;
+      if (n > 0) out.set(f, n);
+    }
+  }
+  return out;
+}
 
 const GROUPS: readonly { load: LoadType; title: string }[] = [
   { load: 'always', title: 'Always loaded' },
@@ -24,17 +81,21 @@ const GROUPS: readonly { load: LoadType; title: string }[] = [
   { load: 'on-demand', title: 'On demand' },
 ];
 
-/** The inventory: files grouped by load type; a skill shows in each group it counts in (§4). */
-function inventory(report: DocsReport): string[] {
+/**
+ * The inventory: files grouped by load type; a skill shows in each group it counts in (§4).
+ * Bytes are the file's size on disk, so a split skill shows them once, labelled as the file's,
+ * on its body row: never in the bytes column, where they would read as the part's size.
+ */
+function inventory(report: DocsReport, p: Painter): string[] {
   const rows = report.files.flatMap((file) =>
-    tokenParts(file).map((p) => ({
-      load: p.load,
-      tokens: `${est(p.tokens)} tokens`,
-      // Bytes belong to the file on disk, so the description row has none.
-      bytes: p.part === 'description' ? '' : `${file.bytes} B`,
+    tokenParts(file).map((part) => ({
+      load: part.load,
+      tokens: `${est(part.tokens)} tokens`,
+      bytes: part.part === 'file' ? `${file.bytes} B` : '',
       path:
         file.path +
-        (p.part === 'file' ? '' : ` (${p.part})`) +
+        (part.part === 'description' ? ' (description)' : '') +
+        (part.part === 'body' ? ` (body; file ${file.bytes} B)` : '') +
         (file.provisional ? ' (provisional)' : ''),
     })),
   );
@@ -44,47 +105,179 @@ function inventory(report: DocsReport): string[] {
   for (const { load, title } of GROUPS) {
     const group = rows.filter((r) => r.load === load);
     if (group.length === 0) continue;
-    out.push('', title);
+    out.push('', p.bold(title));
     for (const r of group) out.push(`  ${r.tokens.padEnd(tw)}  ${r.bytes.padStart(bw)}  ${r.path}`);
   }
   return out;
 }
 
-function formatPretty(report: DocsReport): string {
+/** Findings grouped by file, in report order (file, line, rule). */
+function findingsByFile(
+  report: DocsReport,
+  p: Painter,
+  shared: ReadonlyMap<Finding, number>,
+): string[] {
+  if (report.findings.length === 0) return ['', 'No findings.'];
+  const lw = Math.max(...report.findings.map((f) => String(f.line ?? '').length));
+  const rw = Math.max(...report.findings.map((f) => f.rule.length));
+  const out = ['', p.bold('Findings')];
+  let current: string | undefined;
+  for (const f of report.findings) {
+    if (f.file !== current) {
+      out.push('', p.bold(f.file));
+      current = f.file;
+    }
+    const both = sharedNote(shared.get(f) ?? 0);
+    const dead = deadNote(f) + (both ? ` (${both})` : '');
+    const row = `  ${String(f.line ?? '').padStart(lw)}  ${p.yellow(f.rule.padEnd(rw))}  ${f.message}`;
+    out.push(dead ? `${row}  ${p.red(dead)}` : row);
+  }
+  return out;
+}
+
+function formatPretty(report: DocsReport, p: Painter): string {
   const { files, findings, totals } = report;
-  // The always-loaded total is the headline (spec §5, §9): it leads the output.
+  const shared = sharedCounts(findings);
+  // The always-loaded total and the score are the headline (spec §5, §9): they lead.
   const head =
     files.length === 0
-      ? `crashdummy-docs: ${est(0)} always-loaded tokens, no agent-facing files found in ${report.root}`
-      : `crashdummy-docs: ${est(totals.alwaysLoadedTokens)} always-loaded tokens across ${plural(files.length, 'agent-facing file')} in ${report.root}`;
-  // TODO(CD-33): findings and score presentation land with that ticket.
+      ? `crashdummy-docs: ${est(0)} always-loaded tokens, score n/a (no agent-facing files found in ${report.root})`
+      : `crashdummy-docs: ${est(totals.alwaysLoadedTokens)} always-loaded tokens, score ${scoreText(report.score)} (${plural(files.length, 'agent-facing file')} in ${report.root})`;
   return [
-    head,
+    p.bold(head),
     '',
     `  always loaded  ${est(totals.alwaysLoadedTokens)} tokens`,
     `  conditional    ${est(totals.conditionalTokens)} tokens`,
     `  on demand      ${est(totals.onDemandTokens)} tokens`,
     `  dead           ${est(totals.deadTokens)} tokens`,
     `  findings       ${findings.length}`,
-    `  score          ${report.score === null ? 'n/a' : `${report.score}/100`}`,
-    ...inventory(report),
+    `  score          ${scoreText(report.score)}`,
+    ...inventory(report, p),
+    ...(files.length === 0 ? [] : findingsByFile(report, p, shared)),
     '',
-    'Token counts are estimates (~): characters / 4.',
+    ...(shared.size === 0
+      ? []
+      : [
+          p.dim(
+            'Findings that share lines show the same dead tokens; the dead total counts them once.',
+          ),
+        ]),
+    p.dim('Token counts are estimates (~): characters / 4.'),
   ].join('\n');
 }
 
-/** Plain one-line-per-fact text for a coding agent: no colours, no box drawing. */
-function formatAgent(report: DocsReport): string {
-  const { files, findings, totals } = report;
-  if (files.length === 0) {
-    return `crashdummy-docs: ${est(0)} always-loaded tokens; no agent-facing files found.`;
+const DUPLICATE = 'duplicate/section';
+
+/** A dead duplicate copy: its agent line says to remove its whole section (spec §9). */
+const removesSection = (f: Finding) => f.rule === DUPLICATE && !!f.related && !!f.deadTokens;
+
+/**
+ * One finding as a fix for a coding agent (spec §9). `shared`: other shown findings that share
+ * its dead lines; `clears`: findings inside a removed section, left out because removing the
+ * section fixes them too.
+ */
+function asFix(f: Finding, shared: number, clears: number): string {
+  const notes = [deadNote(f), sharedNote(shared)].filter(Boolean).join(', ');
+  const dead = notes ? ` (${notes})` : '';
+  if (f.rule === DUPLICATE && f.related) {
+    const heading = /^The "(.*)" section /.exec(f.message)?.[1];
+    const name = heading === undefined ? 'section' : `"${heading}" section`;
+    const other = `${f.related.file}:${f.related.line}`;
+    if (f.deadTokens) {
+      const s = span(f);
+      const where = s && s[1] > s[0] ? `${f.file}:${s[0]}-${s[1]}` : location(f);
+      const also = clears === 0 ? '' : ` That also fixes ${plural(clears, 'finding')} inside it.`;
+      return `Remove the duplicate ${name} from ${where}${dead}; it repeats ${other}.${also}`;
+    }
+    // Not dead says only that no tool pays for this copy twice: different tools may read each,
+    // or one copy may be conditional (a nested CLAUDE.md). So the advice names neither.
+    const the = heading === undefined ? 'A section' : `The ${name}`;
+    return `${the} in ${location(f)} repeats ${other}; keep one copy and reference it from the other file.`;
   }
-  const score = report.score === null ? 'n/a' : `${report.score}/100`;
-  return `crashdummy-docs: ${est(totals.alwaysLoadedTokens)} always-loaded tokens, ${est(totals.conditionalTokens)} conditional, ${est(totals.onDemandTokens)} on demand (estimates), ${est(totals.deadTokens)} dead, ${plural(files.length, 'file')}, ${plural(findings.length, 'finding')}, score ${score}.`;
+  if (f.rule.startsWith('stale/') && f.ref !== undefined) {
+    return `Fix or remove \`${f.ref}\` at ${location(f)}${dead}: ${f.message}`;
+  }
+  return `${location(f)}${dead}: ${f.message}`;
 }
 
-export function formatReport(report: DocsReport, format: ReportFormat): string {
+/**
+ * Findings for an agent: most dead tokens first, then report order; a duplicate pair is one
+ * line (the copy that sorts first, which is the dead one when one is). A finding inside a dead
+ * copy's section is left out: the line that removes the section counts it instead.
+ */
+function agentFindings(report: DocsReport): string[] {
+  const ordered = report.findings
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => (b.f.deadTokens ?? 0) - (a.f.deadTokens ?? 0) || a.i - b.i)
+    .map(({ f }) => f);
+  // Per file, the findings with a line, in line order, so a removed section finds the ones
+  // inside it by binary search instead of scanning the report.
+  const lined = new Map<string, Finding[]>();
+  for (const g of report.findings) {
+    if (g.line === undefined) continue;
+    let list = lined.get(g.file);
+    if (!list) lined.set(g.file, (list = []));
+    list.push(g);
+  }
+  for (const list of lined.values()) list.sort((a, b) => a.line! - b.line!);
+  const said = new Set<string>();
+  const shown: Finding[] = [];
+  const done = new Set<Finding>();
+  const clears = new Map<Finding, number>();
+  for (const f of ordered) {
+    if (done.has(f)) continue;
+    if (f.rule === DUPLICATE && f.related) {
+      const self = `${f.file}:${f.line ?? 0}`;
+      const other = `${f.related.file}:${f.related.line}`;
+      if (said.has(`${other}\0${self}`)) continue;
+      said.add(`${self}\0${other}`);
+    }
+    shown.push(f);
+    done.add(f);
+    const s = span(f);
+    if (!removesSection(f) || !s) continue;
+    // Only the findings inside the section: binary search to its first line, then walk.
+    const list = lined.get(f.file) ?? [];
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (list[mid]!.line! < s[0]) lo = mid + 1;
+      else hi = mid;
+    }
+    let inside = 0;
+    for (let i = lo; i < list.length && list[i]!.line! <= s[1]; i++) {
+      const g = list[i]!;
+      if (done.has(g)) continue;
+      done.add(g);
+      inside++;
+    }
+    if (inside > 0) clears.set(f, inside);
+  }
+  const shared = sharedCounts(shown);
+  return shown.map((f) => asFix(f, shared.get(f) ?? 0, clears.get(f) ?? 0));
+}
+
+/** Plain text for a coding agent: no colour, at most 25 lines, the headline first (spec §9). */
+function formatAgent(report: DocsReport): string {
+  const { files, findings, totals } = report;
+  const label = 'crashdummy-docs (token counts are estimates)';
+  if (files.length === 0) {
+    return `${label}: ${est(0)} always-loaded tokens, score n/a; no agent-facing files found.`;
+  }
+  const head = `${label}: ${est(totals.alwaysLoadedTokens)} always-loaded tokens, score ${scoreText(report.score)}; ${est(totals.conditionalTokens)} conditional, ${est(totals.onDemandTokens)} on demand, ${est(totals.deadTokens)} dead; ${plural(files.length, 'file')}, ${plural(findings.length, 'finding')}.`;
+  return capLines(
+    [head, ...agentFindings(report)],
+    (hidden) => `…and ${hidden} more: run with --format json for every finding.`,
+  ).join('\n');
+}
+
+export function formatReport(
+  report: DocsReport,
+  format: ReportFormat,
+  options: FormatOptions = {},
+): string {
   if (format === 'json') return formatJson(report);
   if (format === 'agent') return formatAgent(report);
-  return formatPretty(report);
+  return formatPretty(report, painter(options.color === true));
 }

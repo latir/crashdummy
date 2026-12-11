@@ -1,0 +1,23 @@
+crashdummy-docs: ~74 always-loaded tokens, score 64/100 (2 agent-facing files in .)
+
+  always loaded  ~74 tokens
+  conditional    ~0 tokens
+  on demand      ~15 tokens
+  dead           ~27 tokens
+  findings       3
+  score          64/100
+
+Always loaded
+  ~74 tokens  294 B  AGENTS.md
+
+On demand
+  ~15 tokens   60 B  docs/architecture.md
+
+Findings
+
+AGENTS.md
+  4  stale/missing-script  pnpm lint: "lint" is not a script in package.json.  ~8 dead tokens
+  6  stale/missing-path    src/loader.ts does not exist relative to AGENTS.md or to the report root.  ~10 dead tokens
+  8  stale/missing-symbol  `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?  ~10 dead tokens
+
+Token counts are estimates (~): characters / 4.

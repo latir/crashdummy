@@ -15,9 +15,6 @@ import {
 
 const NAMES = ['clean', 'duplicated', 'duplicated-same-tool', 'empty', 'mixed-harness', 'stale'];
 
-/** Rules whose fixture findings are asserted exactly. */
-const CHECKED_RULES = ['stale/missing-path', 'stale/missing-script'];
-
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
   /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
@@ -104,14 +101,13 @@ describe.each(NAMES)('fixture %s', (name) => {
       const { alwaysLoadedTokens, conditionalTokens, onDemandTokens } = report.totals;
       expect({ alwaysLoadedTokens, conditionalTokens, onDemandTokens }).toEqual(expected.totals);
     }
-    // Findings of the checks that exist so far; each check ticket adds its rules here.
-    const rules = new Set(CHECKED_RULES);
-    expect(
-      report.findings
-        .filter((f) => rules.has(f.rule))
-        .map((f) => ({ rule: f.rule, file: f.file, line: f.line, text: f.ref })),
-    ).toEqual(expected.findings.filter((f) => rules.has(f.rule)));
-    // TODO(CD-31, CD-32, CD-33): the other rules and the score.
+    // Every finding of every rule, and nothing else (spec §11 row 1). `text` is a substring of
+    // the finding's line, checked above against the fixture.
+    expect(report.findings.map((f) => ({ rule: f.rule, file: f.file, line: f.line }))).toEqual(
+      expected.findings.map((f) => ({ rule: f.rule, file: f.file, line: f.line })),
+    );
+    // The exact score (spec §8): every block gives a number or null.
+    expect(report.score).toBe(expected.score);
   });
 });
 
@@ -145,7 +141,13 @@ test('expected blocks agree with the fixtures they describe', () => {
     ['duplicate/section', 'CLAUDE.md'],
     ['duplicate/section', 'docs/agent-rules.md'],
   ]);
-  expect(sameTool.score).toBeLessThan(100);
+  expect(sameTool.score).toBe(64);
+  // No provisional scores are left: every block gives the exact number (CD-33).
+  for (const name of NAMES) {
+    const score = readExpected(name).score;
+    expect(score === null || Number.isInteger(score), name).toBe(true);
+  }
+  expect(readExpected('stale').score).toBe(64);
 });
 
 test('linked markdown targets are found, so dropping one from a README fails', () => {

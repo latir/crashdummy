@@ -30,9 +30,10 @@ export interface Expected {
     descriptionLoad?: 'always' | 'conditional';
   }[];
   findings: { rule: string; file: string; line: number; text: string }[];
-  /** Optional load-type totals; asserted when given. Dead tokens are CD-33's. */
+  /** Optional load-type totals; asserted when given. */
   totals?: { alwaysLoadedTokens: number; conditionalTokens: number; onDemandTokens: number };
-  score: number | 'below-100' | null;
+  /** The exact spec §8 score; null when nothing is always loaded. */
+  score: number | null;
 }
 
 export function fixtureNames(): string[] {
