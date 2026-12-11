@@ -34,6 +34,9 @@ jobs:
       - run: pnpm test
         env:
           CRASHDUMMY_DOGFOOD_DIR: ${{ runner.temp }}/crashdummy-dogfood
+      # crashdummy-docs speed budget (spec §11 row 5): median under 300 ms, node startup included.
+      - name: crashdummy-docs bench
+        run: node bench/docs.mjs
       - name: Mutant suite
         run: node corpus/tools/mutants.mjs --check
       # Production dependencies must stay at 5 or fewer.
