@@ -176,9 +176,9 @@ Precision comes before recall. When a reference might be valid, it is not report
 
 Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/0002-load-types.md)):
 
-- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills.
-- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
-- **on demand:** loaded only when opened. Skill bodies, files reached by a relative markdown link, Cursor rules with only a `description`.
+- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills (`.claude/skills/`), unless the skill sets `disable-model-invocation: true`.
+- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested Claude skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
+- **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link, Cursor rules with only a `description`.
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
 
