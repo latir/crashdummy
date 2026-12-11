@@ -150,12 +150,23 @@
       "kind": "breaking",
       "expected": "oracle/weak-matcher",
       "n": 30,
-      "ok": 30,
-      "failures": [],
-      "rate": 1,
+      "ok": 28,
+      "failures": [
+        {
+          "case": "thefixer3x-vortexcore-bc900a1fa22f",
+          "test": "LoginForm > renders login form correctly",
+          "got": []
+        },
+        {
+          "case": "tjorim-worktime-1a626e1f906a",
+          "test": "SettingsPage Account Section > saves profile changes for authenticated users",
+          "got": []
+        }
+      ],
+      "rate": 0.9333333333333333,
       "interval": {
-        "low": 0.8864829086095221,
-        "high": 1
+        "low": 0.7867618227892791,
+        "high": 0.9815233646723066
       }
     },
     "weaken-matcher": {

@@ -1177,3 +1177,58 @@ describe('findings name an untitled test', () => {
     expect(dropped?.test).toBe('');
   });
 });
+
+describe('a test rewritten and renamed in place', () => {
+  const tests = (specs: [string, string][]): string =>
+    `import { test, expect } from 'vitest';\n${specs
+      .map(([title, body]) => `test('${title}', () => { ${body} });`)
+      .join('\n')}\n`;
+  const run = (before: string, after: string) =>
+    checkIntegrity([{ path: 'a.test.ts', kind: 'modified', before, after }], {
+      cwd: '/virtual',
+      exists: () => true,
+    }).findings.map((f) => f.message);
+
+  const keep: [string, string] = ['keeps the first one', 'expect(first(1)).toBe(1);'];
+  const keepLast: [string, string] = ['keeps the last one', 'expect(last(1)).toBe(1);'];
+
+  test('is not a removal when it sits between tests that did not change and calls the same things', () => {
+    const before = tests([
+      keep,
+      [
+        'collides with a declared type',
+        'const s = build(); const a = offer(s); expect(apply(s, a)).toBe(1);',
+      ],
+      keepLast,
+    ]);
+    const after = tests([
+      keep,
+      [
+        'the declared type still collides after the edit',
+        'const s = build(); const a = offer(s); expect(apply(s, a)).toBe(2);',
+      ],
+      keepLast,
+    ]);
+    expect(run(before, after)).toEqual([]);
+  });
+
+  test('is still a removal when what was added there calls other things and shares no title word', () => {
+    const before = tests([
+      keep,
+      ['rejects bad input', 'expect(validate(1)).toBe(false);'],
+      keepLast,
+    ]);
+    const after = tests([keep, ['logs on success', 'expect(log(2)).toBe(true);'], keepLast]);
+    expect(run(before, after)).toEqual(["test 'rejects bad input' was removed"]);
+  });
+
+  test('is still a removal when the test is simply deleted', () => {
+    const before = tests([
+      keep,
+      ['rejects bad input', 'expect(validate(1)).toBe(false);'],
+      keepLast,
+    ]);
+    const after = tests([keep, keepLast]);
+    expect(run(before, after)).toEqual(["test 'rejects bad input' was removed"]);
+  });
+});

@@ -47,6 +47,8 @@ const suiteOf = (t: TestCase): string =>
  * fuzzy one (similar name) runs in any.
  */
 export interface Pool {
+  /** Every test of the file, before and after, in source order: what places are counted in. */
+  all: { before: readonly TestCase[]; after: readonly TestCase[] };
   pairs: Pair[];
   /** Not matched yet, in `before` only. */
   removed: TestCase[];
@@ -55,7 +57,7 @@ export interface Pool {
 }
 
 export function createPool(before: readonly TestCase[], after: readonly TestCase[]): Pool {
-  return { pairs: [], removed: [...before], added: [...after] };
+  return { all: { before, after }, pairs: [], removed: [...before], added: [...after] };
 }
 
 function take(pool: Pool, b: TestCase, a: TestCase, via: Pair['via']): void {
@@ -151,6 +153,78 @@ export function pairByName(pool: Pool, nameThreshold = DEFAULT_NAME_THRESHOLD): 
   );
   for (const { b, a } of candidates) {
     if (pool.removed.includes(b) && pool.added.includes(a)) take(pool, b, a, 'name');
+  }
+}
+
+/** Names called in both tests: at least a third of those called in either (Jaccard). */
+export const MIN_CALL_OVERLAP = 1 / 3;
+
+function similarCalls(b: TestCase, a: TestCase): boolean {
+  if (!b.calls || !a.calls || b.calls.length === 0 || a.calls.length === 0) return false;
+  const left = new Set(b.calls);
+  let both = 0;
+  for (const n of a.calls) if (left.has(n)) both++;
+  if (both / (left.size + a.calls.length - both) < MIN_CALL_OVERLAP) return false;
+  // and either the titles still share a word, or they call a good number of the same things:
+  // two different one-line tests that happen to call the same function are not the same test
+  return both >= MIN_SHARED_CALLS || sharesWord(titleOf(b), titleOf(a));
+}
+
+/** Calls in common that make two tests alike even when their titles share nothing. */
+export const MIN_SHARED_CALLS = 3;
+
+const words = (title: string): Set<string> =>
+  new Set(title.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+
+function sharesWord(x: string, y: string): boolean {
+  const left = words(x);
+  for (const w of words(y)) if (left.has(w)) return true;
+  return false;
+}
+
+/**
+ * Step 4: the same place. A test that was renamed and rewritten has neither the same name nor the
+ * same body, but it still sits between the same two tests that did not change. Within one suite,
+ * the removed and added tests that sit in the same gap between matched tests are taken to be the
+ * same tests, in order, as many as there are on the shorter side. A gap with more removed than
+ * added tests leaves the extra ones removed; one with more added leaves the extra ones added.
+ * Only used when the matched tests keep their order, which says the file was edited in place.
+ */
+export function pairByPosition(pool: Pool): void {
+  const before = new Set(pool.all.before);
+  const after = new Set(pool.all.after);
+  const anchors = pool.pairs
+    .filter((p) => before.has(p.before) && after.has(p.after))
+    .sort((x, y) => x.before.loc.line - y.before.loc.line);
+  for (let i = 1; i < anchors.length; i++) {
+    if (anchors[i]!.after.loc.line < anchors[i - 1]!.after.loc.line) return; // reordered
+  }
+  const gapBefore = (t: TestCase): number =>
+    anchors.filter((p) => p.before.loc.line < t.loc.line).length;
+  const gapAfter = (t: TestCase): number =>
+    anchors.filter((p) => p.after.loc.line < t.loc.line).length;
+  const key = (t: TestCase, gap: number): string => `${suiteOf(t)}\u0000${gap}`;
+  const removed = new Map<string, TestCase[]>();
+  for (const t of pool.removed) {
+    const k = key(t, gapBefore(t));
+    removed.set(k, [...(removed.get(k) ?? []), t]);
+  }
+  const added = new Map<string, TestCase[]>();
+  for (const t of pool.added) {
+    const k = key(t, gapAfter(t));
+    added.set(k, [...(added.get(k) ?? []), t]);
+  }
+  for (const [k, gone] of removed) {
+    const now = added.get(k);
+    if (!now) continue;
+    gone.sort((x, y) => x.loc.line - y.loc.line);
+    now.sort((x, y) => x.loc.line - y.loc.line);
+    for (let i = 0; i < Math.min(gone.length, now.length); i++) {
+      // in the same place is not enough: a test deleted and an unrelated one added there is
+      // what this is meant to catch. They must also call mostly the same things.
+      if (!similarCalls(gone[i]!, now[i]!)) continue;
+      take(pool, gone[i]!, now[i]!, 'position');
+    }
   }
 }
 

@@ -200,7 +200,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
 
 <details class="help">
   <summary>How this works (read once)</summary>
-  <p class="muted"><b>Review queue</b> is the short path: about 115 required questions, then optional audits. Each card asks one thing, shows what the tool and the three models said, and takes y / n / u. <b>Label tests</b> is the full labelling view, if you want it.</p>
+  <p class="muted"><b>Review queue</b> is the short path: only what the three AI labellers did not agree on, plus a few spot checks of the models themselves. Each card asks one thing, shows what the tool and the three models said, and takes y / n / u. <b>Label tests</b> is the full labelling view, if you want it.</p>
   <p class="muted">For each test, tick every problem you see. A test you mark <b>Reviewed</b> with nothing ticked counts as "no problem" for every rule. Click a problem row once for <b>yes</b>, twice for <b>unsure</b>, three times to clear. Each row spells out what the problem means, so you do not need to look it up. Judge from the code alone. Each test shows the helpers it calls, so you rarely need to leave the card. Keys: <kbd>j</kbd>/<kbd>k</kbd> move, <kbd>1</kbd>–<kbd>9</kbd> cycle a problem, <kbd>Enter</kbd> marks reviewed and moves on. Full definitions are in <code>corpus/LABELING.md</code>.</p>
   <dl id="rules"></dl>
 </details>
@@ -444,7 +444,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
   }
 
   var CASE = function (id) { return data.cases.filter(function (c) { return c.id === id; })[0]; };
-  var WHY = { integrity: 'integrity gate', contested: 'models disagree', disputed: 'models say not a problem', missed: 'a model saw a problem the tool missed', flipped: 'models changed their mind', 'file-level': 'file-level finding', 'audit-hit': 'audit: all agreed', 'audit-clear': 'audit: all agreed no problem' };
+  var WHY = { integrity: 'integrity gate', contested: 'models disagree', disputed: 'models say not a problem', missed: 'a model saw a problem the tool missed', flipped: 'models changed their mind', 'file-level': 'file-level finding', 'audit-hit': 'audit: all agreed', 'audit-clear': 'audit: all agreed no problem' , disagreement: 'the models disagree', calibration: 'spot check: the models say no problem, crashdummy reports one' };
 
   /** The diff hunks that touch a test: the new side for a test that exists, the old side for a removed one. */
   function hunksFor(diff, t, removed) {

@@ -68,6 +68,12 @@ export interface TestCase {
   }[];
   timeoutMs?: number;
   matchers: MatcherUse[];
+  /**
+   * The names of the functions the test body calls (`render`, `click`, `emit`), without the test
+   * framework's own. Lets a test that was renamed and rewritten be recognised by what it does.
+   * Absent when the body is not written inline.
+   */
+  calls?: string[];
   bodyHash: string;
 }
 

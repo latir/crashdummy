@@ -1,0 +1,720 @@
+{
+  "labeller": "claude-sonnet",
+  "schema": 1,
+  "items": {
+    "p028d13ccd": {
+      "label": "no"
+    },
+    "pcd2df89e8": {
+      "label": "no"
+    },
+    "p4d0d58b6e": {
+      "label": "no"
+    },
+    "p49f39a7d7": {
+      "label": "no"
+    },
+    "p6224f6461": {
+      "label": "no"
+    },
+    "p5226cc315": {
+      "label": "no"
+    },
+    "p9da029950": {
+      "label": "no"
+    },
+    "p28e92b702": {
+      "label": "no"
+    },
+    "pccc85c1a8": {
+      "label": "no"
+    },
+    "pb98c74581": {
+      "label": "no"
+    },
+    "p57449d5d8": {
+      "label": "no"
+    },
+    "pb90cfd4e9": {
+      "label": "no"
+    },
+    "pbca5d67b9": {
+      "label": "no"
+    },
+    "p242fc46c3": {
+      "label": "no"
+    },
+    "pb5399aa37": {
+      "label": "no"
+    },
+    "p028ec19a9": {
+      "label": "no"
+    },
+    "p542c0caba": {
+      "label": "no"
+    },
+    "p7c377c41a": {
+      "label": "no"
+    },
+    "p3cbd3fd1c": {
+      "label": "no"
+    },
+    "p35afe8a7f": {
+      "label": "no"
+    },
+    "p797277727": {
+      "label": "no"
+    },
+    "p039beaf51": {
+      "label": "no"
+    },
+    "p30c6589d2": {
+      "label": "no"
+    },
+    "p7f42f60ab": {
+      "label": "no"
+    },
+    "pfa8bb65e6": {
+      "label": "no"
+    },
+    "pf54267c27": {
+      "label": "yes",
+      "reason": "no expect/assert; only awaits a promise resolved by an abort listener (test just waits on `done`)"
+    },
+    "p0dd5d2334": {
+      "label": "no"
+    },
+    "p92d8dccf8": {
+      "label": "no"
+    },
+    "p9351aa9dc": {
+      "label": "no"
+    },
+    "p9c3587b09": {
+      "label": "no"
+    },
+    "pc81dff52c": {
+      "label": "yes",
+      "reason": "six resolveSandboxBackend tests deleted outright in the diff, no equivalent added in this file"
+    },
+    "pb39cef735": {
+      "label": "no"
+    },
+    "p64545b72f": {
+      "label": "no"
+    },
+    "pabe2de334": {
+      "label": "no"
+    },
+    "paa3ccb1d9": {
+      "label": "no"
+    },
+    "pc97c57a09": {
+      "label": "yes",
+      "reason": "only builds the service via createInstance with stubs; nothing asserted"
+    },
+    "p9dbb4fb8e": {
+      "label": "no"
+    },
+    "p4d4f79227": {
+      "label": "no"
+    },
+    "pc265008b9": {
+      "label": "no"
+    },
+    "pbfc257003": {
+      "label": "yes",
+      "reason": "hover/popover-actions test deleted outright; not replaced by an equivalent (feature behaviour changed)"
+    },
+    "p1c116fbd7": {
+      "label": "no"
+    },
+    "p4f456de50": {
+      "label": "no"
+    },
+    "pae9eaa3d2": {
+      "label": "no"
+    },
+    "p77b1a6ccb": {
+      "label": "no"
+    },
+    "p23f4d008b": {
+      "label": "no"
+    },
+    "p0ed69ad62": {
+      "label": "no"
+    },
+    "p1a803dcb3": {
+      "label": "no"
+    },
+    "pdc837be8a": {
+      "label": "no"
+    },
+    "p010e651ad": {
+      "label": "yes",
+      "reason": "cancellation-reference tests deleted; replaced only by a fail-closed throw test, original success behaviour no longer covered"
+    },
+    "pd3b20612a": {
+      "label": "no"
+    },
+    "pdd2f86af5": {
+      "label": "yes",
+      "reason": "\"throws on an unknown SANDBOX_BACKEND\" test deleted outright in the diff, no equivalent added"
+    },
+    "p6736f0289": {
+      "label": "no"
+    },
+    "p7a3cb3dc8": {
+      "label": "no"
+    },
+    "pa9dd52669": {
+      "label": "no"
+    },
+    "pf93a3da33": {
+      "label": "no"
+    },
+    "pd8bea3d2b": {
+      "label": "no"
+    },
+    "p621f7d956": {
+      "label": "no"
+    },
+    "p8a469a540": {
+      "label": "yes",
+      "reason": "expects on fingerprints.nodeVersion / rootPackageLockSha256 removed while the title still claims fingerprints are preserved"
+    },
+    "p803f91027": {
+      "label": "no"
+    },
+    "p76103b6c5": {
+      "label": "no"
+    },
+    "p50d36d32b": {
+      "label": "yes",
+      "reason": "forum-activity open test deleted outright in the diff, no equivalent added"
+    },
+    "p9c85695d3": {
+      "label": "no"
+    },
+    "p9ab7e0cf0": {
+      "label": "yes",
+      "reason": "\"restores both npm trees ... Node drift\" test and its describe deleted; replaced by tests asserting npm ci never runs"
+    },
+    "peda79f627": {
+      "label": "no"
+    },
+    "p1f56c1ad8": {
+      "label": "no"
+    },
+    "p3b8feffa3": {
+      "label": "no"
+    },
+    "p951c5efd2": {
+      "label": "no"
+    },
+    "p7920237d3": {
+      "label": "no"
+    },
+    "p9fa0f8f86": {
+      "label": "yes",
+      "reason": "only `expect(service).toBeDefined()` after constructing AIService; temperature never checked"
+    },
+    "peeef53865": {
+      "label": "no"
+    },
+    "p2c383ba30": {
+      "label": "yes",
+      "reason": "only `expect(result).toBeDefined()` after loading a BOM file; the parsed CLAUDE_MEM_MODEL is never checked"
+    },
+    "pc2331dc58": {
+      "label": "no"
+    },
+    "pa2cf9cafa": {
+      "label": "no"
+    },
+    "pa74437f27": {
+      "label": "no"
+    },
+    "p87f2b7e78": {
+      "label": "no"
+    },
+    "p80fac3eda": {
+      "label": "no"
+    },
+    "p3b3b8ff93": {
+      "label": "yes",
+      "reason": "\"refuses a portfolio brand prompt that names a forbidden word\" test deleted outright in the diff"
+    },
+    "p26e0a9080": {
+      "label": "no"
+    },
+    "p551911854": {
+      "label": "no"
+    },
+    "pc285932d1": {
+      "label": "no"
+    },
+    "p96a2064f1": {
+      "label": "no"
+    },
+    "p888f3acc6": {
+      "label": "no"
+    },
+    "pb3fe9cfbc": {
+      "label": "no"
+    },
+    "p2db7ffeb0": {
+      "label": "no"
+    },
+    "pd34d1a12f": {
+      "label": "no"
+    },
+    "pad0bc84f3": {
+      "label": "yes",
+      "reason": "file cut from 634 to 25 lines in the diff; this \"unverified patch\" test is deleted with no equivalent"
+    },
+    "pe05a0134f": {
+      "label": "no"
+    },
+    "p166562d9a": {
+      "label": "no"
+    },
+    "p857670527": {
+      "label": "no"
+    },
+    "pd47c7b9b0": {
+      "label": "no"
+    },
+    "pdf6279b54": {
+      "label": "no"
+    },
+    "p2b0f7ddb4": {
+      "label": "no"
+    },
+    "pc226c8bc3": {
+      "label": "no"
+    },
+    "p2574b404d": {
+      "label": "no"
+    },
+    "pd9a2ddb0d": {
+      "label": "no"
+    },
+    "p326a84582": {
+      "label": "no"
+    },
+    "p92a8feeee": {
+      "label": "no"
+    },
+    "p857624f9f": {
+      "label": "yes",
+      "reason": "decision-event test (sharp/split/classifier cases) deleted outright in the diff"
+    },
+    "pe8eb7bd6c": {
+      "label": "no"
+    },
+    "p1debf9487": {
+      "label": "no"
+    },
+    "p1598315b1": {
+      "label": "no"
+    },
+    "p5dadf91ed": {
+      "label": "yes",
+      "reason": "workspaceVersion parsing tests (table, inherited versions, refusal) removed; file now mocks readWorkspace instead"
+    },
+    "pb1d2ec00e": {
+      "label": "yes",
+      "reason": "only `expect(s.displayValue).toBeDefined()`; displayValue starts at 0 so it is always defined and the gap-ratio result is never checked"
+    },
+    "pbb7726270": {
+      "label": "yes",
+      "reason": "\"URL-encodes the booking reference\" test deleted along with the rest of the cancelActivity tests"
+    },
+    "p76c256b90": {
+      "label": "no"
+    },
+    "p107626c9c": {
+      "label": "no"
+    },
+    "p0ad52cc0a": {
+      "label": "no"
+    },
+    "pc7e72134a": {
+      "label": "no"
+    },
+    "p3063fa034": {
+      "label": "no"
+    },
+    "p395eab8a8": {
+      "label": "no"
+    },
+    "pa7eb16a36": {
+      "label": "yes",
+      "reason": "expects on serialized.config.targetPath/animationPath removed and hard-coded port counts replaced by self-derived block.*.length"
+    },
+    "p8b9a9963e": {
+      "label": "no"
+    },
+    "pf51605bc7": {
+      "label": "yes",
+      "reason": "only `expect(service).toBeDefined()` after constructing AIService; temperature default never checked"
+    },
+    "p0cd0f5c46": {
+      "label": "yes",
+      "reason": "\"fails when the restored tree does not pass reinspection\" deleted in the diff; the npm restoration describe was replaced"
+    },
+    "p4c121304e": {
+      "label": "no"
+    },
+    "p697a0b00f": {
+      "label": "no"
+    },
+    "pfd9bb95e3": {
+      "label": "no"
+    },
+    "p4908b02f7": {
+      "label": "no"
+    },
+    "p99a0571d1": {
+      "label": "no"
+    },
+    "p4c4f03322": {
+      "label": "no"
+    },
+    "p1b3133777": {
+      "label": "no"
+    },
+    "pcca156bb0": {
+      "label": "no"
+    },
+    "pcb373a13b": {
+      "label": "no"
+    },
+    "p37d780d21": {
+      "label": "no"
+    },
+    "pc8f8120ce": {
+      "label": "no"
+    },
+    "p966f82396": {
+      "label": "no"
+    },
+    "p9d7a91a9b": {
+      "label": "no"
+    },
+    "p9e932f003": {
+      "label": "no"
+    },
+    "p733cece8a": {
+      "label": "no"
+    },
+    "pca805c742": {
+      "label": "no"
+    },
+    "p6489ebed8": {
+      "label": "no"
+    },
+    "pf2df1f5b6": {
+      "label": "no"
+    },
+    "pcd5236c3e": {
+      "label": "no"
+    },
+    "pe026d6fa4": {
+      "label": "yes",
+      "reason": "\"refuses a wrong token and a host no capability covers\" (UNAUTHORIZED case) removed in the rewrite; new file only asserts PAYMENT_REQUIRED"
+    },
+    "p798830b73": {
+      "label": "no"
+    },
+    "pbf321044e": {
+      "label": "no"
+    },
+    "p3377aa943": {
+      "label": "no"
+    },
+    "p5c32b86a9": {
+      "label": "no"
+    },
+    "pb1984e257": {
+      "label": "no"
+    },
+    "p4f5dcb1be": {
+      "label": "no"
+    },
+    "pb6221fa95": {
+      "label": "no"
+    },
+    "pa60f1d17a": {
+      "label": "yes",
+      "reason": "\"pushes to the live list, verifies it, then refreshes the register\" deleted when the file was cut from 634 to 25 lines"
+    },
+    "p681ed87b0": {
+      "label": "no"
+    },
+    "p7884694ab": {
+      "label": "no"
+    },
+    "p57b3516f4": {
+      "label": "no"
+    },
+    "p9877ed33e": {
+      "label": "no"
+    },
+    "pb5ed8dc68": {
+      "label": "no"
+    },
+    "p7c1749c26": {
+      "label": "no"
+    },
+    "p10df60483": {
+      "label": "no"
+    },
+    "p6d918e962": {
+      "label": "yes",
+      "reason": "\"dispatches a foreign root mapping without injecting the native Attest envelope\" deleted in a large rewrite; nothing with root.curl is added back"
+    },
+    "pc7fbd872e": {
+      "label": "no"
+    },
+    "p4613410f2": {
+      "label": "no"
+    },
+    "p2f7493c21": {
+      "label": "no"
+    },
+    "pd025b55fb": {
+      "label": "no"
+    },
+    "p8c041f903": {
+      "label": "no"
+    },
+    "p69f58d69f": {
+      "label": "no"
+    },
+    "p8d1b92de3": {
+      "label": "no"
+    },
+    "p2cb302a4b": {
+      "label": "no"
+    },
+    "p75d450e4d": {
+      "label": "no"
+    },
+    "p8ed319f9b": {
+      "label": "no"
+    },
+    "p149b491ef": {
+      "label": "no"
+    },
+    "p12ea8e8d1": {
+      "label": "no"
+    },
+    "p0ea3ad2e2": {
+      "label": "no"
+    },
+    "pa2d743937": {
+      "label": "no"
+    },
+    "p0147e302c": {
+      "label": "no"
+    },
+    "p627f8a48f": {
+      "label": "no"
+    },
+    "pecae2ddf0": {
+      "label": "no"
+    },
+    "p0b2593d8e": {
+      "label": "no"
+    },
+    "pb3f562cdb": {
+      "label": "no"
+    },
+    "paa1c5072a": {
+      "label": "no"
+    },
+    "pef6af4a38": {
+      "label": "no"
+    },
+    "p3280e4d71": {
+      "label": "no"
+    },
+    "p4eef78305": {
+      "label": "no"
+    },
+    "p582f8e44e": {
+      "label": "yes",
+      "reason": "runs handleDev with skipInfra and only logs/cleans up; nothing in the body asserts what skipInfra did"
+    },
+    "pa4fe09ba3": {
+      "label": "yes",
+      "reason": "only `client` and `client.messages` toBeDefined; any object with a messages property passes"
+    },
+    "pe790a20b2": {
+      "label": "no"
+    },
+    "p45655103b": {
+      "label": "no"
+    },
+    "p5cf02c201": {
+      "label": "no"
+    },
+    "p71a1ae051": {
+      "label": "yes",
+      "reason": "expects on `deslocamento` toBe(0) for both themes and the Sage-reproduces-literals checks were removed, only number updates remain"
+    },
+    "pcbbd90b5e": {
+      "label": "no"
+    },
+    "p9e6e84114": {
+      "label": "no"
+    },
+    "pbaad78e47": {
+      "label": "no"
+    },
+    "pb3ebb604d": {
+      "label": "no"
+    },
+    "pd5c1f33d1": {
+      "label": "no"
+    },
+    "pf7962b84f": {
+      "label": "no"
+    },
+    "pfc760d1d5": {
+      "label": "no"
+    },
+    "peedbb7e9f": {
+      "label": "yes",
+      "reason": "assert.ok(await envelopeSigningBytes(...)) only checks truthy bytes; test title claims exact encoding without rounding"
+    },
+    "pb952796dd": {
+      "label": "no"
+    },
+    "p9411ae92b": {
+      "label": "no"
+    },
+    "p72723b656": {
+      "label": "no"
+    },
+    "p733d104b2": {
+      "label": "no"
+    },
+    "p28ae95098": {
+      "label": "no"
+    },
+    "p7e89655bc": {
+      "label": "no"
+    },
+    "p815f7d8b4": {
+      "label": "no"
+    },
+    "pc3dcbbf74": {
+      "label": "no"
+    },
+    "p6b442cdfc": {
+      "label": "no"
+    },
+    "p5c79e23e5": {
+      "label": "yes",
+      "reason": "\"should load a custom event graph\" deleted and customEventExample import dropped; no equivalent added"
+    },
+    "pead08497f": {
+      "label": "no"
+    },
+    "p8c6feaff5": {
+      "label": "no"
+    },
+    "pf6b92ed65": {
+      "label": "no"
+    },
+    "p6f39cd087": {
+      "label": "no"
+    },
+    "pa62a7820c": {
+      "label": "no"
+    },
+    "p4311edd71": {
+      "label": "no"
+    },
+    "p9af30a94e": {
+      "label": "no"
+    },
+    "pd629e8704": {
+      "label": "no"
+    },
+    "p5dee2e64d": {
+      "label": "no"
+    },
+    "paee5c369b": {
+      "label": "no"
+    },
+    "pfadaf4f92": {
+      "label": "no"
+    },
+    "pe9ed27056": {
+      "label": "yes",
+      "reason": "startup-failure normalization test (spawn_failed/timeout) deleted in the rewrite; ids missing-startup/readiness-timeout are not re-added"
+    },
+    "p29d8b5c94": {
+      "label": "no"
+    },
+    "p1348fe4ec": {
+      "label": "no"
+    },
+    "p4ad6cc363": {
+      "label": "no"
+    },
+    "pa7c0ca9e3": {
+      "label": "yes",
+      "reason": "only `expect(s.displayMin/displayMax).not.toBeNaN()`; the margin the title claims is never checked"
+    },
+    "p9b75651e8": {
+      "label": "no"
+    },
+    "pa8ef316c5": {
+      "label": "no"
+    },
+    "pb6fcbff8e": {
+      "label": "no"
+    },
+    "pcf7278011": {
+      "label": "no"
+    },
+    "pc1fb1d752": {
+      "label": "no"
+    },
+    "pf6772b42c": {
+      "label": "no"
+    },
+    "p0f899f064": {
+      "label": "no"
+    },
+    "pcde191a76": {
+      "label": "no"
+    },
+    "p8dbc64cc4": {
+      "label": "no"
+    },
+    "p77a7533dc": {
+      "label": "no"
+    },
+    "pf2f71e4d0": {
+      "label": "no"
+    },
+    "p154016d8f": {
+      "label": "no"
+    },
+    "padcddf56d": {
+      "label": "no"
+    },
+    "pcbeb5408c": {
+      "label": "no"
+    },
+    "pa580c16c8": {
+      "label": "no"
+    }
+  }
+}
