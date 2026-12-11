@@ -1,4 +1,6 @@
-import type { AgentFile, Finding } from '../report.js';
+import type { AgentFile, CheckFinding } from '../report.js';
+
+export type { CheckFinding };
 
 /** What a check sees. Checks only read; they never write (ADR 0001). */
 export interface CheckContext {
@@ -10,4 +12,4 @@ export interface CheckContext {
   read(path: string): string;
 }
 
-export type Check = (ctx: CheckContext) => Finding[];
+export type Check = (ctx: CheckContext) => CheckFinding[];

@@ -2,12 +2,6 @@ import { readFrontmatter } from '../frontmatter.js';
 import type { AgentFile } from '../report.js';
 import type { CheckContext } from './context.js';
 
-function codePoints(text: string): number {
-  let n = 0;
-  for (const _ of text) n++;
-  return n;
-}
-
 /**
  * The 0-based source lines `[start, end)` that hold a skill's description: the `description:`
  * key and its indented continuation lines in the frontmatter (the last such key wins, as in the
@@ -43,56 +37,93 @@ export function descriptionLines(text: string): [number, number] | null {
   return start === -1 ? null : [start, lines.length];
 }
 
-/**
- * Dead tokens of one line of an agent file (spec §8): the line's share of the file's
- * always-loaded text, `round(alwaysTokens × lineChars / alwaysChars)`. The always-loaded text is
- * the whole file when its `load` is `always`, and the description's source lines when it is a
- * skill whose description alone is always loaded (`descriptionLoad: always`); a line outside it
- * counts 0. Never NaN, never more than the always-loaded tokens.
- */
-export function lineDeadTokens(ctx: CheckContext, file: AgentFile, line: number): number {
-  const m = measures(ctx, file.path);
-  const own = m.lineChars[line - 1] ?? 0;
-  if (file.load === 'always') {
-    if (m.chars === 0) return 0;
-    return Math.round((file.tokens * own) / m.chars);
-  }
-  if (file.descriptionLoad !== 'always' || file.descriptionTokens === undefined) return 0;
-  const range = m.description;
-  if (!range || line - 1 < range[0] || line - 1 >= range[1]) return 0;
-  if (m.descriptionChars === 0) return 0;
-  const tokens = Math.min(file.descriptionTokens, file.tokens);
-  return Math.min(tokens, Math.round((tokens * own) / m.descriptionChars));
+/** What the dead-token formula needs of one file (spec §8), measured once per file. */
+export interface Measures {
+  /** Code points before each line (1-based lines, line terminators included), then the total. */
+  lineStarts: Int32Array;
+  /** The always-loaded text as a code-point range `[start, end)`, or null when there is none. */
+  always: [number, number] | null;
+  /** Estimated tokens of the always-loaded text. */
+  alwaysTokens: number;
 }
 
-interface Measures {
-  /** Code points of each line, without its line break. */
-  lineChars: number[];
-  /** Code points of the whole file. */
-  chars: number;
-  description: [number, number] | null;
-  /** Code points of the description's lines joined with `\n`. */
-  descriptionChars: number;
+/** Code points before each line, line terminators included, with the total as the last entry. */
+export function lineStarts(text: string): Int32Array {
+  const starts = [0];
+  let chars = 0;
+  for (const ch of text) {
+    chars++;
+    if (ch === '\n') starts.push(chars);
+  }
+  if (starts.at(-1) !== chars) starts.push(chars);
+  return Int32Array.from(starts);
+}
+
+/**
+ * Measure a file for the dead-token formula (spec §8). Its always-loaded text is the whole file
+ * when its `load` is `always`; the description's source lines when it is a skill whose
+ * description alone is always loaded (`descriptionLoad: always`, counted apart as in §4); and
+ * nothing otherwise.
+ */
+export function measure(file: AgentFile, text: string): Measures {
+  const starts = lineStarts(text);
+  const total = starts.at(-1)!;
+  if (file.load === 'always') {
+    return { lineStarts: starts, always: [0, total], alwaysTokens: file.tokens };
+  }
+  if (file.descriptionLoad !== 'always' || file.descriptionTokens === undefined) {
+    return { lineStarts: starts, always: null, alwaysTokens: 0 };
+  }
+  const lines = descriptionLines(text);
+  const tokens = Math.min(file.descriptionTokens, file.tokens);
+  if (!lines) return { lineStarts: starts, always: null, alwaysTokens: 0 };
+  const at = (line0: number) => starts[Math.min(line0, starts.length - 1)]!;
+  return { lineStarts: starts, always: [at(lines[0]), at(lines[1])], alwaysTokens: tokens };
+}
+
+/**
+ * Dead tokens of a file's lines (spec §8): each range `[from, to]` (1-based, inclusive) is
+ * those lines with their line terminators, intersected with the always-loaded text and merged,
+ * so overlapping text counts once. `round(alwaysTokens × deadChars / alwaysChars)`: 0 when
+ * there is no always-loaded text (or it is empty), never NaN, never above `alwaysTokens`.
+ * Linear in the number of ranges after sorting.
+ */
+export function deadTokensOf(m: Measures, ranges: readonly (readonly [number, number])[]): number {
+  if (!m.always) return 0;
+  const [lo, hi] = m.always;
+  if (hi <= lo) return 0;
+  const last = m.lineStarts.length - 1;
+  const at = (line0: number) => m.lineStarts[Math.max(0, Math.min(line0, last))]!;
+  const spans = ranges
+    .map(([from, to]) => [Math.max(lo, at(from - 1)), Math.min(hi, at(to))] as const)
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  let dead = 0;
+  let end = lo;
+  for (const [a, b] of spans) {
+    if (b <= end) continue;
+    dead += b - Math.max(a, end);
+    end = b;
+  }
+  return Math.min(m.alwaysTokens, Math.round((m.alwaysTokens * dead) / (hi - lo)));
 }
 
 /** Per context and file, so a file with many findings is measured once (linear, spec §3). */
 const cache = new WeakMap<CheckContext, Map<string, Measures>>();
 
-function measures(ctx: CheckContext, path: string): Measures {
+/** `measure`, cached per check context, file path and load. */
+export function measuresOf(ctx: CheckContext, file: AgentFile): Measures {
   let files = cache.get(ctx);
   if (!files) cache.set(ctx, (files = new Map()));
-  const hit = files.get(path);
+  const key = `${file.path}\0${file.load}\0${file.descriptionLoad ?? ''}`;
+  const hit = files.get(key);
   if (hit) return hit;
-  const text = ctx.read(path);
-  const lineChars = text.split(/\r?\n/).map(codePoints);
-  const description = descriptionLines(text);
-  let descriptionChars = 0;
-  if (description) {
-    const [start, end] = description;
-    for (let i = start; i < end; i++) descriptionChars += lineChars[i]!;
-    descriptionChars += end - start - 1;
-  }
-  const m = { lineChars, chars: codePoints(text), description, descriptionChars };
-  files.set(path, m);
+  const m = measure(file, ctx.read(file.path));
+  files.set(key, m);
   return m;
+}
+
+/** Dead tokens of one line of an agent file alone (spec §6, §8). */
+export function lineDeadTokens(ctx: CheckContext, file: AgentFile, line: number): number {
+  return deadTokensOf(measuresOf(ctx, file), [[line, line]]);
 }

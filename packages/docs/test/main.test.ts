@@ -87,7 +87,7 @@ describe('a repo with agent files', () => {
     const dir = materialize('mixed-harness');
     const json = JSON.parse((await exec(['--format', 'json'], dir)).out) as DocsReport;
     expect(json.files).toHaveLength(8);
-    expect(json.score).toBeNull();
+    expect(json.score).toBe(100);
     const { alwaysLoadedTokens, conditionalTokens, onDemandTokens, deadTokens } = json.totals;
     expect(alwaysLoadedTokens).toBeGreaterThan(0);
     expect(conditionalTokens).toBeGreaterThan(0);

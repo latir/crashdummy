@@ -5,7 +5,7 @@
  * output, gitignored) is skipped, not flagged.
  */
 import { posix } from 'node:path';
-import type { Finding } from '../report.js';
+import type { CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
 import { type CodeSpan, codeSpans, linkDestinations } from './markdown.js';
@@ -262,6 +262,7 @@ export const missingPath: Check = (ctx: CheckContext) => {
           message: `${c.ref} does not exist relative to ${file.path} or to the report root.`,
           ref: c.ref,
           deadTokens: lineDeadTokens(ctx, file, line),
+          deadLines: [line, line],
         },
       });
     };

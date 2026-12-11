@@ -1,8 +1,9 @@
 import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { toolsOf } from '../registry.js';
-import { moreExpensive, type AgentFile, type Finding } from '../report.js';
+import { moreExpensive, type AgentFile, type CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
+import { deadTokensOf, measuresOf } from './dead.js';
 import { NEG, isDistinctive, sentences, splitUnits } from './sections.js';
 
 /**
@@ -360,27 +361,6 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   return pairs;
 }
 
-/**
- * Code points before each line of a text (1-based lines, line terminators included), with the
- * total as the last entry: built once per file, so a section's characters are one subtraction.
- */
-export function lineOffsets(text: string): Int32Array {
-  const starts = [0];
-  let chars = 0;
-  for (const ch of text) {
-    chars++;
-    if (ch === '\n') starts.push(chars);
-  }
-  if (starts.at(-1) !== chars) starts.push(chars);
-  return Int32Array.from(starts);
-}
-
-/** Characters (code points) of lines `from`..`to` (1-based), line terminators included. */
-function rangeChars(offsets: Int32Array, from: number, to: number): number {
-  const last = offsets.length - 1;
-  return offsets[Math.min(to, last)]! - offsets[Math.min(from - 1, last)]!;
-}
-
 export const duplicateSection: Check = (ctx) => {
   const sections = sectionsOf(ctx);
   const pairs = duplicatePairs(sections);
@@ -422,20 +402,12 @@ export const duplicateSection: Check = (ctx) => {
   }
 
   const findings: Finding[] = [];
-  const offsetsOf = new Map<string, Int32Array>();
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const s = sections[id]!;
     const related = sections[Math.min(...copies.get(id)!)]!;
-    let deadTokens = 0;
-    if (dead.has(id)) {
-      let offsets = offsetsOf.get(s.file.path);
-      if (!offsets) offsetsOf.set(s.file.path, (offsets = lineOffsets(ctx.read(s.file.path))));
-      const total = offsets.at(-1)!;
-      deadTokens =
-        total === 0
-          ? 0
-          : Math.round((s.file.tokens * rangeChars(offsets, s.line, s.endLine)) / total);
-    }
+    // A dead copy's text is its section's lines (spec §8); a copy that is not dead has none.
+    const deadLines = dead.has(id) ? ([s.line, s.endLine] as const) : undefined;
+    const deadTokens = deadLines ? deadTokensOf(measuresOf(ctx, s.file), [deadLines]) : 0;
     const name = s.heading ? `The "${s.heading}" section` : 'This section';
     findings.push({
       rule: RULE,
@@ -445,6 +417,7 @@ export const duplicateSection: Check = (ctx) => {
       message: `${name} repeats ${related.file.path}:${related.line}.`,
       related: { file: related.file.path, line: related.line },
       deadTokens,
+      ...(deadLines && { deadLines }),
     });
   }
   return findings;

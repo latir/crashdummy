@@ -1,0 +1,214 @@
+// Score and dead tokens (CD-33, spec §8, ADR 0003): per-file dead tokens from merged character
+// ranges, the score, and how checks' findings feed them.
+import { describe, expect, test } from 'vitest';
+import { deadTokensOf, measure } from '../src/checks/dead.js';
+import { buildReport, type AgentFile } from '../src/report.js';
+import { scoreOf } from '../src/score.js';
+import { estimateTokens } from '../src/tokens.js';
+import type { CheckFinding } from '../src/checks/context.js';
+
+const agentFile = (path: string, text: string, over: Partial<AgentFile> = {}): AgentFile => ({
+  path,
+  harnesses: ['agents-md'],
+  load: 'always',
+  bytes: text.length,
+  tokens: estimateTokens(text),
+  ...over,
+});
+
+const stale = (file: string, line: number): CheckFinding => ({
+  rule: 'stale/missing-path',
+  severity: 'warn',
+  file,
+  line,
+  message: 'x',
+  deadLines: [line, line],
+});
+
+/** A report built from in-memory texts. */
+function reportOf(texts: Record<string, string>, files: AgentFile[], findings: CheckFinding[]) {
+  return buildReport('.', files, findings, (p) => texts[p]!);
+}
+
+describe('scoreOf (spec §8)', () => {
+  test('null when nothing is always loaded, never 0', () => {
+    expect(scoreOf(0, 0)).toBeNull();
+  });
+
+  test('the live share, rounded', () => {
+    expect(scoreOf(100, 0)).toBe(100);
+    expect(scoreOf(100, 20)).toBe(80);
+    expect(scoreOf(157, 56)).toBe(64);
+    expect(scoreOf(3, 1)).toBe(67);
+    expect(scoreOf(10, 10)).toBe(0);
+  });
+
+  test('clamped to 0..100 even if dead exceeds always (it never should)', () => {
+    expect(scoreOf(10, 11)).toBe(0);
+  });
+});
+
+describe('dead tokens from character ranges', () => {
+  // 4 lines of 10 characters each with their line breaks: 40 characters, 10 tokens.
+  const text = 'aaaaaaaaa\nbbbbbbbbb\nccccccccc\nddddddddd\n';
+
+  test('a line counts with its line break', () => {
+    const m = measure(agentFile('AGENTS.md', text), text);
+    expect(deadTokensOf(m, [[2, 2]])).toBe(Math.round((10 * 10) / 40));
+  });
+
+  test('overlapping ranges count once', () => {
+    const m = measure(agentFile('AGENTS.md', text), text);
+    expect(
+      deadTokensOf(m, [
+        [1, 3],
+        [2, 2],
+        [3, 3],
+      ]),
+    ).toBe(deadTokensOf(m, [[1, 3]]));
+    expect(deadTokensOf(m, [[1, 3]])).toBe(Math.round((10 * 30) / 40));
+  });
+
+  test('a fully dead file is all its tokens, never more', () => {
+    const m = measure(agentFile('AGENTS.md', text), text);
+    expect(
+      deadTokensOf(m, [
+        [1, 4],
+        [1, 9],
+      ]),
+    ).toBe(10);
+  });
+
+  test('a file without a trailing line break: the last line still counts whole', () => {
+    const t = 'aaa\nbbb';
+    const m = measure(agentFile('AGENTS.md', t), t);
+    expect(deadTokensOf(m, [[2, 2]])).toBe(Math.round((2 * 3) / 7));
+    expect(deadTokensOf(m, [[1, 2]])).toBe(2);
+  });
+
+  test('conditional and on-demand files have no always-loaded text: 0', () => {
+    for (const load of ['conditional', 'on-demand'] as const) {
+      const m = measure(agentFile('a/AGENTS.md', text, { load }), text);
+      expect(deadTokensOf(m, [[1, 4]])).toBe(0);
+    }
+  });
+
+  test('an empty always-loaded file is 0, never NaN', () => {
+    const m = measure(agentFile('AGENTS.md', ''), '');
+    expect(deadTokensOf(m, [[1, 1]])).toBe(0);
+  });
+
+  test('a skill with an always-loaded description: only its description lines count', () => {
+    const skill =
+      '---\nname: rel\ndescription: Releases with\n  `scripts/gone.sh`.\n---\n\nBody `x/y`.\n';
+    const file = agentFile('.claude/skills/rel/SKILL.md', skill, {
+      harnesses: ['claude-skills'],
+      load: 'on-demand',
+      descriptionTokens: 8,
+      descriptionLoad: 'always',
+    });
+    const m = measure(file, skill);
+    // Lines 3-4 are the description: 27 + 21 characters with their line breaks.
+    expect(deadTokensOf(m, [[4, 4]])).toBe(Math.round((8 * 21) / 48));
+    expect(deadTokensOf(m, [[3, 4]])).toBe(8);
+    expect(deadTokensOf(m, [[7, 7]])).toBe(0);
+    expect(deadTokensOf(m, [[1, 7]])).toBe(8);
+  });
+
+  test('a skill imported as always counts its whole file', () => {
+    const skill = '---\ndescription: D.\n---\n\nBody.\n';
+    const file = agentFile('.claude/skills/x/SKILL.md', skill, {
+      load: 'always',
+      descriptionTokens: 2,
+      descriptionLoad: 'always',
+    });
+    expect(deadTokensOf(measure(file, skill), [[5, 5]])).toBe(
+      Math.round((file.tokens * 6) / [...skill].length),
+    );
+  });
+
+  test('characters are code points, not UTF-16 units', () => {
+    const t = '😀😀😀😀\nabcd\n';
+    const m = measure(agentFile('AGENTS.md', t), t);
+    // 10 code points, 3 tokens; line 1 is 5 of them.
+    expect(deadTokensOf(m, [[1, 1]])).toBe(Math.round((3 * 5) / 10));
+  });
+});
+
+describe('buildReport fills the score and dead totals', () => {
+  test('nothing always loaded: score null, dead 0', () => {
+    const text = 'x `a/b`\n';
+    const r = reportOf(
+      { 'a/AGENTS.md': text },
+      [agentFile('a/AGENTS.md', text, { load: 'conditional' })],
+      [stale('a/AGENTS.md', 1)],
+    );
+    expect(r.score).toBeNull();
+    expect(r.totals.deadTokens).toBe(0);
+  });
+
+  test('no findings: score 100', () => {
+    const text = 'Use pnpm.\n';
+    const r = reportOf({ 'AGENTS.md': text }, [agentFile('AGENTS.md', text)], []);
+    expect(r.score).toBe(100);
+    expect(r.totals.deadTokens).toBe(0);
+  });
+
+  test('per-file dead tokens merge ranges, so overlapping findings count once', () => {
+    const text =
+      '## Testing\n\nRun `pnpm gone` first.\nKeep tests small and isolated.\n\n## Other\n\nZ.\n';
+    const file = agentFile('CLAUDE.md', text);
+    const dup: CheckFinding = {
+      rule: 'duplicate/section',
+      severity: 'warn',
+      file: 'CLAUDE.md',
+      line: 1,
+      message: 'x',
+      deadLines: [1, 4],
+    };
+    const r = reportOf({ 'CLAUDE.md': text }, [file], [dup, stale('CLAUDE.md', 3)]);
+    const m = measure(file, text);
+    expect(r.totals.deadTokens).toBe(deadTokensOf(m, [[1, 4]]));
+    expect(r.score).toBe(scoreOf(file.tokens, deadTokensOf(m, [[1, 4]])));
+  });
+
+  test('stale lines merged per file: not the sum of rounded per-finding numbers', () => {
+    // The stale fixture's shape: 74 tokens, dead lines of 32, 38 and 39 of 294 characters.
+    const lines = ['a'.repeat(15), '', ...[36, 31, 39, 37, 38, 38, 51].map((n) => 'b'.repeat(n))];
+    const text = `${lines.join('\n')}\n`;
+    expect([...text].length).toBe(294);
+    const file = agentFile('AGENTS.md', text);
+    const findings = [4, 6, 8].map((l) => stale('AGENTS.md', l));
+    const r = reportOf({ 'AGENTS.md': text }, [file], findings);
+    expect(r.totals.deadTokens).toBe(Math.round((74 * 109) / 294)); // 27
+    expect(r.score).toBe(64);
+  });
+
+  test('totals.deadTokens never exceeds alwaysLoadedTokens', () => {
+    const a = 'x\ny\n';
+    const b = 'z\n';
+    const r = reportOf(
+      { 'AGENTS.md': a, 'CLAUDE.md': b },
+      [agentFile('AGENTS.md', a), agentFile('CLAUDE.md', b)],
+      [stale('AGENTS.md', 1), stale('AGENTS.md', 2), stale('CLAUDE.md', 1)],
+    );
+    expect(r.totals.deadTokens).toBe(r.totals.alwaysLoadedTokens);
+    expect(r.score).toBe(0);
+  });
+
+  test('deadLines is internal: never in the report', () => {
+    const text = 'x\n';
+    const r = reportOf(
+      { 'AGENTS.md': text },
+      [agentFile('AGENTS.md', text)],
+      [stale('AGENTS.md', 1)],
+    );
+    expect(r.findings[0]).not.toHaveProperty('deadLines');
+    expect(JSON.stringify(r)).not.toContain('deadLines');
+  });
+
+  test('without a reader, findings without dead lines still build (no score input)', () => {
+    const r = buildReport('.', [agentFile('AGENTS.md', 'x\n')]);
+    expect(r.score).toBe(100);
+  });
+});

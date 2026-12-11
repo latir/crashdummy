@@ -573,7 +573,8 @@ test('totals: each file by load, skill descriptions by descriptionLoad', () => {
       estimateTokens('eight ch'),
     deadTokens: 0,
   });
-  expect(report.score).toBeNull();
+  // Always-loaded text and no findings: everything is live (spec §8).
+  expect(report.score).toBe(100);
   expect(report.findings).toEqual([]);
 });
 
