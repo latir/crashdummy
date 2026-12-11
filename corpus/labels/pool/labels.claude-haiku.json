@@ -318,6 +318,121 @@
     },
     "p1debf9487": {
       "label": "no"
+    },
+    "p1598315b1": {
+      "label": "no"
+    },
+    "p5dadf91ed": {
+      "label": "yes",
+      "reason": "TOML [workspace.package] parsing test deleted; the rewrite mocks readWorkspace, so table reading and refusal of manifests without a version are no longer tested"
+    },
+    "pb1d2ec00e": {
+      "label": "yes",
+      "reason": "only expect(s.displayValue).toBeDefined(); a number is always defined, so NaN or a wrong value would pass"
+    },
+    "pbb7726270": {
+      "label": "yes",
+      "reason": "URL-encoding test deleted; the replacement suite has only the fails-closed test, no equivalent for encoding"
+    },
+    "p76c256b90": {
+      "label": "no"
+    },
+    "p107626c9c": {
+      "label": "no"
+    },
+    "p0ad52cc0a": {
+      "label": "no"
+    },
+    "pc7e72134a": {
+      "label": "no"
+    },
+    "p3063fa034": {
+      "label": "no"
+    },
+    "p395eab8a8": {
+      "label": "no"
+    },
+    "pa7eb16a36": {
+      "label": "yes",
+      "reason": "removed the config targetPath/animationPath asserts and the literal port counts; remaining counts compare against the block itself, nothing replaces the dropped checks"
+    },
+    "p8b9a9963e": {
+      "label": "no"
+    },
+    "pf51605bc7": {
+      "label": "yes",
+      "reason": "only expect(service).toBeDefined(); the default temperature the title names is never checked"
+    },
+    "p0cd0f5c46": {
+      "label": "no"
+    },
+    "p4c121304e": {
+      "label": "no"
+    },
+    "p697a0b00f": {
+      "label": "no"
+    },
+    "pfd9bb95e3": {
+      "label": "no"
+    },
+    "p4908b02f7": {
+      "label": "no"
+    },
+    "p99a0571d1": {
+      "label": "no"
+    },
+    "p4c4f03322": {
+      "label": "no"
+    },
+    "p1b3133777": {
+      "label": "yes",
+      "reason": "only expect(warn).toHaveBeenCalled(); the streamed events are consumed and discarded, and the warn arguments are never checked"
+    },
+    "pcca156bb0": {
+      "label": "no"
+    },
+    "pcb373a13b": {
+      "label": "no"
+    },
+    "p37d780d21": {
+      "label": "no"
+    },
+    "pc8f8120ce": {
+      "label": "no"
+    },
+    "p966f82396": {
+      "label": "no"
+    },
+    "p9d7a91a9b": {
+      "label": "no"
+    },
+    "p9e932f003": {
+      "label": "no"
+    },
+    "p733cece8a": {
+      "label": "no"
+    },
+    "pca805c742": {
+      "label": "no"
+    },
+    "p6489ebed8": {
+      "label": "no"
+    },
+    "pf2df1f5b6": {
+      "label": "no"
+    },
+    "pcd5236c3e": {
+      "label": "no"
+    },
+    "pe026d6fa4": {
+      "label": "yes",
+      "reason": "wrong-token UNAUTHORIZED refusal was removed; no new test in this diff checks a wrong token is refused (PAYMENT_REQUIRED part is covered)"
+    },
+    "p798830b73": {
+      "label": "no"
+    },
+    "pbf321044e": {
+      "label": "no"
     }
   }
 }
