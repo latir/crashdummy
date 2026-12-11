@@ -576,6 +576,54 @@ describe('missing-symbol check', () => {
     expect(performance.now() - t).toBeLessThan(500);
   });
 
+  test('the export scanner finds exactly what the line-start regex finds', () => {
+    // CD-34: exportedNames jumps from `export` to `export` instead of trying every position.
+    // Reference: the original multiline regex over the whole text, with the same list rule.
+    const reference = (text: string): string[] => {
+      const re =
+        /^[ \t]*export\s+(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum|namespace)\s+([A-Za-z_$][\w$]*)|^[ \t]*export\s+(?:type\s+)?(\{)/gm;
+      const out: string[] = [];
+      for (const m of text.matchAll(re)) {
+        if (m[1] !== undefined) out.push(m[1]);
+        else {
+          const open = m.index + m[0].length;
+          const close = text.indexOf('}', open);
+          if (close === -1) continue;
+          for (const part of text.slice(open, close).split(',')) {
+            const n = part
+              .trim()
+              .replace(/^type\s+/, '')
+              .split(/\s+as\s+/)
+              .pop()!
+              .trim();
+            if (/^[A-Za-z_$][\w$]*$/.test(n)) out.push(n);
+          }
+        }
+      }
+      return out;
+    };
+    const cases = [
+      'export const a = 1;\r\nexport function b() {}\rexport class C {}',
+      '\t  export async function d() {} export let e export var f',
+      'const x = 1; export const notAtLineStart = 2;\n// export const commented\n',
+      'export\nconst g = 1\nexport\n\nexport type H = 1',
+      'export export const i = 1\nexport default\nexport const j = 1',
+      'export { k, l as m,\n type N }\nexport type { O }\nexport {\n',
+      'exports.p = 1\nexported q\nexport declare abstract class R {}',
+      'export default function* s() {}\nexport const enum T {}\nexport namespace U {}',
+    ];
+    // Deterministic fuzz: random lines from the pieces above and some noise.
+    const pieces = ['export', ' ', '\t', '\n', '\r\n', ' ', 'const', 'v', '{', '}', ',', 'as', 'x'];
+    let seed = 7;
+    const rand = (n: number) => ((seed = (seed * 1103515245 + 12345) % 2 ** 31), seed % n);
+    for (let k = 0; k < 300; k++) {
+      let text = '';
+      for (let j = 0; j < 40; j++) text += pieces[rand(pieces.length)]! + (rand(3) ? ' ' : '');
+      cases.push(text);
+    }
+    for (const text of cases) expect(exportedNames(text)).toEqual(reference(text));
+  });
+
   test('reporting is linear: many findings on one long line', () => {
     // Copilot review on PR #32: line lengths are counted once, not per finding.
     const { ctx, check } = setup({
