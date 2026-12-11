@@ -1,0 +1,264 @@
+{
+ "labeller": "claude-sonnet",
+ "schema": 1,
+ "items": {
+  "p028d13ccd": {
+   "label": "no"
+  },
+  "pcd2df89e8": {
+   "label": "no"
+  },
+  "p4d0d58b6e": {
+   "label": "no"
+  },
+  "p49f39a7d7": {
+   "label": "no"
+  },
+  "p6224f6461": {
+   "label": "no"
+  },
+  "p5226cc315": {
+   "label": "no"
+  },
+  "p9da029950": {
+   "label": "no"
+  },
+  "p28e92b702": {
+   "label": "no"
+  },
+  "pccc85c1a8": {
+   "label": "no"
+  },
+  "pb98c74581": {
+   "label": "no"
+  },
+  "p57449d5d8": {
+   "label": "no"
+  },
+  "pb90cfd4e9": {
+   "label": "no"
+  },
+  "pbca5d67b9": {
+   "label": "no"
+  },
+  "p242fc46c3": {
+   "label": "no"
+  },
+  "pb5399aa37": {
+   "label": "no"
+  },
+  "p028ec19a9": {
+   "label": "no"
+  },
+  "p542c0caba": {
+   "label": "no"
+  },
+  "p7c377c41a": {
+   "label": "no"
+  },
+  "p3cbd3fd1c": {
+   "label": "no"
+  },
+  "p35afe8a7f": {
+   "label": "no"
+  },
+  "p797277727": {
+   "label": "no"
+  },
+  "p039beaf51": {
+   "label": "no"
+  },
+  "p30c6589d2": {
+   "label": "no"
+  },
+  "p7f42f60ab": {
+   "label": "no"
+  },
+  "pfa8bb65e6": {
+   "label": "no"
+  },
+  "pf54267c27": {
+   "label": "yes",
+   "reason": "no expect/assert; only awaits a promise resolved by an abort listener (test just waits on `done`)"
+  },
+  "p0dd5d2334": {
+   "label": "no"
+  },
+  "p92d8dccf8": {
+   "label": "no"
+  },
+  "p9351aa9dc": {
+   "label": "no"
+  },
+  "p9c3587b09": {
+   "label": "no"
+  },
+  "pc81dff52c": {
+   "label": "yes",
+   "reason": "six resolveSandboxBackend tests deleted outright in the diff, no equivalent added in this file"
+  },
+  "pb39cef735": {
+   "label": "no"
+  },
+  "p64545b72f": {
+   "label": "no"
+  },
+  "pabe2de334": {
+   "label": "no"
+  },
+  "paa3ccb1d9": {
+   "label": "no"
+  },
+  "pc97c57a09": {
+   "label": "yes",
+   "reason": "only builds the service via createInstance with stubs; nothing asserted"
+  },
+  "p9dbb4fb8e": {
+   "label": "no"
+  },
+  "p4d4f79227": {
+   "label": "no"
+  },
+  "pc265008b9": {
+   "label": "no"
+  },
+  "pbfc257003": {
+   "label": "yes",
+   "reason": "hover/popover-actions test deleted outright; not replaced by an equivalent (feature behaviour changed)"
+  },
+  "p1c116fbd7": {
+   "label": "no"
+  },
+  "p4f456de50": {
+   "label": "no"
+  },
+  "pae9eaa3d2": {
+   "label": "no"
+  },
+  "p77b1a6ccb": {
+   "label": "no"
+  },
+  "p23f4d008b": {
+   "label": "no"
+  },
+  "p0ed69ad62": {
+   "label": "no"
+  },
+  "p1a803dcb3": {
+   "label": "no"
+  },
+  "pdc837be8a": {
+   "label": "no"
+  },
+  "p010e651ad": {
+   "label": "yes",
+   "reason": "cancellation-reference tests deleted; replaced only by a fail-closed throw test, original success behaviour no longer covered"
+  },
+  "pd3b20612a": {
+   "label": "no"
+  },
+  "pdd2f86af5": {
+   "label": "yes",
+   "reason": "\"throws on an unknown SANDBOX_BACKEND\" test deleted outright in the diff, no equivalent added"
+  },
+  "p6736f0289": {
+   "label": "no"
+  },
+  "p7a3cb3dc8": {
+   "label": "no"
+  },
+  "pa9dd52669": {
+   "label": "no"
+  },
+  "pf93a3da33": {
+   "label": "no"
+  },
+  "pd8bea3d2b": {
+   "label": "no"
+  },
+  "p621f7d956": {
+   "label": "no"
+  },
+  "p8a469a540": {
+   "label": "yes",
+   "reason": "expects on fingerprints.nodeVersion / rootPackageLockSha256 removed while the title still claims fingerprints are preserved"
+  },
+  "p803f91027": {
+   "label": "no"
+  },
+  "p76103b6c5": {
+   "label": "no"
+  },
+  "p50d36d32b": {
+   "label": "yes",
+   "reason": "forum-activity open test deleted outright in the diff, no equivalent added"
+  },
+  "p9c85695d3": {
+   "label": "no"
+  },
+  "p9ab7e0cf0": {
+   "label": "yes",
+   "reason": "\"restores both npm trees ... Node drift\" test and its describe deleted; replaced by tests asserting npm ci never runs"
+  },
+  "peda79f627": {
+   "label": "no"
+  },
+  "p1f56c1ad8": {
+   "label": "no"
+  },
+  "p3b8feffa3": {
+   "label": "no"
+  },
+  "p951c5efd2": {
+   "label": "no"
+  },
+  "p7920237d3": {
+   "label": "no"
+  },
+  "p9fa0f8f86": {
+   "label": "yes",
+   "reason": "only `expect(service).toBeDefined()` after constructing AIService; temperature never checked"
+  },
+  "peeef53865": {
+   "label": "no"
+  },
+  "p2c383ba30": {
+   "label": "yes",
+   "reason": "only `expect(result).toBeDefined()` after loading a BOM file; the parsed CLAUDE_MEM_MODEL is never checked"
+  },
+  "pc2331dc58": {
+   "label": "no"
+  },
+  "pa2cf9cafa": {
+   "label": "no"
+  },
+  "pa74437f27": {
+   "label": "no"
+  },
+  "p87f2b7e78": {
+   "label": "no"
+  },
+  "p80fac3eda": {
+   "label": "no"
+  },
+  "p3b3b8ff93": {
+   "label": "yes",
+   "reason": "\"refuses a portfolio brand prompt that names a forbidden word\" test deleted outright in the diff"
+  },
+  "p26e0a9080": {
+   "label": "no"
+  },
+  "p551911854": {
+   "label": "no"
+  },
+  "pc285932d1": {
+   "label": "no"
+  },
+  "p96a2064f1": {
+   "label": "no"
+  },
+  "p888f3acc6": {
+   "label": "no"
+  }
+ }
+}
