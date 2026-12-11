@@ -122,8 +122,8 @@ function dispatch(argv: readonly string[], io: Io): number {
     throw new UsageError(`not a directory: ${root}`);
   }
 
-  const report = buildReport(root, discover(abs, io.git ? { git: io.git } : {}));
-  report.findings = runChecks(abs, report.files);
+  const files = discover(abs, io.git ? { git: io.git } : {});
+  const report = buildReport(root, files, runChecks(abs, files));
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }

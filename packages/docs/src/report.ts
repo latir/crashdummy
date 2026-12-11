@@ -120,8 +120,26 @@ export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
   return totals;
 }
 
-/** The report for a set of discovered files. Score stays null until CD-33. */
-export function buildReport(root: string, files: readonly AgentFile[]): DocsReport {
-  const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { ...emptyReport(root), files: sorted, totals: totalsOf(sorted) };
+const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Findings sorted by file, line, rule (spec §2); a finding without a line sorts first. */
+export function sortFindings(findings: readonly Finding[]): Finding[] {
+  return [...findings].sort(
+    (a, b) => byString(a.file, b.file) || (a.line ?? 0) - (b.line ?? 0) || byString(a.rule, b.rule),
+  );
+}
+
+/** The report for a set of discovered files and their findings. Score stays null until CD-33. */
+export function buildReport(
+  root: string,
+  files: readonly AgentFile[],
+  findings: readonly Finding[] = [],
+): DocsReport {
+  const sorted = [...files].sort((a, b) => byString(a.path, b.path));
+  return {
+    ...emptyReport(root),
+    files: sorted,
+    findings: sortFindings(findings),
+    totals: totalsOf(sorted),
+  };
 }

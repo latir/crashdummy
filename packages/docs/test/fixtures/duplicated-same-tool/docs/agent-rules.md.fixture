@@ -1,0 +1,11 @@
+# Agent rules
+
+## Commits
+
+Use conventional commit messages and keep each commit focused on one change.
+
+## Testing
+
+Write a failing test before the fix. Run the full suite before committing.
+Do not skip tests to make the build green: fix the underlying cause.
+Keep each test small and name it after the behaviour it checks.

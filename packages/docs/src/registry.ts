@@ -40,6 +40,12 @@ export type LoadRule =
 export interface RegistryEntry {
   /** Stable id, reported in `AgentFile.harnesses`. */
   id: string;
+  /**
+   * The agent tool that reads these files (spec §7): one product can have several entries
+   * (Claude Code reads CLAUDE.md, rules and skills). Copies of a section that one tool loads
+   * always are paid for twice; copies read by different tools are not.
+   */
+  tool: string;
   /** Globs relative to the report root: `**` any depth, `*` within one path segment. */
   paths: readonly string[];
   load: LoadRule;
@@ -55,6 +61,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://agents.md/ (nearest AGENTS.md applies to its subtree)
     id: 'agents-md',
+    tool: 'agents-md',
     paths: ['**/AGENTS.md'],
     load: { kind: 'root-or-nested', root: ['AGENTS.md'] },
     source: 'https://agents.md/',
@@ -62,6 +69,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://code.claude.com/docs/en/memory (project memory, nested CLAUDE.md, @imports)
     id: 'claude-md',
+    tool: 'claude-code',
     paths: ['**/CLAUDE.md', '**/.claude/CLAUDE.md'],
     load: { kind: 'root-or-nested', root: ['CLAUDE.md', '.claude/CLAUDE.md'] },
     imports: true,
@@ -70,6 +78,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://code.claude.com/docs/en/memory (".claude/rules/", path-specific rules)
     id: 'claude-rules',
+    tool: 'claude-code',
     paths: ['.claude/rules/**/*.md'],
     load: {
       kind: 'frontmatter',
@@ -81,6 +90,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://code.claude.com/docs/en/skills (description in context, body loaded on use)
     id: 'claude-skills',
+    tool: 'claude-code',
     paths: ['**/.claude/skills/*/**'],
     load: { kind: 'skill' },
     source: 'https://code.claude.com/docs/en/skills',
@@ -89,6 +99,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
     // Nested files: the docs disagree on when they load (spec §14.3); treated as conditional.
     id: 'gemini-md',
+    tool: 'gemini-cli',
     paths: ['**/GEMINI.md'],
     load: { kind: 'root-or-nested', root: ['GEMINI.md'] },
     imports: true,
@@ -97,6 +108,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
     id: 'copilot',
+    tool: 'copilot',
     paths: ['.github/copilot-instructions.md'],
     load: { kind: 'fixed', load: 'always' },
     source:
@@ -107,6 +119,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // ("path-specific custom instructions"). Without `applyTo` a file is not applied
     // automatically, only when attached by hand: on-demand.
     id: 'copilot-instructions',
+    tool: 'copilot',
     paths: ['.github/instructions/**/*.instructions.md'],
     load: {
       kind: 'frontmatter',
@@ -122,6 +135,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
   {
     // https://docs.cursor.com/context/rules (legacy .cursorrules); unverified, see spec §14.1
     id: 'cursor-legacy',
+    tool: 'cursor',
     paths: ['.cursorrules'],
     load: { kind: 'fixed', load: 'always' },
     provisional: true,
@@ -131,6 +145,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // https://docs.cursor.com/context/rules (rule types: Always, Auto Attached, Agent Requested,
     // Manual); unverified, see spec §14.1
     id: 'cursor-rules',
+    tool: 'cursor',
     paths: ['.cursor/rules/**/*.mdc'],
     load: {
       kind: 'frontmatter',
@@ -147,6 +162,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,
     // see spec §14.1
     id: 'windsurf-legacy',
+    tool: 'windsurf',
     paths: ['.windsurfrules'],
     load: { kind: 'fixed', load: 'always' },
     provisional: true,
@@ -157,6 +173,7 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // see spec §14.1. No or an unknown `trigger` is not specified: counted as always, so the
     // cost is never understated (spec §4).
     id: 'windsurf-rules',
+    tool: 'windsurf',
     paths: ['.windsurf/rules/*.md'],
     load: {
       kind: 'frontmatter',
@@ -171,6 +188,15 @@ export const REGISTRY: readonly RegistryEntry[] = [
     source: 'https://docs.windsurf.com/windsurf/cascade/memories',
   },
 ];
+
+/**
+ * The agent tools that read a file, from its harness ids (spec §7). An id that is not a
+ * registry entry stands for itself.
+ */
+export function toolsOf(harnesses: readonly string[]): string[] {
+  const tools = harnesses.map((id) => REGISTRY.find((e) => e.id === id)?.tool ?? id);
+  return [...new Set(tools)].sort();
+}
 
 /** A glob as a regex over a root-relative path: `**` spans segments, `*` stays inside one. */
 export function globToRegExp(glob: string): RegExp {
