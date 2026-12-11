@@ -16,7 +16,7 @@ It only reports. It never edits or deletes anything.
 
 ## Install
 
-> **Not yet published.** `@crashdummy/docs` is private until a release is approved. Run it from this repo for now. The unscoped name `crashdummy-docs` is reserved on npm as a placeholder.
+> **Not yet published.** `@crashdummy/docs` is private until a release is approved. Run it from this repo for now. The unscoped name `crashdummy-docs` will point to this package.
 
 From a clone of this repo (Node 20+, pnpm):
 
@@ -143,7 +143,7 @@ Large monorepos are a known limit. Walking the tree and reading every JS/TS file
 | twenty            | 43,706      | 1,536 ms |
 | mastra            | 23,301      | 2,585 ms |
 
-This gap is tracked in [CD-35](https://linear.app/latir/issue/CD-35/large-repos-track-benchmarks-and-investigate-the-speed-gap).
+The 300 ms budget does not cover repos of this size yet.
 
 To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root. Extra paths are timed without the budget. Times depend on the machine: a run on a different machine for this README gave 77 ms and 69 ms for the two budget cases.
 
@@ -176,8 +176,8 @@ Precision comes before recall. When a reference might be valid, it is not report
 
 Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/0002-load-types.md)):
 
-- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, and the descriptions of root Claude skills.
-- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`.
+- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills.
+- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
 - **on demand:** loaded only when opened. Skill bodies, files reached by a relative markdown link, Cursor rules with only a `description`.
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
@@ -186,8 +186,8 @@ Only always-loaded text moves the score. Conditional and on-demand tokens are re
 
 ## Limitations
 
-- **Symlinked skill folders are not followed.** If `.claude/skills` is a symlink, those skills are not seen, so always-loaded tokens are understated. Tracked in [CD-36](https://linear.app/latir/issue/CD-36/discovery-follow-symlinked-skill-folders-inside-the-root).
-- **Cursor `mdc:` links are not followed.** A rule like `[repo.md](mdc:ai/references/repo.md)` reads as a URL, so the linked file is neither counted nor checked. Tracked in [CD-37](https://linear.app/latir/issue/CD-37/discovery-follow-cursor-mdc-links).
+- **Symlinked skill folders are not followed.** If `.claude/skills` is a symlink, those skills are not seen, so always-loaded tokens are understated. This is a known limit.
+- **Cursor `mdc:` links are not followed.** A rule like `[repo.md](mdc:ai/references/repo.md)` reads as a URL, so the linked file is neither counted nor checked. This is not yet supported.
 - **Cursor and Windsurf entries are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
 - **Large monorepos are slow** (see [Speed](#speed)).
