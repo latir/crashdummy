@@ -215,3 +215,15 @@ describe('file-level findings', () => {
     }
   });
 });
+
+describe('coreDefaults', () => {
+  it('keeps only on or off for each rule', async () => {
+    const { coreDefaults } = await import('./measure.mjs');
+    expect(
+      coreDefaults({
+        'a/x': { default: 'on', reason: 'precision 95% over 30 findings' },
+        'a/y': { default: 'off', reason: 'only 3 labelled findings, need 20' },
+      }),
+    ).toEqual({ 'a/x': 'on', 'a/y': 'off' });
+  });
+});

@@ -6,8 +6,11 @@ import { parseMatcherOverrides, type MatcherOverrides } from './rules/lattice.js
 /** What the user can set. Plain JSON, never a script, so startup never loads a TS loader. */
 export interface Config {
   testGlobs?: string[];
-  /** `"off"` turns a rule off. `{ "penalty": n }` changes what each finding removes. */
-  rules?: Record<string, 'off' | { penalty: number }>;
+  /**
+   * `"off"` turns a rule off. `"on"` turns on a rule that ships off because it is not yet
+   * measured well enough. `{ "penalty": n }` changes what each finding removes.
+   */
+  rules?: Record<string, 'on' | 'off' | { penalty: number }>;
   minScore?: number;
   maxDrop?: number;
   matchers?: MatcherOverrides;
@@ -70,7 +73,7 @@ export function parseConfig(input: unknown): Config {
     if (!isRecord(rules)) throw new ConfigError('"rules" must be an object');
     const parsed: NonNullable<Config['rules']> = {};
     for (const [id, value] of Object.entries(rules)) {
-      if (value === 'off') parsed[id] = 'off';
+      if (value === 'off' || value === 'on') parsed[id] = value;
       else if (
         isRecord(value) &&
         Object.keys(value).every((k) => k === 'penalty') &&
@@ -79,7 +82,7 @@ export function parseConfig(input: unknown): Config {
       ) {
         parsed[id] = { penalty: value['penalty'] };
       } else {
-        throw new ConfigError(`"rules.${id}" must be "off" or { "penalty": <number> }`);
+        throw new ConfigError(`"rules.${id}" must be "on", "off" or { "penalty": <number> }`);
       }
     }
     out.rules = parsed;

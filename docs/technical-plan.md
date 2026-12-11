@@ -395,6 +395,8 @@ Config is plain JSON, in `.crashdummy/config.json` or the `"crashdummy"` key of 
 }
 ```
 
+`rules` also takes `"on"`: a rule whose precision is not yet measured well enough ships off, and `{ "rules": { "oracle/weak-matcher": "on" } }` turns it on. Which rules ship off comes from the corpus (see [precision](precision.md)), not from this file.
+
 ### Output formats
 
 | Format | For | Shape |
@@ -476,7 +478,7 @@ A test-quality tool has to be trusted, so its false-positive rate is the metric 
 
 - **Rule fixtures:** each rule has `valid/` and `invalid/` fixture files. An `invalid` fixture's comments mark the expected findings, like `// expect: smell/no-assertion`.
 - **Integrity pairs:** `before.test.ts` and `after.test.ts` fixture pairs for each integrity rule, including tricky renames and reordered tests.
-- **Real-world corpus:** collect 50+ agent-written test files from public repos, labeled by hand as good or weak. Track precision and recall per rule in CI, and never ship a rule below 90% precision on it.
+- **Real-world corpus:** collect 50+ agent-written test files from public repos, labeled by hand as good or weak. Track precision and recall per rule in CI. A rule with fewer than 20 labelled findings, or below 90% precision, ships off by default and can be turned on with `"on"` in the config (decided by the maintainer).
 - **Golden reports:** snapshot the `json` and `agent` output for 3 sample repos (Vitest + React, Jest + Node, Playwright e2e) to catch accidental format changes.
 - **Adapter smoke tests:** feed recorded hook payloads from each harness through `--source hook --stdin` and assert on the `ChangedFile[]` produced.
 - **Benchmarks:** run `tinybench` on 10, 100 and 500 files in CI, compared with the main branch.

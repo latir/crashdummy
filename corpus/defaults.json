@@ -1,0 +1,46 @@
+{
+  "oracle/no-assertion": {
+    "default": "off",
+    "reason": "only 4 labelled findings, need 20"
+  },
+  "oracle/weak-matcher": {
+    "default": "off",
+    "reason": "only 7 labelled findings, need 20"
+  },
+  "oracle/interaction-only": {
+    "default": "off",
+    "reason": "only 5 labelled findings, need 20"
+  },
+  "oracle/tautological-assertion": {
+    "default": "off",
+    "reason": "only 1 labelled findings, need 20"
+  },
+  "oracle/swallowed-async": {
+    "default": "off",
+    "reason": "only 1 labelled findings, need 20"
+  },
+  "oracle/mocks-subject": {
+    "default": "off",
+    "reason": "only 0 labelled findings, need 20"
+  },
+  "oracle/tautological-mock": {
+    "default": "off",
+    "reason": "only 0 labelled findings, need 20"
+  },
+  "integrity/assertions-dropped": {
+    "default": "off",
+    "reason": "only 17 labelled findings, need 20"
+  },
+  "integrity/matcher-weakened": {
+    "default": "off",
+    "reason": "only 10 labelled findings, need 20"
+  },
+  "integrity/modifier-added": {
+    "default": "off",
+    "reason": "only 0 labelled findings, need 20"
+  },
+  "integrity/test-removed": {
+    "default": "off",
+    "reason": "precision 0% is below 90%"
+  }
+}

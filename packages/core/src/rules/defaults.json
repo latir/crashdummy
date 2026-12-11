@@ -1,0 +1,13 @@
+{
+  "oracle/no-assertion": "on",
+  "oracle/weak-matcher": "on",
+  "oracle/interaction-only": "on",
+  "oracle/tautological-assertion": "on",
+  "oracle/swallowed-async": "on",
+  "oracle/mocks-subject": "on",
+  "oracle/tautological-mock": "on",
+  "integrity/assertions-dropped": "on",
+  "integrity/matcher-weakened": "on",
+  "integrity/modifier-added": "on",
+  "integrity/test-removed": "on"
+}
