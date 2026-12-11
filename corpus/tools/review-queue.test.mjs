@@ -178,3 +178,112 @@ describe('loadReasons', () => {
     expect(loadReasons('/nope/missing.json').size).toBe(0);
   });
 });
+
+describe('buildQueue in disagreements mode', () => {
+  const W = 'oracle/weak-matcher';
+  const M = 'integrity/matcher-weakened';
+  const mk = (id, rules) => ({
+    id,
+    set: 'random',
+    tests: [{ id: `${id}-t`, title: `${id} title`, rules }],
+    removed: [],
+  });
+  const lm = (entries) => {
+    const out = new Map();
+    for (const [c, t, r, l] of entries) {
+      if (!out.has(c)) out.set(c, new Map());
+      if (!out.get(c).has(t)) out.get(c).set(t, new Map());
+      out.get(c).get(t).set(r, l);
+    }
+    return out;
+  };
+  const same = (c, r, l) => ({
+    opus: lm([[c, `${c}-t`, r, l]]),
+    sonnet: lm([[c, `${c}-t`, r, l]]),
+    haiku: lm([[c, `${c}-t`, r, l]]),
+  });
+  const merge = (...sets) =>
+    Object.fromEntries(
+      ['opus', 'sonnet', 'haiku'].map((m) => [m, lm(sets.flatMap((s) => entriesOf(s[m])))]),
+    );
+  const entriesOf = (map) =>
+    [...map].flatMap(([c, ts]) =>
+      [...ts].flatMap(([t, rs]) => [...rs].map(([r, l]) => [c, t, r, l])),
+    );
+  const key = (c, r) => `${c}|${c}-t|${r}`;
+
+  it('takes only what the models did not settle, and leaves unanimous answers alone', () => {
+    const data = { cases: [mk('split', [W]), mk('agreed', [W]), mk('flip', [W])] };
+    const round2 = {
+      opus: lm([
+        ['split', 'split-t', W, 'yes'],
+        ['agreed', 'agreed-t', W, 'no'],
+        ['flip', 'flip-t', W, 'no'],
+      ]),
+      sonnet: lm([
+        ['split', 'split-t', W, 'no'],
+        ['agreed', 'agreed-t', W, 'no'],
+        ['flip', 'flip-t', W, 'no'],
+      ]),
+      haiku: lm([
+        ['split', 'split-t', W, 'no'],
+        ['agreed', 'agreed-t', W, 'no'],
+        ['flip', 'flip-t', W, 'no'],
+      ]),
+    };
+    const round1 = merge(same('split', W, 'no'), same('agreed', W, 'no'), same('flip', W, 'yes'));
+    const q = buildQueue({ data, fired: new Map(), round1, round2, mode: 'disagreements' });
+    expect(q.map((i) => [i.case, i.why])).toEqual([
+      ['split', ['disagreement']],
+      ['flip', ['flipped']],
+    ]);
+    expect(q.every((i) => i.required)).toBe(true);
+  });
+
+  it('adds a seeded spot check of findings the models all call fine, integrity and oracle apart', () => {
+    const cases = [
+      ...Array.from({ length: 12 }, (_, i) => mk(`i${i}`, [M])),
+      ...Array.from({ length: 12 }, (_, i) => mk(`o${i}`, [W])),
+    ];
+    const data = { cases };
+    const no = merge(...cases.map((c) => same(c.id, c.tests[0].rules[0], 'no')));
+    const fired = new Map(cases.map((c) => [key(c.id, c.tests[0].rules[0]), 'x']));
+    const args = { data, fired, round1: no, round2: no, mode: 'disagreements' };
+    const q = buildQueue(args);
+    expect(q.filter((i) => i.rule === M)).toHaveLength(8);
+    expect(q.filter((i) => i.rule === W)).toHaveLength(4);
+    expect(q.every((i) => i.why[0] === 'calibration')).toBe(true);
+    expect(buildQueue(args).map((i) => i.id)).toEqual(q.map((i) => i.id));
+  });
+
+  it('still lists file-level findings', () => {
+    const data = { cases: [mk('a', [W])] };
+    const none = same('a', W, 'no');
+    const q = buildQueue({
+      data,
+      fired: new Map(),
+      fileLevel: [{ case: 'a', rule: 'oracle/mocks-subject', message: 'm' }],
+      round1: none,
+      round2: none,
+      mode: 'disagreements',
+    });
+    expect(q.map((i) => i.why)).toEqual([['file-level']]);
+  });
+});
+
+describe('disagreements mode ignores no-against-unsure', () => {
+  it('needs a model to have said yes', () => {
+    const W = 'oracle/weak-matcher';
+    const data = {
+      cases: [
+        { id: 'a', set: 'random', tests: [{ id: 'a-t', title: 't', rules: [W] }], removed: [] },
+      ],
+    };
+    const mapOf = (l) => new Map([['a', new Map([['a-t', new Map([[W, l]])]])]]);
+    const round2 = { opus: mapOf('unsure'), sonnet: mapOf('no'), haiku: mapOf('no') };
+    const round1 = { opus: mapOf('no'), sonnet: mapOf('no'), haiku: mapOf('no') };
+    expect(buildQueue({ data, fired: new Map(), round1, round2, mode: 'disagreements' })).toEqual(
+      [],
+    );
+  });
+});
