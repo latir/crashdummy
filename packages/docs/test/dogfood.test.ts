@@ -10,7 +10,9 @@
  * unchecked.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, sep } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
 import type { DocsReport, Finding } from '../src/report.js';
@@ -37,6 +39,21 @@ const verdicts = JSON.parse(
 const keyOf = (f: Pick<Finding, 'file' | 'line' | 'rule' | 'ref'>) =>
   [f.file, f.line ?? 0, f.rule, f.ref ?? ''].join('\0');
 
+/**
+ * The json report of a checkout, run from inside it. The target is `.`, not `dir`: `dir` is
+ * already the working directory, and a relative `dir` (CRASHDUMMY_DOGFOOD_DIR=../x) would be
+ * resolved twice (Copilot round 1 on PR #36).
+ */
+async function reportAt(dir: string): Promise<{ code: number; report: DocsReport | null }> {
+  let out = '';
+  const code = await run(['.', '--format', 'json'], {
+    cwd: dir,
+    stdout: (t) => (out += t),
+    stderr: () => {},
+  });
+  return { code, report: code === 0 ? (JSON.parse(out) as DocsReport) : null };
+}
+
 function headOf(dir: string): string | null {
   try {
     return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
@@ -60,6 +77,23 @@ describe('labelled dogfood set', () => {
     }
   });
 
+  test('a relative checkout directory is resolved once', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'crashdummy-dogfood-rel-'));
+    try {
+      // Deeper than the working directory, so resolving the path twice cannot land back on it
+      // by climbing to the filesystem root.
+      const levels = Array.from({ length: process.cwd().split(sep).length + 1 }, (_, i) => `d${i}`);
+      const repo = join(parent, ...levels, 'repo');
+      mkdirSync(repo, { recursive: true });
+      writeFileSync(join(repo, 'AGENTS.md'), '# Agents\n\nRun the tests.\n');
+      const { code, report } = await reportAt(relative(process.cwd(), repo));
+      expect(code).toBe(0);
+      expect(report!.files.map((f) => f.path)).toEqual(['AGENTS.md']);
+    } finally {
+      rmSync(parent, { recursive: true, force: true });
+    }
+  });
+
   for (const { repo, commit, findings } of verdicts.repos) {
     const dir = `${dogfoodDir()}/${slugOf(repo)}`;
     const ready = existsSync(dir) && headOf(dir) === commit;
@@ -67,16 +101,10 @@ describe('labelled dogfood set', () => {
       `${repo} at ${commit.slice(0, 12)}: no false positive, every finding labelled`,
       async () => {
         expect(ready, `no checkout at ${dir}: run packages/docs/test/dogfood/fetch.mjs`).toBe(true);
-        let out = '';
-        const code = await run([dir, '--format', 'json'], {
-          cwd: dir,
-          stdout: (t) => (out += t),
-          stderr: () => {},
-        });
+        const { code, report } = await reportAt(dir);
         expect(code).toBe(0);
-        const report = JSON.parse(out) as DocsReport;
         const labels = new Map(findings.map((v) => [keyOf(v), v]));
-        const problems = report.findings.flatMap((f) => {
+        const problems = report!.findings.flatMap((f) => {
           const v = labels.get(keyOf(f));
           const where = `${f.rule} ${f.file}:${f.line ?? ''} ${f.ref ?? ''}`.trim();
           if (!v) return [`no verdict: ${where}`];
