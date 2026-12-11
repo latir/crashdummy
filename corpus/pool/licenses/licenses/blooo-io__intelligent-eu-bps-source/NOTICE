@@ -1,0 +1,14 @@
+INTELLIGENT — Billing & Payment Service (Task T5.6 / Deliverable D5.5)
+Copyright 2026 Blooo
+
+This product is developed within the Horizon Europe project INTELLIGENT
+(Grant Agreement No. 101160678). It is licensed under the Apache License,
+Version 2.0 (see LICENSE).
+
+This product includes software developed by third parties under the MIT or
+Apache-2.0 licences. The list of third-party components and their licences is
+maintained in docs/architecture/04-technical-architecture.md (§4).
+
+Accepted exceptions (separate unmodified services, never linked into this
+source): OpenBao (MPL-2.0), SonarQube Community Build, and the DDHub Client
+Gateway images (GPL-3.0). See docs/release/RELEASE-NOTES.md.

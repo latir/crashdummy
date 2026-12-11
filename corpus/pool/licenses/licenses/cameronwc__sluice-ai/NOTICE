@@ -1,0 +1,40 @@
+Sluice
+Copyright 2026 The Sluice Authors
+
+This product includes software developed by The Sluice Authors, licensed under the
+Apache License, Version 2.0 (the "License"). You may obtain a copy of the License at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+------------------------------------------------------------------------------
+Third-party software
+------------------------------------------------------------------------------
+Sluice is "assembly over invention": it composes mature open-source software. The
+assembled components and library dependencies retain their own copyrights and
+licenses. A full inventory is in docs/LICENSES.md. Principal components:
+
+  - LiteLLM ................ MIT License (gateway core)
+  - Microsoft Presidio ..... MIT License (PII detection / anonymization)
+  - LLM Guard .............. MIT License (prompt-injection / jailbreak scanners)
+  - spaCy & en_core_web_sm . MIT License (NLP engine + model)
+  - Cedar .................. Apache License 2.0 (policy language)
+  - ClickHouse ............. Apache License 2.0 (audit log store)
+  - PostgreSQL ............. PostgreSQL License (config / redaction map store)
+  - Keycloak ............... Apache License 2.0 (default OIDC identity provider)
+  - FastAPI, Pydantic ...... MIT License
+  - Uvicorn, httpx ......... BSD-3-Clause License
+  - Next.js, React ......... MIT License
+  - WXT .................... MIT License
+
+------------------------------------------------------------------------------
+Copyleft dependency notice (LGPL-3.0)
+------------------------------------------------------------------------------
+The scanners service can optionally use psycopg v3 (LGPL-3.0) as a PostgreSQL
+driver for the reversible-redaction map. It is used unmodified, dynamically linked,
+and behind an injectable interface that defaults to an in-memory store, so it is not
+required for a minimal or test build. See docs/DECISIONS.md (ADR-0010) and
+docs/LICENSES.md. A fully permissive build is available by selecting the pg8000
+(BSD-3) or asyncpg (Apache-2.0) driver instead.
+
+Portions of this software were generated with the assistance of automated tooling
+and reviewed by the project maintainers.
