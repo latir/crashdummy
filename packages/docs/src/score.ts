@@ -1,4 +1,4 @@
-import { deadTokensOf, measure } from './checks/dead.js';
+import { deadTokensOf, measure, type Measures } from './checks/dead.js';
 import type { AgentFile, CheckFinding } from './report.js';
 
 /**
@@ -14,23 +14,46 @@ export function scoreOf(alwaysLoadedTokens: number, deadTokens: number): number 
 /**
  * Sum of per-file dead tokens (spec §8): each file's findings' dead lines, intersected with its
  * always-loaded text and merged once per file. Files without dead lines are never read.
+ *
+ * `aliases` maps a path to every path of the same real file (`aliasesOf`). A finding on a
+ * path with no always-loaded text of its own (a conditional rule file that the root `CLAUDE.md`
+ * symlinks to) has its lines counted on the first alias by path that has some, where the duplicate
+ * check found them loaded; merged with that entry's own lines, so nothing counts twice.
  */
 export function totalDeadTokens(
   files: readonly AgentFile[],
   findings: readonly CheckFinding[],
   read: (path: string) => string,
+  aliases: ReadonlyMap<string, readonly string[]> = new Map(),
 ): number {
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  const measures = new Map<string, Measures>();
+  const measured = (file: AgentFile) => {
+    let m = measures.get(file.path);
+    if (!m) measures.set(file.path, (m = measure(file, read(file.path))));
+    return m;
+  };
+  const hasAlways = (file: AgentFile | undefined) => {
+    const always = file && measured(file).always;
+    return always != null && always[1] > always[0];
+  };
+  const target = (path: string) => {
+    const own = byPath.get(path);
+    if (!own || hasAlways(own)) return path;
+    return (aliases.get(path) ?? []).find((p) => hasAlways(byPath.get(p))) ?? path;
+  };
   const ranges = new Map<string, (readonly [number, number])[]>();
   for (const f of findings) {
     if (!f.deadLines) continue;
-    let list = ranges.get(f.file);
-    if (!list) ranges.set(f.file, (list = []));
+    const path = target(f.file);
+    let list = ranges.get(path);
+    if (!list) ranges.set(path, (list = []));
     list.push(f.deadLines);
   }
   let total = 0;
   for (const file of files) {
     const list = ranges.get(file.path);
-    if (list) total += deadTokensOf(measure(file, read(file.path)), list);
+    if (list) total += deadTokensOf(measured(file), list);
   }
   return total;
 }

@@ -1,5 +1,4 @@
-import { realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { aliasesOf } from '../aliases.js';
 import { toolsOf } from '../registry.js';
 import { moreExpensive, type AgentFile, type CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
@@ -214,31 +213,29 @@ function byPath(a: AgentFile, b: AgentFile): number {
 
 /**
  * The run's agent files, one per real file, sorted by path. Paths that resolve to the same real
- * file (a symlink) are one file: the first by path stands for it, with the harnesses of all its
- * paths and the most expensive of their loads, so every tool that reads it through any path
- * counts (spec §7).
+ * file (a symlink, {@link aliasesOf}) are one file: the first by path stands for it, with the
+ * harnesses of all its paths and the most expensive of their loads, so every tool that reads it
+ * through any path counts (spec §7). The score maps dead lines back the same way (spec §8).
  */
 export function realFiles(ctx: CheckContext): AgentFile[] {
-  const byReal = new Map<string, AgentFile>();
+  const aliases = aliasesOf(ctx.root, ctx.files);
+  const byPathName = new Map(ctx.files.map((f) => [f.path, f]));
+  const out: AgentFile[] = [];
   for (const file of [...ctx.files].sort(byPath)) {
-    let real = file.path;
-    try {
-      real = realpathSync(join(ctx.root, file.path));
-    } catch {
-      // not on disk (a virtual context): the path stands for itself
+    const group = aliases.get(file.path) ?? [file.path];
+    if (group[0] !== file.path) continue;
+    let kept = file;
+    for (const path of group.slice(1)) {
+      const other = byPathName.get(path)!;
+      kept = {
+        ...kept,
+        harnesses: [...new Set([...kept.harnesses, ...other.harnesses])].sort(),
+        load: moreExpensive(kept.load, other.load),
+      };
     }
-    const kept = byReal.get(real);
-    if (!kept) {
-      byReal.set(real, file);
-      continue;
-    }
-    byReal.set(real, {
-      ...kept,
-      harnesses: [...new Set([...kept.harnesses, ...file.harnesses])].sort(),
-      load: moreExpensive(kept.load, file.load),
-    });
+    out.push(kept);
   }
-  return [...byReal.values()];
+  return out;
 }
 
 /**
@@ -414,6 +411,7 @@ export const duplicateSection: Check = (ctx) => {
       severity: 'warn',
       file: s.file.path,
       line: s.line,
+      endLine: s.endLine,
       message: `${name} repeats ${related.file.path}:${related.line}.`,
       related: { file: related.file.path, line: related.line },
       deadTokens,

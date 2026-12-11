@@ -28,6 +28,7 @@
       "severity": "warn",
       "file": ".cursor/rules/testing.mdc",
       "line": 6,
+      "endLine": 10,
       "message": "The \"Testing\" section repeats CLAUDE.md:3.",
       "related": {
         "file": "CLAUDE.md",
@@ -40,6 +41,7 @@
       "severity": "warn",
       "file": "CLAUDE.md",
       "line": 3,
+      "endLine": 7,
       "message": "The \"Testing\" section repeats .cursor/rules/testing.mdc:6.",
       "related": {
         "file": ".cursor/rules/testing.mdc",

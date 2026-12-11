@@ -23,6 +23,34 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const scoreText = (score: number | null) => (score === null ? 'n/a' : `${score}/100`);
 const location = (f: Finding) => (f.line === undefined ? f.file : `${f.file}:${f.line}`);
 const deadNote = (f: Finding) => (f.deadTokens ? `${est(f.deadTokens)} dead tokens` : '');
+/** A finding's lines: `[line, endLine]`, one line when it has no `endLine`; none without a line. */
+const span = (f: Finding): readonly [number, number] | undefined =>
+  f.line === undefined ? undefined : [f.line, f.endLine ?? f.line];
+const sharedNote = (shared: number) =>
+  shared === 0 ? '' : `shared with ${plural(shared, 'other finding')}`;
+
+/**
+ * Per finding with dead tokens, how many others with dead tokens in its file share a line with
+ * it (spec §9). Their per-finding numbers overlap: the dead total counts those lines once.
+ */
+function sharedCounts(findings: readonly Finding[]): Map<Finding, number> {
+  const byFile = new Map<string, { f: Finding; s: readonly [number, number] }[]>();
+  for (const f of findings) {
+    const s = span(f);
+    if (!f.deadTokens || !s) continue;
+    let list = byFile.get(f.file);
+    if (!list) byFile.set(f.file, (list = []));
+    list.push({ f, s });
+  }
+  const out = new Map<Finding, number>();
+  for (const list of byFile.values()) {
+    for (const a of list) {
+      const n = list.filter((b) => b !== a && b.s[0] <= a.s[1] && a.s[0] <= b.s[1]).length;
+      if (n > 0) out.set(a.f, n);
+    }
+  }
+  return out;
+}
 
 const GROUPS: readonly { load: LoadType; title: string }[] = [
   { load: 'always', title: 'Always loaded' },
@@ -63,6 +91,7 @@ function inventory(report: DocsReport, p: Painter): string[] {
 /** Findings grouped by file, in report order (file, line, rule). */
 function findingsByFile(report: DocsReport, p: Painter): string[] {
   if (report.findings.length === 0) return ['', 'No findings.'];
+  const shared = sharedCounts(report.findings);
   const lw = Math.max(...report.findings.map((f) => String(f.line ?? '').length));
   const rw = Math.max(...report.findings.map((f) => f.rule.length));
   const out = ['', p.bold('Findings')];
@@ -72,7 +101,8 @@ function findingsByFile(report: DocsReport, p: Painter): string[] {
       out.push('', p.bold(f.file));
       current = f.file;
     }
-    const dead = deadNote(f);
+    const both = sharedNote(shared.get(f) ?? 0);
+    const dead = deadNote(f) + (both ? ` (${both})` : '');
     const row = `  ${String(f.line ?? '').padStart(lw)}  ${p.yellow(f.rule.padEnd(rw))}  ${f.message}`;
     out.push(dead ? `${row}  ${p.red(dead)}` : row);
   }
@@ -98,24 +128,44 @@ function formatPretty(report: DocsReport, p: Painter): string {
     ...inventory(report, p),
     ...(files.length === 0 ? [] : findingsByFile(report, p)),
     '',
+    ...(sharedCounts(findings).size === 0
+      ? []
+      : [
+          p.dim(
+            'Findings that share lines show the same dead tokens; the dead total counts them once.',
+          ),
+        ]),
     p.dim('Token counts are estimates (~): characters / 4.'),
   ].join('\n');
 }
 
 const DUPLICATE = 'duplicate/section';
 
-/** One finding as a fix for a coding agent (spec §9). */
-function asFix(f: Finding): string {
-  const dead = f.deadTokens ? ` (${deadNote(f)})` : '';
+/** A dead duplicate copy: its agent line says to remove its whole section (spec §9). */
+const removesSection = (f: Finding) => f.rule === DUPLICATE && !!f.related && !!f.deadTokens;
+
+/**
+ * One finding as a fix for a coding agent (spec §9). `shared`: other shown findings that share
+ * its dead lines; `clears`: findings inside a removed section, left out because removing the
+ * section fixes them too.
+ */
+function asFix(f: Finding, shared: number, clears: number): string {
+  const notes = [deadNote(f), sharedNote(shared)].filter(Boolean).join(', ');
+  const dead = notes ? ` (${notes})` : '';
   if (f.rule === DUPLICATE && f.related) {
     const heading = /^The "(.*)" section /.exec(f.message)?.[1];
     const name = heading === undefined ? 'section' : `"${heading}" section`;
     const other = `${f.related.file}:${f.related.line}`;
     if (f.deadTokens) {
-      return `Remove the duplicate ${name} from ${location(f)}${dead}; it repeats ${other}.`;
+      const s = span(f);
+      const where = s && s[1] > s[0] ? `${f.file}:${s[0]}-${s[1]}` : location(f);
+      const also = clears === 0 ? '' : ` That also fixes ${plural(clears, 'finding')} inside it.`;
+      return `Remove the duplicate ${name} from ${where}${dead}; it repeats ${other}.${also}`;
     }
+    // Not dead says only that no tool pays for this copy twice: different tools may read each,
+    // or one copy may be conditional (a nested CLAUDE.md). So the advice names neither.
     const the = heading === undefined ? 'A section' : `The ${name}`;
-    return `${the} in ${location(f)} repeats ${other}; different agent tools read each, so keep one copy and point the other tool at it.`;
+    return `${the} in ${location(f)} repeats ${other}; keep one copy and reference it from the other file.`;
   }
   if (f.rule.startsWith('stale/') && f.ref !== undefined) {
     return `Fix or remove \`${f.ref}\` at ${location(f)}${dead}: ${f.message}`;
@@ -125,7 +175,8 @@ function asFix(f: Finding): string {
 
 /**
  * Findings for an agent: most dead tokens first, then report order; a duplicate pair is one
- * line (the copy that sorts first, which is the dead one when one is).
+ * line (the copy that sorts first, which is the dead one when one is). A finding inside a dead
+ * copy's section is left out: the line that removes the section counts it instead.
  */
 function agentFindings(report: DocsReport): string[] {
   const ordered = report.findings
@@ -133,17 +184,34 @@ function agentFindings(report: DocsReport): string[] {
     .sort((a, b) => (b.f.deadTokens ?? 0) - (a.f.deadTokens ?? 0) || a.i - b.i)
     .map(({ f }) => f);
   const said = new Set<string>();
-  const out: string[] = [];
+  const shown: Finding[] = [];
+  const done = new Set<Finding>();
+  const clears = new Map<Finding, number>();
   for (const f of ordered) {
+    if (done.has(f)) continue;
     if (f.rule === DUPLICATE && f.related) {
       const self = `${f.file}:${f.line ?? 0}`;
       const other = `${f.related.file}:${f.related.line}`;
       if (said.has(`${other}\0${self}`)) continue;
       said.add(`${self}\0${other}`);
     }
-    out.push(asFix(f));
+    shown.push(f);
+    done.add(f);
+    const s = span(f);
+    if (!removesSection(f) || !s) continue;
+    const inside = report.findings.filter(
+      (g) =>
+        !done.has(g) &&
+        g.file === f.file &&
+        g.line !== undefined &&
+        g.line >= s[0] &&
+        g.line <= s[1],
+    );
+    for (const g of inside) done.add(g);
+    if (inside.length > 0) clears.set(f, inside.length);
   }
-  return out;
+  const shared = sharedCounts(shown);
+  return shown.map((f) => asFix(f, shared.get(f) ?? 0, clears.get(f) ?? 0));
 }
 
 /** Plain text for a coding agent: no colour, at most 25 lines, the headline first (spec §9). */

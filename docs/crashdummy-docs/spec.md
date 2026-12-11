@@ -40,6 +40,7 @@ interface Finding {
   severity: 'info' | 'warn' | 'error';
   file: string;
   line?: number; // 1-based
+  endLine?: number; // last line (inclusive) when the finding spans several: a duplicate section
   message: string;
   ref?: string; // the reference text, e.g. 'src/loader.ts'
   related?: { file: string; line: number }; // the other copy, for duplicates
@@ -267,6 +268,7 @@ Token estimates are not additive across lines (`ceil` per line overcounts), and 
 2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies (§7: only where one agent tool loads an earlier copy too), intersected with its always-loaded text, and merged so overlapping text counts once. A line is its characters (code points) with its line break, so a file whose every line is dead has 0 live tokens. A skill's always-loaded description text is its description's source lines (§6).
 3. `fileDead = round(fileAlwaysTokens × deadChars / alwaysChars)`, and `fileDead = 0` when `alwaysChars` is 0 (no always-loaded text, or an empty file). It can never exceed the file's always-loaded tokens and is never `NaN`.
 4. `totals.deadTokens` is the sum of `fileDead`, so the score stays within 0 to 100.
+5. **Symlinked paths.** Paths that resolve to the same real file share one alias mapping (`packages/docs/src/aliases.ts`) with the duplicate check (§7). A finding on a path with no always-loaded text of its own has its dead lines counted on the first alias by path that has always-loaded text (a conditional `.claude/rules/z.md` that the root `CLAUDE.md` symlinks to counts on `CLAUDE.md`), merged with that entry's own dead lines so nothing counts twice.
 
 A finding's own `deadTokens` uses the same formula on its range alone, with the same zero rule. It orders findings in the agent format; findings can overlap, so their `deadTokens` are not summed.
 
@@ -276,6 +278,8 @@ Same conventions as crashdummy:
 
 - **pretty** (default): always-loaded tokens and the score first, then files by load type, then findings. Colour only on a TTY without `NO_COLOR`.
 - **agent:** plain text, at most 25 lines, no colour. Score and always-loaded tokens first, then findings ordered by `deadTokens`, phrased as fixes ("Remove the duplicate Testing section from CLAUDE.md; it repeats .cursor/rules/testing.mdc:6.").
+  - A dead duplicate copy's line names its section's lines (`docs/agent-rules.md:7-11`). Findings inside that section are **suppressed**: removing the section fixes them, so the removal line counts them instead ("That also fixes 2 findings inside it.") and the 25 lines go to other work. A copy that is not dead is not removed, so nothing inside it is suppressed. Its line says to keep one copy and reference it from the other file, without saying why it is not dead (different tools, or one copy conditional).
+- **Shared dead lines** (pretty and agent): findings in one file whose lines overlap (several references on one line, a stale line inside a dead duplicate section) each show their own `deadTokens`, which are not additive. Each such finding is labelled "shared with N other findings", and pretty adds a note that the dead total counts shared lines once. In agent, suppressed findings are not counted as sharing.
 - **json:** the `DocsReport`, sorted as in §2, byte-identical for the same input.
 
 `packages/docs/src/format.ts` uses the shared reporter plumbing from `@crashdummy/shared` (`stableJson`, `capLines`, `painter`, `useColor`). The json schema is documented in `packages/docs/README.md`.

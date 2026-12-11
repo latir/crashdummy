@@ -1,2 +1,2 @@
 crashdummy-docs (token counts are estimates): ~157 always-loaded tokens, score 64/100; ~0 conditional, ~0 on demand, ~56 dead; 2 files, 2 findings.
-Remove the duplicate "Testing" section from docs/agent-rules.md:7 (~56 dead tokens); it repeats CLAUDE.md:5.
+Remove the duplicate "Testing" section from docs/agent-rules.md:7-11 (~56 dead tokens); it repeats CLAUDE.md:5.

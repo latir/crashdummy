@@ -89,6 +89,32 @@ describe('pretty', () => {
     expect(out).not.toMatch(/164 B\s+\.claude\/skills\/release\/SKILL\.md \(body/);
   });
 
+  // Verifier on PR #35: per-finding dead tokens on a shared line must not read as additive.
+  test('findings that share dead lines are labelled, with a note that the total counts once', () => {
+    const out = formatReport(
+      report([
+        finding({ file: 'AGENTS.md', line: 3, ref: 'a', deadTokens: 19 }),
+        finding({ file: 'AGENTS.md', line: 3, ref: 'b', deadTokens: 19 }),
+        finding({ file: 'AGENTS.md', line: 3, ref: 'c', deadTokens: 19 }),
+        finding({ file: 'AGENTS.md', line: 5, ref: 'd', deadTokens: 7 }),
+      ]),
+      'pretty',
+    );
+    const rows = out.split('\n').filter((l) => /^ {2}\d/.test(l));
+    expect(
+      rows.filter((r) => r.endsWith('~19 dead tokens (shared with 2 other findings)')),
+    ).toHaveLength(3);
+    expect(rows.at(-1)).toMatch(/m\. {2}~7 dead tokens$/);
+    expect(out).toContain(
+      'Findings that share lines show the same dead tokens; the dead total counts them once.',
+    );
+  });
+
+  test('no shared lines: no note', async () => {
+    const { out } = await exec([], materialize('stale'));
+    expect(out).not.toContain('share lines');
+  });
+
   test('no findings: says so', async () => {
     const { out } = await exec([], materialize('clean'));
     expect(out).toContain('No findings.');
@@ -130,14 +156,86 @@ describe('agent', () => {
   test('a dead duplicate: remove the later copy; its pair is one line', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('duplicated-same-tool'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
-      'Remove the duplicate "Testing" section from docs/agent-rules.md:7 (~56 dead tokens); it repeats CLAUDE.md:5.',
+      'Remove the duplicate "Testing" section from docs/agent-rules.md:7-11 (~56 dead tokens); it repeats CLAUDE.md:5.',
     ]);
   });
 
   test('copies read by different tools: keep one copy, one line for the pair', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('duplicated'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
-      'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; different agent tools read each, so keep one copy and point the other tool at it.',
+      'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; keep one copy and reference it from the other file.',
+    ]);
+  });
+
+  // Copilot on PR #35: no dead tokens does not mean different tools. A root CLAUDE.md and a
+  // nested, conditional packages/api/CLAUDE.md are both read by Claude Code.
+  test('copies one tool reads, one conditional: no claim about different tools', () => {
+    const files = [
+      file({ path: 'CLAUDE.md', harnesses: ['claude-md'] }),
+      file({ path: 'packages/api/CLAUDE.md', harnesses: ['claude-md'], load: 'conditional' }),
+    ];
+    const dup = (at: string, other: string): Finding =>
+      finding({
+        rule: 'duplicate/section',
+        file: at,
+        line: 1,
+        message: `The "Testing" section repeats ${other}:1.`,
+        related: { file: other, line: 1 },
+      });
+    const out = formatReport(
+      report(
+        [dup('CLAUDE.md', 'packages/api/CLAUDE.md'), dup('packages/api/CLAUDE.md', 'CLAUDE.md')],
+        files,
+      ),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'The "Testing" section in CLAUDE.md:1 repeats packages/api/CLAUDE.md:1; keep one copy and reference it from the other file.',
+    ]);
+    expect(out).not.toMatch(/different agent tools|other tool/);
+  });
+
+  // Verifier on PR #35: a finding inside a section the agent is told to remove is fixed by that
+  // removal, so it is left out and counted on the removal line instead.
+  test('findings inside a removed duplicate section are folded into the removal line', () => {
+    const out = formatReport(
+      report([
+        finding({
+          rule: 'duplicate/section',
+          file: 'AGENTS.md',
+          line: 5,
+          endLine: 9,
+          message: 'The "Testing" section repeats CLAUDE.md:1.',
+          related: { file: 'CLAUDE.md', line: 1 },
+          deadTokens: 30,
+        }),
+        finding({ file: 'AGENTS.md', line: 7, ref: 'a/b', deadTokens: 5 }),
+        finding({ file: 'AGENTS.md', line: 9, ref: 'c/d', deadTokens: 5 }),
+        finding({ file: 'AGENTS.md', line: 12, ref: 'e/f', deadTokens: 4 }),
+      ]),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'Remove the duplicate "Testing" section from AGENTS.md:5-9 (~30 dead tokens); it repeats CLAUDE.md:1. That also fixes 2 findings inside it.',
+      'Fix or remove `e/f` at AGENTS.md:12 (~4 dead tokens): m.',
+    ]);
+  });
+
+  // Verifier on PR #35: three findings on one line each show that line's dead tokens, which
+  // read as additive; the total counts them once.
+  test('findings that share dead lines say so', () => {
+    const out = formatReport(
+      report([
+        finding({ file: 'AGENTS.md', line: 3, ref: 'a', deadTokens: 19 }),
+        finding({ file: 'AGENTS.md', line: 3, ref: 'b', deadTokens: 19 }),
+        finding({ file: 'AGENTS.md', line: 5, ref: 'c', deadTokens: 7 }),
+      ]),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'Fix or remove `a` at AGENTS.md:3 (~19 dead tokens, shared with 1 other finding): m.',
+      'Fix or remove `b` at AGENTS.md:3 (~19 dead tokens, shared with 1 other finding): m.',
+      'Fix or remove `c` at AGENTS.md:5 (~7 dead tokens): m.',
     ]);
   });
 
