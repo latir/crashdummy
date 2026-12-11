@@ -684,6 +684,43 @@
     },
     "pb6fcbff8e": {
       "label": "no"
+    },
+    "pcf7278011": {
+      "label": "no"
+    },
+    "pc1fb1d752": {
+      "label": "no"
+    },
+    "pf6772b42c": {
+      "label": "no"
+    },
+    "p0f899f064": {
+      "label": "no"
+    },
+    "pcde191a76": {
+      "label": "no"
+    },
+    "p8dbc64cc4": {
+      "label": "no"
+    },
+    "p77a7533dc": {
+      "label": "no"
+    },
+    "pf2f71e4d0": {
+      "label": "no"
+    },
+    "p154016d8f": {
+      "label": "no"
+    },
+    "padcddf56d": {
+      "label": "unsure",
+      "reason": "ordering and project-unload test removed; the cleanup moved into clearInlineScriptCache, whose tests are not in this diff"
+    },
+    "pcbeb5408c": {
+      "label": "no"
+    },
+    "pa580c16c8": {
+      "label": "no"
     }
   }
 }
