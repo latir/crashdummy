@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": "CLAUDE.md",
+      "harnesses": [
+        "claude-md"
+      ],
+      "load": "always",
+      "bytes": 298,
+      "tokens": 75
+    },
+    {
+      "path": "docs/agent-rules.md",
+      "harnesses": [
+        "claude-md"
+      ],
+      "load": "always",
+      "bytes": 325,
+      "tokens": 82
+    }
+  ],
+  "findings": [
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": "CLAUDE.md",
+      "line": 5,
+      "message": "The \"Testing\" section repeats docs/agent-rules.md:7.",
+      "related": {
+        "file": "docs/agent-rules.md",
+        "line": 7
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": "docs/agent-rules.md",
+      "line": 7,
+      "message": "The \"Testing\" section repeats CLAUDE.md:5.",
+      "related": {
+        "file": "CLAUDE.md",
+        "line": 5
+      },
+      "deadTokens": 56
+    }
+  ],
+  "score": 64,
+  "totals": {
+    "alwaysLoadedTokens": 157,
+    "conditionalTokens": 0,
+    "onDemandTokens": 0,
+    "deadTokens": 56
+  }
+}

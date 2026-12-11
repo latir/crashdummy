@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".cursor/rules/commits.mdc",
+      "harnesses": [
+        "cursor-rules"
+      ],
+      "load": "always",
+      "bytes": 95,
+      "tokens": 24,
+      "provisional": true
+    },
+    {
+      "path": "AGENTS.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "always",
+      "bytes": 125,
+      "tokens": 32
+    }
+  ],
+  "findings": [],
+  "score": 100,
+  "totals": {
+    "alwaysLoadedTokens": 56,
+    "conditionalTokens": 0,
+    "onDemandTokens": 0,
+    "deadTokens": 0
+  }
+}

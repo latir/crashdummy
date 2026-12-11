@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [],
+  "findings": [],
+  "score": null,
+  "totals": {
+    "alwaysLoadedTokens": 0,
+    "conditionalTokens": 0,
+    "onDemandTokens": 0,
+    "deadTokens": 0
+  }
+}

@@ -1,0 +1,16 @@
+crashdummy-docs: ~56 always-loaded tokens, score 100/100 (2 agent-facing files in .)
+
+  always loaded  ~56 tokens
+  conditional    ~0 tokens
+  on demand      ~0 tokens
+  dead           ~0 tokens
+  findings       0
+  score          100/100
+
+Always loaded
+  ~24 tokens   95 B  .cursor/rules/commits.mdc (provisional)
+  ~32 tokens  125 B  AGENTS.md
+
+No findings.
+
+Token counts are estimates (~): characters / 4.

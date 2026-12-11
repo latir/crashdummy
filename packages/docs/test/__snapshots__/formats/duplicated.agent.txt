@@ -1,0 +1,2 @@
+crashdummy-docs (token counts are estimates): ~150 always-loaded tokens, score 100/100; ~0 conditional, ~0 on demand, ~0 dead; 2 files, 2 findings.
+The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; different agent tools read each, so keep one copy and point the other tool at it.

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": "AGENTS.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "always",
+      "bytes": 294,
+      "tokens": 74
+    },
+    {
+      "path": "docs/architecture.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "on-demand",
+      "bytes": 60,
+      "tokens": 15
+    }
+  ],
+  "findings": [
+    {
+      "rule": "stale/missing-script",
+      "severity": "warn",
+      "file": "AGENTS.md",
+      "line": 4,
+      "message": "pnpm lint: \"lint\" is not a script in package.json.",
+      "ref": "pnpm lint",
+      "deadTokens": 8
+    },
+    {
+      "rule": "stale/missing-path",
+      "severity": "warn",
+      "file": "AGENTS.md",
+      "line": 6,
+      "message": "src/loader.ts does not exist relative to AGENTS.md or to the report root.",
+      "ref": "src/loader.ts",
+      "deadTokens": 10
+    },
+    {
+      "rule": "stale/missing-symbol",
+      "severity": "warn",
+      "file": "AGENTS.md",
+      "line": 8,
+      "message": "`loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?",
+      "ref": "loadConfig",
+      "deadTokens": 10
+    }
+  ],
+  "score": 64,
+  "totals": {
+    "alwaysLoadedTokens": 74,
+    "conditionalTokens": 0,
+    "onDemandTokens": 15,
+    "deadTokens": 27
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".claude/skills/release/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 164,
+      "tokens": 41,
+      "descriptionTokens": 14,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/release/reference/checklist.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 79,
+      "tokens": 20
+    },
+    {
+      "path": ".cursor/rules/always.mdc",
+      "harnesses": [
+        "cursor-rules"
+      ],
+      "load": "always",
+      "bytes": 107,
+      "tokens": 27,
+      "provisional": true
+    },
+    {
+      "path": ".cursor/rules/ts-files.mdc",
+      "harnesses": [
+        "cursor-rules"
+      ],
+      "load": "conditional",
+      "bytes": 105,
+      "tokens": 27,
+      "provisional": true
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "harnesses": [
+        "copilot"
+      ],
+      "load": "always",
+      "bytes": 65,
+      "tokens": 17
+    },
+    {
+      "path": "AGENTS.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "always",
+      "bytes": 145,
+      "tokens": 37
+    },
+    {
+      "path": "CLAUDE.md",
+      "harnesses": [
+        "claude-md"
+      ],
+      "load": "always",
+      "bytes": 76,
+      "tokens": 19
+    },
+    {
+      "path": "packages/api/AGENTS.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "conditional",
+      "bytes": 107,
+      "tokens": 27
+    }
+  ],
+  "findings": [],
+  "score": 100,
+  "totals": {
+    "alwaysLoadedTokens": 114,
+    "conditionalTokens": 54,
+    "onDemandTokens": 47,
+    "deadTokens": 0
+  }
+}

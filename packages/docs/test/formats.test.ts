@@ -1,0 +1,177 @@
+// Output formats (CD-33, spec §9): pretty, agent and json, snapshotted for every fixture.
+import { stableJson } from '@crashdummy/shared';
+import { describe, expect, test } from 'vitest';
+import { formatReport, REPORT_FORMATS } from '../src/format.js';
+import { run } from '../src/main.js';
+import { buildReport, type AgentFile, type DocsReport, type Finding } from '../src/report.js';
+import { fixtureNames, materialize } from './helpers/fixtures.js';
+
+async function exec(argv: string[], cwd: string, color?: boolean) {
+  let out = '';
+  const code = await run(argv, {
+    cwd,
+    stdout: (t) => (out += t),
+    stderr: () => {},
+    ...(color === undefined ? {} : { color }),
+  });
+  return { code, out };
+}
+
+const ESC = '\u001b';
+
+describe.each(fixtureNames())('fixture %s', (name) => {
+  const dir = materialize(name);
+
+  test.each(REPORT_FORMATS)('%s output matches its snapshot', async (format) => {
+    const { code, out } = await exec(['--format', format], dir);
+    // A report prints, so the exit code is 0 whatever it found (ADR 0001).
+    expect(code).toBe(0);
+    expect(out.includes(ESC)).toBe(false);
+    await expect(out).toMatchFileSnapshot(`__snapshots__/formats/${name}.${format}.txt`);
+  });
+
+  test('json is the shared stable serialization of the report', async () => {
+    const { out } = await exec(['--format', 'json'], dir);
+    expect(out).toBe(`${stableJson(JSON.parse(out))}\n`);
+  });
+});
+
+const file = (over: Partial<AgentFile> & { path: string }): AgentFile => ({
+  harnesses: ['agents-md'],
+  load: 'always',
+  bytes: 400,
+  tokens: 100,
+  ...over,
+});
+
+const finding = (over: Partial<Finding> & { file: string; line: number }): Finding => ({
+  rule: 'stale/missing-path',
+  severity: 'warn',
+  message: 'm.',
+  deadTokens: 0,
+  ...over,
+});
+
+function report(findings: Finding[], files = [file({ path: 'AGENTS.md' })]): DocsReport {
+  return { ...buildReport('.', files), findings, score: 90 };
+}
+
+describe('pretty', () => {
+  test('leads with the always-loaded total and the score', async () => {
+    const { out } = await exec([], materialize('duplicated-same-tool'));
+    expect(out.split('\n')[0]).toBe(
+      'crashdummy-docs: ~157 always-loaded tokens, score 64/100 (2 agent-facing files in .)',
+    );
+  });
+
+  test('then files by load type, then findings grouped by file', async () => {
+    const { out } = await exec([], materialize('stale'));
+    const always = out.indexOf('\nAlways loaded\n');
+    const onDemand = out.indexOf('\nOn demand\n');
+    const findings = out.indexOf('\nFindings\n');
+    expect(always).toBeGreaterThan(0);
+    expect(onDemand).toBeGreaterThan(always);
+    expect(findings).toBeGreaterThan(onDemand);
+    const block = out.slice(findings);
+    // One heading per file, its findings below it in line order.
+    expect(block.match(/^AGENTS\.md$/m)).toHaveLength(1);
+    const lines = block.split('\n').filter((l) => /^ {2}\d/.test(l));
+    expect(lines.map((l) => l.trim().split(/\s+/)[0])).toEqual(['4', '6', '8']);
+    expect(lines[0]).toContain('stale/missing-script');
+    expect(lines[1]).toMatch(/~10 dead tokens$/);
+  });
+
+  test('a skill shows its file bytes once, on its own row, never as a part size', async () => {
+    const { out } = await exec([], materialize('mixed-harness'));
+    expect(out).toMatch(/~14 tokens\s+\.claude\/skills\/release\/SKILL\.md \(description\)\n/);
+    expect(out).toMatch(/~27 tokens\s+\.claude\/skills\/release\/SKILL\.md \(body; file 164 B\)\n/);
+    expect(out).not.toMatch(/164 B\s+\.claude\/skills\/release\/SKILL\.md \(body/);
+  });
+
+  test('no findings: says so', async () => {
+    const { out } = await exec([], materialize('clean'));
+    expect(out).toContain('No findings.');
+  });
+
+  test('colour only when asked (a TTY without NO_COLOR), never otherwise', async () => {
+    const dir = materialize('stale');
+    expect((await exec([], dir)).out.includes(ESC)).toBe(false);
+    expect((await exec([], dir, false)).out.includes(ESC)).toBe(false);
+    const coloured = (await exec([], dir, true)).out;
+    expect(coloured.includes(ESC)).toBe(true);
+    // Colour changes styling only, never the text.
+    // oxlint-disable-next-line no-control-regex
+    expect(coloured.replace(/\u001b\[\d+m/g, '')).toBe((await exec([], dir)).out);
+    // agent and json never carry colour.
+    for (const format of ['agent', 'json']) {
+      expect((await exec(['--format', format], dir, true)).out.includes(ESC)).toBe(false);
+    }
+  });
+});
+
+describe('agent', () => {
+  test('first line: the estimate label, always-loaded total and score', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('stale'));
+    expect(out.split('\n')[0]).toBe(
+      'crashdummy-docs (token counts are estimates): ~74 always-loaded tokens, score 64/100; ~0 conditional, ~15 on demand, ~27 dead; 2 files, 3 findings.',
+    );
+  });
+
+  test('one line per finding, ordered by dead tokens, phrased as a fix', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('stale'));
+    expect(out.trimEnd().split('\n').slice(1)).toEqual([
+      'Fix or remove `src/loader.ts` at AGENTS.md:6 (~10 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.',
+      'Fix or remove `loadConfig` at AGENTS.md:8 (~10 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?',
+      'Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is not a script in package.json.',
+    ]);
+  });
+
+  test('a dead duplicate: remove the later copy; its pair is one line', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('duplicated-same-tool'));
+    expect(out.trimEnd().split('\n').slice(1)).toEqual([
+      'Remove the duplicate "Testing" section from docs/agent-rules.md:7 (~56 dead tokens); it repeats CLAUDE.md:5.',
+    ]);
+  });
+
+  test('copies read by different tools: keep one copy, one line for the pair', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('duplicated'));
+    expect(out.trimEnd().split('\n').slice(1)).toEqual([
+      'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; different agent tools read each, so keep one copy and point the other tool at it.',
+    ]);
+  });
+
+  test('at most 25 lines; the last says how many were cut', () => {
+    const many = Array.from({ length: 40 }, (_, i) =>
+      finding({ file: 'AGENTS.md', line: i + 1, ref: `x/${i}`, deadTokens: i % 3 }),
+    );
+    const lines = formatReport(report(many), 'agent').split('\n');
+    expect(lines).toHaveLength(25);
+    expect(lines[24]).toBe('…and 17 more: run with --format json for every finding.');
+    // Most dead tokens first, then report order.
+    expect(lines[1]).toContain('AGENTS.md:3 ');
+    expect(lines[2]).toContain('AGENTS.md:6 ');
+  });
+
+  test('an unknown rule still prints its location and message', () => {
+    const out = formatReport(
+      report([finding({ rule: 'x/y', file: 'AGENTS.md', line: 2, message: 'Something.' })]),
+      'agent',
+    );
+    expect(out.split('\n')[1]).toBe('AGENTS.md:2: Something.');
+  });
+});
+
+describe('no score gates (spec §1, ADR 0001)', () => {
+  test('--max-tokens and --min-score do not exist', async () => {
+    const dir = materialize('clean');
+    for (const flag of ['--max-tokens=1', '--min-score=100']) {
+      expect((await exec([flag], dir)).code).toBe(3);
+    }
+  });
+
+  test('findings never change the exit code', async () => {
+    for (const format of REPORT_FORMATS) {
+      expect((await exec(['--format', format], materialize('stale'))).code).toBe(0);
+    }
+  });
+});

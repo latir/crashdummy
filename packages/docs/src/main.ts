@@ -12,6 +12,8 @@ export interface Io {
   cwd: string;
   /** How to run git for ignored paths. Default: the `git` binary on the path. */
   git?: GitRunner;
+  /** ANSI colour in pretty output: the CLI sets it on a TTY without `NO_COLOR`. Default off. */
+  color?: boolean;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -132,6 +134,6 @@ function dispatch(argv: readonly string[], io: Io): number {
     },
   };
   const report = buildReport(root, files, runChecks(ctx, createChecks({ paths })), ctx.read);
-  io.stdout(`${formatReport(report, format)}\n`);
+  io.stdout(`${formatReport(report, format, { color: io.color === true })}\n`);
   return EXIT.ok;
 }
