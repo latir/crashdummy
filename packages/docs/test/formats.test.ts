@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { stableJson } from '@crashdummy/shared';
 import { describe, expect, test } from 'vitest';
-import { formatReport, REPORT_FORMATS } from '../src/format.js';
+import { formatReport, REPORT_FORMATS, sharedCounts, type Work } from '../src/format.js';
 import { run } from '../src/main.js';
 import { buildReport, type AgentFile, type DocsReport, type Finding } from '../src/report.js';
 import { fixtureNames, materialize } from './helpers/fixtures.js';
@@ -296,5 +296,76 @@ describe('the json schema is documented in the package README', () => {
     }
     expect(keys.size).toBeGreaterThan(15);
     for (const key of keys) expect(schema, key).toMatch(new RegExp(`\\b${key}\\??:`));
+  });
+});
+
+// Copilot round 2 on PR #35: labelling shared dead lines compared every pair of findings in a
+// file, and folding findings into a removed section scanned the whole report per section. Both
+// were quadratic. Asserted as deterministic work counts at n and 4n, never as time: linear or
+// n log n work grows about 4x to 5x; quadratic work grows 16x.
+describe('formatting scales with the number of findings', () => {
+  /** n findings with dead tokens in one file, overlapping in threes. */
+  const oneFile = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      finding({ file: 'AGENTS.md', line: Math.floor(i / 3) + 1, ref: `x/${i}`, deadTokens: 1 }),
+    );
+
+  test('shared dead lines are counted without comparing every pair', () => {
+    const shared = sharedCounts(oneFile(6));
+    expect([...shared.values()]).toEqual([2, 2, 2, 2, 2, 2]);
+    const steps = (n: number) => {
+      const work: Work = { steps: 0 };
+      sharedCounts(oneFile(n), work);
+      return work.steps;
+    };
+    expect(steps(4000) / steps(1000)).toBeLessThan(6);
+  });
+
+  /**
+   * n dead duplicate sections, one per file, each with a finding inside it, and n other findings
+   * elsewhere. `reads` counts reads of the findings' `file`: deterministic work, unlike time.
+   */
+  function sections(n: number) {
+    const counter = { reads: 0 };
+    const counted = (f: Finding): Finding => {
+      const { file: path, ...rest } = f;
+      return Object.defineProperty(rest, 'file', {
+        enumerable: true,
+        get: () => (counter.reads++, path),
+      }) as Finding;
+    };
+    const out: Finding[] = [];
+    for (let i = 0; i < n; i++) {
+      const path = `d/${String(i).padStart(6, '0')}.md`;
+      out.push(
+        finding({
+          rule: 'duplicate/section',
+          file: path,
+          line: 1,
+          endLine: 3,
+          message: 'The "T" section repeats CLAUDE.md:1.',
+          related: { file: 'CLAUDE.md', line: 1 },
+          deadTokens: 9,
+        }),
+        finding({ file: path, line: 2, ref: `x/${i}`, deadTokens: 1 }),
+        finding({ file: 'z.md', line: i + 1, ref: `y/${i}` }),
+      );
+    }
+    return { report: report(out.map(counted)), counter };
+  }
+
+  test('a removed section visits only the findings inside it', () => {
+    const lines = formatReport(sections(3).report, 'agent').split('\n');
+    expect(lines[1]).toContain('d/000000.md:1-3');
+    expect(lines[1]).toContain('That also fixes 1 finding inside it.');
+    expect(lines.some((l) => l.includes('x/0'))).toBe(false);
+    expect(lines.some((l) => l.includes('y/0'))).toBe(true);
+    const reads = (n: number) => {
+      const { report: r, counter } = sections(n);
+      formatReport(r, 'agent');
+      return counter.reads;
+    };
+    // Linear work grows 4x at 4n; scanning the report per section grows 16x.
+    expect(reads(800) / reads(200)).toBeLessThan(6);
   });
 });

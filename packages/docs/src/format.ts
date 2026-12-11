@@ -29,11 +29,31 @@ const span = (f: Finding): readonly [number, number] | undefined =>
 const sharedNote = (shared: number) =>
   shared === 0 ? '' : `shared with ${plural(shared, 'other finding')}`;
 
+/** Counts comparisons, so tests can assert the work grows n log n, not n² (never time). */
+export interface Work {
+  steps: number;
+}
+
+/** The number of entries of a sorted array that are at most `x` (an upper bound). */
+function countAtMost(sorted: readonly number[], x: number, work?: Work): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    if (work) work.steps++;
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid]! <= x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
  * Per finding with dead tokens, how many others with dead tokens in its file share a line with
  * it (spec §9). Their per-finding numbers overlap: the dead total counts those lines once.
+ * O(n log n) per file: the findings that overlap `[s, e]` are those starting at or before `e`,
+ * less those ending before `s` (which all start before `s` too), less itself.
  */
-function sharedCounts(findings: readonly Finding[]): Map<Finding, number> {
+export function sharedCounts(findings: readonly Finding[], work?: Work): Map<Finding, number> {
   const byFile = new Map<string, { f: Finding; s: readonly [number, number] }[]>();
   for (const f of findings) {
     const s = span(f);
@@ -44,9 +64,12 @@ function sharedCounts(findings: readonly Finding[]): Map<Finding, number> {
   }
   const out = new Map<Finding, number>();
   for (const list of byFile.values()) {
-    for (const a of list) {
-      const n = list.filter((b) => b !== a && b.s[0] <= a.s[1] && a.s[0] <= b.s[1]).length;
-      if (n > 0) out.set(a.f, n);
+    if (list.length < 2) continue;
+    const starts = list.map(({ s }) => s[0]).sort((a, b) => a - b);
+    const ends = list.map(({ s }) => s[1]).sort((a, b) => a - b);
+    for (const { f, s } of list) {
+      const n = countAtMost(starts, s[1], work) - countAtMost(ends, s[0] - 1, work) - 1;
+      if (n > 0) out.set(f, n);
     }
   }
   return out;
@@ -89,9 +112,12 @@ function inventory(report: DocsReport, p: Painter): string[] {
 }
 
 /** Findings grouped by file, in report order (file, line, rule). */
-function findingsByFile(report: DocsReport, p: Painter): string[] {
+function findingsByFile(
+  report: DocsReport,
+  p: Painter,
+  shared: ReadonlyMap<Finding, number>,
+): string[] {
   if (report.findings.length === 0) return ['', 'No findings.'];
-  const shared = sharedCounts(report.findings);
   const lw = Math.max(...report.findings.map((f) => String(f.line ?? '').length));
   const rw = Math.max(...report.findings.map((f) => f.rule.length));
   const out = ['', p.bold('Findings')];
@@ -111,6 +137,7 @@ function findingsByFile(report: DocsReport, p: Painter): string[] {
 
 function formatPretty(report: DocsReport, p: Painter): string {
   const { files, findings, totals } = report;
+  const shared = sharedCounts(findings);
   // The always-loaded total and the score are the headline (spec §5, §9): they lead.
   const head =
     files.length === 0
@@ -126,9 +153,9 @@ function formatPretty(report: DocsReport, p: Painter): string {
     `  findings       ${findings.length}`,
     `  score          ${scoreText(report.score)}`,
     ...inventory(report, p),
-    ...(files.length === 0 ? [] : findingsByFile(report, p)),
+    ...(files.length === 0 ? [] : findingsByFile(report, p, shared)),
     '',
-    ...(sharedCounts(findings).size === 0
+    ...(shared.size === 0
       ? []
       : [
           p.dim(
@@ -183,6 +210,16 @@ function agentFindings(report: DocsReport): string[] {
     .map((f, i) => ({ f, i }))
     .sort((a, b) => (b.f.deadTokens ?? 0) - (a.f.deadTokens ?? 0) || a.i - b.i)
     .map(({ f }) => f);
+  // Per file, the findings with a line, in line order, so a removed section finds the ones
+  // inside it by binary search instead of scanning the report.
+  const lined = new Map<string, Finding[]>();
+  for (const g of report.findings) {
+    if (g.line === undefined) continue;
+    let list = lined.get(g.file);
+    if (!list) lined.set(g.file, (list = []));
+    list.push(g);
+  }
+  for (const list of lined.values()) list.sort((a, b) => a.line! - b.line!);
   const said = new Set<string>();
   const shown: Finding[] = [];
   const done = new Set<Finding>();
@@ -199,16 +236,23 @@ function agentFindings(report: DocsReport): string[] {
     done.add(f);
     const s = span(f);
     if (!removesSection(f) || !s) continue;
-    const inside = report.findings.filter(
-      (g) =>
-        !done.has(g) &&
-        g.file === f.file &&
-        g.line !== undefined &&
-        g.line >= s[0] &&
-        g.line <= s[1],
-    );
-    for (const g of inside) done.add(g);
-    if (inside.length > 0) clears.set(f, inside.length);
+    // Only the findings inside the section: binary search to its first line, then walk.
+    const list = lined.get(f.file) ?? [];
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (list[mid]!.line! < s[0]) lo = mid + 1;
+      else hi = mid;
+    }
+    let inside = 0;
+    for (let i = lo; i < list.length && list[i]!.line! <= s[1]; i++) {
+      const g = list[i]!;
+      if (done.has(g)) continue;
+      done.add(g);
+      inside++;
+    }
+    if (inside > 0) clears.set(f, inside);
   }
   const shared = sharedCounts(shown);
   return shown.map((f) => asFix(f, shared.get(f) ?? 0, clears.get(f) ?? 0));
