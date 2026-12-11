@@ -92,18 +92,20 @@ function wordPattern(names: Iterable<string>): RegExp {
 
 /**
  * The names among `names` that occur as a whole word on a non-comment line of some file in
- * `texts`. One regex pass per file; stops once every name is found. After a file that found new
- * names, the regex is rebuilt from the names still sought, so a name found early costs nothing
- * on the remaining files (CD-34: the regex's cost grows with its alternatives). Linear: line
- * starts are tracked forward, never searched backwards.
+ * `texts`. One regex pass per file; stops once every name is found. Once the names still sought
+ * are at most half of those the regex was built from, it is rebuilt from them, so names found
+ * early stop costing on the remaining files (CD-34: the regex's cost grows with its
+ * alternatives). Rebuilding only on halving keeps the total build cost linear in the names
+ * (Copilot round 1 on PR #36: rebuilding after every file that found a name was quadratic).
+ * Linear: line starts are tracked forward, never searched backwards.
  */
 function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<string> {
   const found = new Set<string>();
   if (names.size === 0) return found;
   let word = wordPattern(names);
+  let sought = names.size; // the names `word` was built from
   for (const raw of texts) {
     const text = decodeEscapes(raw);
-    const before = found.size;
     let lineStart = 0;
     let lineEnd = -1;
     let comment = false;
@@ -117,7 +119,11 @@ function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<s
       }
       if (!comment && found.add(m[0]).size === names.size) return found;
     }
-    if (found.size > before) word = wordPattern([...names].filter((n) => !found.has(n)));
+    if (names.size - found.size <= sought / 2) {
+      const left = [...names].filter((n) => !found.has(n));
+      word = wordPattern(left);
+      sought = left.length;
+    }
   }
   return found;
 }

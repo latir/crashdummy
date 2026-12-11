@@ -16,6 +16,7 @@ import { run } from '../src/main.js';
 import { estimateTokens } from '../src/tokens.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
 import { materialize, readExpected } from './helpers/fixtures.js';
+import { expectLinear } from './helpers/growth.js';
 
 async function report(dir: string, git?: GitRunner): Promise<DocsReport> {
   let out = '';
@@ -150,23 +151,26 @@ describe('symbolCandidates', () => {
 
   test('a line with many names and many paths shares one path array', () => {
     // Copilot round 2 on PR #32: copying the paths per name was quadratic.
-    const line =
-      Array.from({ length: 5000 }, (_, i) => `\`nameXy${i}\``).join(' ') +
+    const lineOf = (n: number) =>
+      Array.from({ length: n }, (_, i) => `\`nameXy${i}\``).join(' ') +
       ' ' +
-      Array.from({ length: 5000 }, (_, i) => `\`src/f${i}.ts\``).join(' ');
-    const t = performance.now();
-    const found = symbolCandidates(line);
+      Array.from({ length: n }, (_, i) => `\`src/f${i}.ts\``).join(' ');
+    const found = symbolCandidates(lineOf(5000));
     expect(found).toHaveLength(5000);
     expect(found[0]!.paths).toHaveLength(5000);
     expect(found[4999]!.paths).toBe(found[0]!.paths);
-    expect(performance.now() - t).toBeLessThan(1000);
+    expectLinear((n) => {
+      const line = lineOf(n);
+      return () => symbolCandidates(line);
+    }, 1000);
   });
 
   test('linear on long input', () => {
-    const text = '`fooBar` '.repeat(20000);
-    const t = performance.now();
-    expect(symbolCandidates(text)).toHaveLength(20000);
-    expect(performance.now() - t).toBeLessThan(500);
+    expect(symbolCandidates('`fooBar` '.repeat(20000))).toHaveLength(20000);
+    expectLinear((n) => {
+      const text = '`fooBar` '.repeat(n);
+      return () => symbolCandidates(text);
+    }, 2000);
   });
 });
 
@@ -569,11 +573,12 @@ describe('missing-symbol check', () => {
 
   test('unterminated export lists are scanned once', () => {
     // Copilot round 2 on PR #32: `[^}]*` rescanned the rest of the file per list.
-    const text = 'export {\n'.repeat(50000);
-    const t = performance.now();
-    expect(exportedNames(text)).toEqual([]);
+    expect(exportedNames('export {\n'.repeat(50000))).toEqual([]);
     expect(exportedNames('export { a, b as c,\n type D }\nexport {')).toEqual(['a', 'c', 'D']);
-    expect(performance.now() - t).toBeLessThan(500);
+    expectLinear((n) => {
+      const text = 'export {\n'.repeat(n);
+      return () => exportedNames(text);
+    }, 5000);
   });
 
   test('the export scanner finds exactly what the line-start regex finds', () => {
@@ -626,23 +631,58 @@ describe('missing-symbol check', () => {
 
   test('reporting is linear: many findings on one long line', () => {
     // Copilot review on PR #32: line lengths are counted once, not per finding.
-    const { ctx, check } = setup({
-      'AGENTS.md': '`loadConfig` '.repeat(20000),
-      'src/a.ts': CONFIG,
-    });
-    const t = performance.now();
+    const many = (n: number) =>
+      setup({
+        'AGENTS.md': '`loadConfig` '.repeat(n),
+        'src/a.ts': CONFIG,
+      });
+    const { ctx, check } = many(20000);
     expect(check(ctx)).toHaveLength(20000);
-    expect(performance.now() - t).toBeLessThan(1000);
+    expectLinear((n) => {
+      const { ctx, check } = many(n);
+      return () => check(ctx);
+    }, 2000);
   });
 
   test('the textual search is linear: a long comment line full of the name', () => {
-    const { ctx, check } = setup({
-      'AGENTS.md': '`loadConfig`',
-      'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(200000),
-    });
-    const t = performance.now();
+    const long = (n: number) =>
+      setup({
+        'AGENTS.md': '`loadConfig`',
+        'src/a.ts': CONFIG + '// ' + 'loadConfig '.repeat(n),
+      });
+    const { ctx, check } = long(200000);
     expect(check(ctx)).toHaveLength(1);
-    expect(performance.now() - t).toBeLessThan(1000);
+    expectLinear((n) => {
+      const { ctx, check } = long(n);
+      return () => check(ctx);
+    }, 20000);
+  });
+  test('the search regex is rebuilt only when the names left have halved', () => {
+    // Copilot round 1 on PR #36: rebuilding after every file that found a name built one regex
+    // per file, each over all the names left: quadratic in the names.
+    const n = 1000;
+    const files: Record<string, string> = {
+      'AGENTS.md': Array.from({ length: n }, (_, i) => `\`nameXy${i}\` in \`src/f${i}.ts\`.`).join(
+        '\n',
+      ),
+    };
+    for (let i = 0; i < n; i++) files[`src/f${i}.ts`] = `const nameXy${i} = 1;\n`;
+    const { ctx, check } = setup(files);
+    const Native = globalThis.RegExp;
+    let builds = 0;
+    globalThis.RegExp = new Proxy(Native, {
+      construct(target, args: [string, string?]) {
+        if (String(args[0]).startsWith('(?<![\\w$])(?:')) builds++;
+        return Reflect.construct(target, args) as RegExp;
+      },
+    });
+    try {
+      expect(check(ctx)).toEqual([]); // every name is found in its file
+    } finally {
+      globalThis.RegExp = Native;
+    }
+    expect(builds).toBeGreaterThan(0);
+    expect(builds).toBeLessThanOrEqual(Math.ceil(Math.log2(n)) + 1);
   });
 });
 
