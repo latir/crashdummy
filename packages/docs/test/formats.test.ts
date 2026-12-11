@@ -1,4 +1,5 @@
 // Output formats (CD-33, spec §9): pretty, agent and json, snapshotted for every fixture.
+import { readFileSync } from 'node:fs';
 import { stableJson } from '@crashdummy/shared';
 import { describe, expect, test } from 'vitest';
 import { formatReport, REPORT_FORMATS } from '../src/format.js';
@@ -173,5 +174,29 @@ describe('no score gates (spec §1, ADR 0001)', () => {
     for (const format of REPORT_FORMATS) {
       expect((await exec(['--format', format], materialize('stale'))).code).toBe(0);
     }
+  });
+});
+
+describe('the json schema is documented in the package README', () => {
+  test('every key any fixture report prints appears in the README schema block', async () => {
+    const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+    const schema = readme.split('## JSON schema')[1]?.match(/```ts\n([\s\S]*?)\n```/)?.[1];
+    expect(schema).toBeDefined();
+    expect(schema).toContain('version: 1;');
+    const keys = new Set<string>();
+    const collect = (v: unknown): void => {
+      if (Array.isArray(v)) v.forEach(collect);
+      else if (v && typeof v === 'object') {
+        for (const [k, x] of Object.entries(v)) {
+          keys.add(k);
+          collect(x);
+        }
+      }
+    };
+    for (const name of fixtureNames()) {
+      collect(JSON.parse((await exec(['--format', 'json'], materialize(name))).out));
+    }
+    expect(keys.size).toBeGreaterThan(15);
+    for (const key of keys) expect(schema, key).toMatch(new RegExp(`\\b${key}\\??:`));
   });
 });

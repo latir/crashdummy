@@ -264,7 +264,7 @@ An integer from 0 to 100. Conditional and on-demand tokens do not change the sco
 Token estimates are not additive across lines (`ceil` per line overcounts), and a stale line can sit inside a duplicated section. So dead tokens are computed per file, once, from character ranges:
 
 1. A file's **always-loaded text** is the whole file when its `load` is `always`, its description when it is a skill with `descriptionLoad: always`, and nothing otherwise. Its always-loaded tokens are the estimate (§5) of that text.
-2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies (§7: only where one agent tool loads an earlier copy too), intersected with its always-loaded text, and merged so overlapping text counts once.
+2. Its **dead ranges** are the lines of its stale findings and the lines of its dead duplicate copies (§7: only where one agent tool loads an earlier copy too), intersected with its always-loaded text, and merged so overlapping text counts once. A line is its characters (code points) with its line break, so a file whose every line is dead has 0 live tokens. A skill's always-loaded description text is its description's source lines (§6).
 3. `fileDead = round(fileAlwaysTokens × deadChars / alwaysChars)`, and `fileDead = 0` when `alwaysChars` is 0 (no always-loaded text, or an empty file). It can never exceed the file's always-loaded tokens and is never `NaN`.
 4. `totals.deadTokens` is the sum of `fileDead`, so the score stays within 0 to 100.
 
@@ -278,7 +278,7 @@ Same conventions as crashdummy:
 - **agent:** plain text, at most 25 lines, no colour. Score and always-loaded tokens first, then findings ordered by `deadTokens`, phrased as fixes ("Remove the duplicate Testing section from CLAUDE.md; it repeats .cursor/rules/testing.mdc:6.").
 - **json:** the `DocsReport`, sorted as in §2, byte-identical for the same input.
 
-The local formatters in `packages/docs/src/format.ts` are replaced by the shared reporter plumbing when CD-26 lands.
+`packages/docs/src/format.ts` uses the shared reporter plumbing from `@crashdummy/shared` (`stableJson`, `capLines`, `painter`, `useColor`). The json schema is documented in `packages/docs/README.md`.
 
 ## 10. Non-functional
 
