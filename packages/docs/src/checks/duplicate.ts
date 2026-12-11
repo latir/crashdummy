@@ -1,0 +1,451 @@
+import { realpathSync } from 'node:fs';
+import { join } from 'node:path';
+import { toolsOf } from '../registry.js';
+import { moreExpensive, type AgentFile, type Finding } from '../report.js';
+import type { Check, CheckContext } from './context.js';
+import { NEG, isDistinctive, sentences, splitUnits } from './sections.js';
+
+/**
+ * `duplicate/section` (spec §7): a section that says the same thing as a section in a different
+ * agent file, allowing for rewording. Sections are compared as sets of sentences, each sentence a
+ * set of content words. The values below are recorded in spec §7 with their reasons.
+ */
+export const RULE = 'duplicate/section';
+
+/** Two sentences match when the Jaccard index of their word sets is at least this... */
+export const SENTENCE_MATCH = 0.5;
+/** ...and they share at least this many content words (the negation token not counted)... */
+export const MIN_SHARED = 2;
+/** ...and, sharing exactly `MIN_SHARED`, differ in at most this many words in all. */
+export const MAX_UNSHARED_AT_MIN = 1;
+/** Two sections are duplicates when the Jaccard index over their sentences is at least this. */
+export const SECTION_THRESHOLD = 0.8;
+/** Sections with fewer distinct content words are never compared: too little text to judge. */
+export const MIN_SECTION_WORDS = 8;
+/**
+ * Words in more sentences than this are left out of the candidate index: too common to point at
+ * a rule, and their posting lists would make the search quadratic. Found pairs are still compared
+ * on every word.
+ */
+export const POSTING_CAP = 16;
+
+/** Word ids and what is known about each word, shared by the sections of one run. */
+export interface Vocabulary {
+  /** Word id of each token string. */
+  ids: Map<string, number>;
+  /** Per word id: a distinctive token (spec §7), which never goes unmatched. */
+  distinct: boolean[];
+  /** Per word id: the negation token. */
+  neg: boolean[];
+}
+
+export function vocabulary(): Vocabulary {
+  return { ids: new Map(), distinct: [], neg: [] };
+}
+
+/** Sorted, duplicate-free word ids for a sentence's tokens. */
+function toIds(v: Vocabulary, tokens: readonly string[]): number[] {
+  return tokens
+    .map((w) => {
+      let id = v.ids.get(w);
+      if (id === undefined) {
+        id = v.ids.size;
+        v.ids.set(w, id);
+        v.distinct.push(isDistinctive(w));
+        v.neg.push(w === NEG);
+      }
+      return id;
+    })
+    .sort((x, y) => x - y);
+}
+
+export interface Section {
+  /** Global index: sections are numbered in path, then line order. */
+  id: number;
+  file: AgentFile;
+  /** Index of its file in path order. */
+  fileIndex: number;
+  line: number;
+  endLine: number;
+  heading?: string;
+  /** Sentences as sorted arrays of word ids in `vocab`. */
+  sentences: number[][];
+  vocab: Vocabulary;
+}
+
+/**
+ * How well two sentences match (spec §7): their Jaccard index, or -1 when they do not match.
+ * They never match when either has a distinctive word the other lacks (so opposite polarity,
+ * a different tool name or a different code span never matches), when they share fewer than
+ * `MIN_SHARED` content words, or when, sharing exactly that many, they differ in more than
+ * `MAX_UNSHARED_AT_MIN`.
+ */
+export function sentenceScore(a: readonly number[], b: readonly number[], v: Vocabulary): number {
+  let i = 0;
+  let j = 0;
+  let shared = 0;
+  let sharedContent = 0;
+  while (i < a.length && j < b.length) {
+    const x = a[i]!;
+    const y = b[j]!;
+    if (x === y) {
+      shared++;
+      if (!v.neg[x]) sharedContent++;
+      i++;
+      j++;
+    } else if (x < y) {
+      if (v.distinct[x]) return -1;
+      i++;
+    } else {
+      if (v.distinct[y]) return -1;
+      j++;
+    }
+  }
+  for (; i < a.length; i++) if (v.distinct[a[i]!]) return -1;
+  for (; j < b.length; j++) if (v.distinct[b[j]!]) return -1;
+  const unshared = a.length + b.length - 2 * shared;
+  if (sharedContent < MIN_SHARED) return -1;
+  if (sharedContent === MIN_SHARED && unshared > MAX_UNSHARED_AT_MIN) return -1;
+  const score = shared / (shared + unshared);
+  return score >= SENTENCE_MATCH ? score : -1;
+}
+
+/** Identical sentences of a section, grouped: each group's sentence and its positions, ascending. */
+function groupSentences(xs: readonly number[][]): { sentence: readonly number[]; at: number[] }[] {
+  const byKey = new Map<string, { sentence: readonly number[]; at: number[] }>();
+  xs.forEach((x, i) => {
+    const key = x.join(',');
+    const group = byKey.get(key);
+    if (group) group.at.push(i);
+    else byKey.set(key, { sentence: x, at: [i] });
+  });
+  return [...byKey.values()];
+}
+
+/**
+ * Similarity of two sections (spec §7): sentences matched one to one, best score first, then by
+ * position; `m / (|A| + |B| − m)` for `m` matched pairs. It is 0 when a word goes unmatched in
+ * two or more matched pairs on the same side: the same template about a different subject
+ * (two `## Commands` lists for different packages).
+ *
+ * Identical sentences are scored once per pair of distinct sentences, and the greedy pairing
+ * runs over those groups, so a section that repeats one sentence a thousand times costs as much
+ * as one that says it once. The pairing is the same as sorting every matching pair of positions
+ * by score, then position: at each score, positions of A in order each take the first unused
+ * position of B among the groups that match it at that score (a group's positions are used in
+ * order, so that is the smallest head among those groups).
+ */
+export function compareSections(
+  a: readonly number[][],
+  b: readonly number[][],
+  v: Vocabulary,
+): number {
+  const ga = groupSentences(a);
+  const gb = groupSentences(b);
+  // Per score, the matching group pairs: score -> group of A -> groups of B.
+  const levels = new Map<number, Map<number, number[]>>();
+  ga.forEach((x, gi) =>
+    gb.forEach((y, gj) => {
+      const score = sentenceScore(x.sentence, y.sentence, v);
+      if (score < 0) return;
+      let level = levels.get(score);
+      if (!level) levels.set(score, (level = new Map()));
+      let list = level.get(gi);
+      if (!list) level.set(gi, (list = []));
+      list.push(gj);
+    }),
+  );
+  const usedA = new Uint8Array(a.length);
+  const head = new Int32Array(gb.length); // next unused position in each group of B
+  const pairs: [number, number][] = [];
+  for (const score of [...levels.keys()].sort((x, y) => y - x)) {
+    const level = levels.get(score)!;
+    const positions: [number, number][] = [];
+    for (const gi of level.keys()) for (const i of ga[gi]!.at) positions.push([i, gi]);
+    positions.sort((x, y) => x[0] - y[0]);
+    for (const [i, gi] of positions) {
+      if (usedA[i]) continue;
+      let best = -1;
+      for (const gj of level.get(gi)!) {
+        const at = gb[gj]!.at;
+        if (head[gj]! < at.length && (best === -1 || at[head[gj]!]! < gb[best]!.at[head[best]!]!))
+          best = gj;
+      }
+      if (best === -1) continue;
+      usedA[i] = 1;
+      pairs.push([i, gb[best]!.at[head[best]!++]!]);
+    }
+  }
+  const m = pairs.length;
+  const union = a.length + b.length - m;
+  if (union === 0 || m === 0) return 0;
+  const unmatchedA = new Map<number, number>();
+  const unmatchedB = new Map<number, number>();
+  const repeats = (x: readonly number[], y: readonly number[], seen: Map<number, number>) => {
+    const other = new Set(y);
+    for (const w of x) {
+      if (other.has(w)) continue;
+      const n = (seen.get(w) ?? 0) + 1;
+      if (n > 1) return true;
+      seen.set(w, n);
+    }
+    return false;
+  };
+  for (const [i, j] of pairs) {
+    if (repeats(a[i]!, b[j]!, unmatchedA) || repeats(b[j]!, a[i]!, unmatchedB)) return 0;
+  }
+  return m / union;
+}
+
+/** Similarity of two sections given as token sentences (from `sentences()`). */
+export function sectionSimilarity(a: readonly string[][], b: readonly string[][]): number {
+  const v = vocabulary();
+  return compareSections(
+    a.map((s) => toIds(v, s)),
+    b.map((s) => toIds(v, s)),
+    v,
+  );
+}
+
+function byPath(a: AgentFile, b: AgentFile): number {
+  return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
+}
+
+/**
+ * The run's agent files, one per real file, sorted by path. Paths that resolve to the same real
+ * file (a symlink) are one file: the first by path stands for it, with the harnesses of all its
+ * paths and the most expensive of their loads, so every tool that reads it through any path
+ * counts (spec §7).
+ */
+export function realFiles(ctx: CheckContext): AgentFile[] {
+  const byReal = new Map<string, AgentFile>();
+  for (const file of [...ctx.files].sort(byPath)) {
+    let real = file.path;
+    try {
+      real = realpathSync(join(ctx.root, file.path));
+    } catch {
+      // not on disk (a virtual context): the path stands for itself
+    }
+    const kept = byReal.get(real);
+    if (!kept) {
+      byReal.set(real, file);
+      continue;
+    }
+    byReal.set(real, {
+      ...kept,
+      harnesses: [...new Set([...kept.harnesses, ...file.harnesses])].sort(),
+      load: moreExpensive(kept.load, file.load),
+    });
+  }
+  return [...byReal.values()];
+}
+
+/**
+ * The sections of the run's agent files (one per real file, {@link realFiles}), numbered in path,
+ * then line order, whatever order the files came in.
+ */
+export function sectionsOf(ctx: CheckContext): Section[] {
+  const vocab = vocabulary();
+  const out: Section[] = [];
+  realFiles(ctx).forEach((file, fileIndex) => {
+    const text = ctx.read(file.path);
+    if (text.includes('\0')) return; // binary: nothing to compare
+    for (const unit of splitUnits(text)) {
+      const sents = sentences(unit.prose);
+      const distinct = new Set(sents.flat());
+      distinct.delete(NEG);
+      if (distinct.size < MIN_SECTION_WORDS) continue;
+      const section: Section = {
+        id: out.length,
+        file,
+        fileIndex,
+        line: unit.line,
+        endLine: unit.endLine,
+        sentences: sents.map((s) => toIds(vocab, s)),
+        vocab,
+      };
+      if (unit.heading !== undefined) section.heading = unit.heading;
+      out.push(section);
+    }
+  });
+  return out;
+}
+
+/**
+ * Pairs of duplicate sections in different files, as `[lowerId, higherId]`, sorted.
+ *
+ * Candidates come from an inverted index over sentence prefixes (prefix filtering): with words
+ * ordered rarest first, two sets with Jaccard ≥ t always share a word within their first
+ * `|x| − ceil(t·|x|) + 1` words. Words in more than `POSTING_CAP` sentences are not indexed.
+ * Only a few sentences of each section probe the index: a duplicate needs at least 80% of a
+ * section's sentences matched, so one of any `n − ceil(0.8·n) + 1` of them is. Each candidate
+ * pair of sections is then compared in full. The work is bounded by sentences × prefix × cap.
+ */
+export function duplicatePairs(sections: readonly Section[]): [number, number][] {
+  if (sections.length < 2) return [];
+  const v = sections[0]!.vocab;
+
+  // Global word order: fewest sentences first, ties by id. Rare words make short posting lists.
+  const df = new Int32Array(v.ids.size);
+  for (const s of sections) for (const sent of s.sentences) for (const w of sent) df[w]!++;
+  const rank = new Int32Array(v.ids.size);
+  [...df.keys()].sort((a, b) => df[a]! - df[b]! || a - b).forEach((w, i) => (rank[w] = i));
+  const byRank = (sent: readonly number[]) => sent.map((w) => rank[w]!).sort((a, b) => a - b);
+  const prefixLength = (n: number) => n - Math.ceil(SENTENCE_MATCH * n) + 1;
+  const wordAt = [...df.keys()].sort((a, b) => rank[a]! - rank[b]!);
+
+  // Every sentence, numbered globally, with its words in rank order; the index over prefixes.
+  const owner: number[] = [];
+  const position: number[] = [];
+  const ordered: number[][] = [];
+  const postings = new Map<number, number[]>();
+  for (const s of sections) {
+    s.sentences.forEach((sent, k) => {
+      const id = ordered.length;
+      const x = byRank(sent);
+      owner.push(s.id);
+      position.push(k);
+      ordered.push(x);
+      for (let p = 0; p < prefixLength(x.length); p++) {
+        if (df[wordAt[x[p]!]!]! > POSTING_CAP) break; // rank order: the rest are as common
+        let list = postings.get(x[p]!);
+        if (!list) postings.set(x[p]!, (list = []));
+        list.push(id);
+      }
+    });
+  }
+
+  // Probe with each section's rarest sentences; collect candidate section pairs.
+  const n = sections.length;
+  const candidates = new Set<number>();
+  const seenBy = new Int32Array(ordered.length).fill(-1);
+  let first = 0;
+  for (const s of sections) {
+    const count = s.sentences.length;
+    const ids = Array.from({ length: count }, (_, k) => first + k);
+    first += count;
+    ids.sort((a, b) => ordered[a]![0]! - ordered[b]![0]! || a - b);
+    const probes = ids.slice(0, count - Math.ceil(SECTION_THRESHOLD * count - 1e-9) + 1);
+    for (const id of probes) {
+      const x = ordered[id]!;
+      for (let p = 0; p < prefixLength(x.length); p++) {
+        for (const other of postings.get(x[p]!) ?? []) {
+          if (seenBy[other] === id) continue;
+          seenBy[other] = id;
+          const t = sections[owner[other]!]!;
+          if (t.fileIndex === s.fileIndex) continue;
+          const key = Math.min(s.id, t.id) * n + Math.max(s.id, t.id);
+          if (candidates.has(key)) continue;
+          // Size filter: at most min(na, nb) sentences can match.
+          const na = t.sentences.length;
+          if (Math.min(na, count) < SECTION_THRESHOLD * Math.max(na, count)) continue;
+          const y = ordered[other]!;
+          if (y.length < SENTENCE_MATCH * x.length || x.length < SENTENCE_MATCH * y.length)
+            continue;
+          const xs = s.sentences[position[id]!]!;
+          const ys = t.sentences[position[other]!]!;
+          if (sentenceScore(xs, ys, v) >= 0) candidates.add(key);
+        }
+      }
+    }
+  }
+
+  const pairs: [number, number][] = [];
+  for (const key of [...candidates].sort((a, b) => a - b)) {
+    const a = Math.floor(key / n);
+    const b = key % n;
+    const sim = compareSections(sections[a]!.sentences, sections[b]!.sentences, v);
+    if (sim >= SECTION_THRESHOLD) pairs.push([a, b]);
+  }
+  return pairs;
+}
+
+/**
+ * Code points before each line of a text (1-based lines, line terminators included), with the
+ * total as the last entry: built once per file, so a section's characters are one subtraction.
+ */
+export function lineOffsets(text: string): Int32Array {
+  const starts = [0];
+  let chars = 0;
+  for (const ch of text) {
+    chars++;
+    if (ch === '\n') starts.push(chars);
+  }
+  if (starts.at(-1) !== chars) starts.push(chars);
+  return Int32Array.from(starts);
+}
+
+/** Characters (code points) of lines `from`..`to` (1-based), line terminators included. */
+function rangeChars(offsets: Int32Array, from: number, to: number): number {
+  const last = offsets.length - 1;
+  return offsets[Math.min(to, last)]! - offsets[Math.min(from - 1, last)]!;
+}
+
+export const duplicateSection: Check = (ctx) => {
+  const sections = sectionsOf(ctx);
+  const pairs = duplicatePairs(sections);
+  if (pairs.length === 0) return [];
+
+  // Direct copies of each section, and groups of copies (connected components).
+  const copies = new Map<number, number[]>();
+  const parent = sections.map((s) => s.id);
+  const find = (x: number): number => {
+    while (parent[x] !== x) x = parent[x] = parent[parent[x]!]!;
+    return x;
+  };
+  for (const [a, b] of pairs) {
+    for (const [x, y] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      let list = copies.get(x);
+      if (!list) copies.set(x, (list = []));
+      list.push(y);
+    }
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  }
+
+  // Dead copies: a copy is dead when one agent tool loads it always and also loads an earlier
+  // copy of its group always (path, then line). Copies read by different tools are not dead.
+  const firstByTool = new Map<string, number>();
+  const dead = new Set<number>();
+  for (const id of [...copies.keys()].sort((a, b) => a - b)) {
+    const file = sections[id]!.file;
+    if (file.load !== 'always') continue;
+    for (const tool of toolsOf(file.harnesses)) {
+      const key = `${find(id)}\0${tool}`;
+      if (!firstByTool.has(key)) firstByTool.set(key, id);
+      else dead.add(id);
+    }
+  }
+
+  const findings: Finding[] = [];
+  const offsetsOf = new Map<string, Int32Array>();
+  for (const id of [...copies.keys()].sort((a, b) => a - b)) {
+    const s = sections[id]!;
+    const related = sections[Math.min(...copies.get(id)!)]!;
+    let deadTokens = 0;
+    if (dead.has(id)) {
+      let offsets = offsetsOf.get(s.file.path);
+      if (!offsets) offsetsOf.set(s.file.path, (offsets = lineOffsets(ctx.read(s.file.path))));
+      const total = offsets.at(-1)!;
+      deadTokens =
+        total === 0
+          ? 0
+          : Math.round((s.file.tokens * rangeChars(offsets, s.line, s.endLine)) / total);
+    }
+    const name = s.heading ? `The "${s.heading}" section` : 'This section';
+    findings.push({
+      rule: RULE,
+      severity: 'warn',
+      file: s.file.path,
+      line: s.line,
+      message: `${name} repeats ${related.file.path}:${related.line}.`,
+      related: { file: related.file.path, line: related.line },
+      deadTokens,
+    });
+  }
+  return findings;
+};

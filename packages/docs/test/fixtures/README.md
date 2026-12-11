@@ -2,6 +2,17 @@
 
 Small fixture repos for the `crashdummy-docs` checks. Each folder has a `README.md` with an `## Expected` section: a JSON block that says what a correct run on that fixture reports. Tests assert against it.
 
+## Fixtures
+
+| Fixture                | What it covers                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clean`                | A well-kept repo: no findings, score 100.                                                                                                   |
+| `duplicated`           | The same section in `CLAUDE.md` and a cursor rule. Different agent tools read them, so neither copy is dead: score 100.                     |
+| `duplicated-same-tool` | `CLAUDE.md` `@`-imports `docs/agent-rules.md`, which repeats a section. Claude Code loads both, so the later copy is dead: score below 100. |
+| `empty`                | No agent files: nothing to score.                                                                                                           |
+| `mixed-harness`        | One of every discovery format: tests discovery and load types only.                                                                         |
+| `stale`                | A missing path, script and symbol.                                                                                                          |
+
 ## Files are inert on purpose
 
 These fixtures contain real agent-facing text (`AGENTS.md`, `CLAUDE.md`, cursor rules, skills). If they were committed under their real names, agents and editors working in this repo would load them as instructions. So **every file except `README.md` carries a `.fixture` suffix** (`CLAUDE.md.fixture`, `.cursor/rules/a.mdc.fixture`, `package.json.fixture`).

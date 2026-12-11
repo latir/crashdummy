@@ -145,7 +145,7 @@ function isSpaceOrControl(ch: string): boolean {
  * Lookup tables over one line, so each link candidate is decided in constant time and a line is
  * scanned once, however many `](` or unclosed openers it holds (spec: every reader is linear).
  */
-class LineIndex {
+export class LineIndex {
   readonly line: string;
   /** A character is escaped when an odd number of backslashes come right before it. */
   readonly escaped: Uint8Array;
@@ -268,7 +268,7 @@ function skipTitle(ix: LineIndex, start: number): number {
  * The inline link whose `(` is at `open`: its destination and the index of its closing `)`,
  * or null when it is not a link.
  */
-function inlineLink(ix: LineIndex, open: number): { dest: string; close: number } | null {
+export function inlineLink(ix: LineIndex, open: number): { dest: string; close: number } | null {
   const i = ix.nextNonBlank(open + 1);
   if (ix.line[i] === ')') return null;
   const d = parseDestination(ix, i);

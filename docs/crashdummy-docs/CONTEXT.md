@@ -14,6 +14,10 @@ _Avoid_: doc, instruction file, memory, prompt file
 An agent tool together with its convention for finding and loading agent files (Claude Code, Cursor, Copilot, Gemini CLI, Windsurf, the AGENTS.md convention).
 _Avoid_: agent, tool, IDE
 
+**Agent tool**:
+The product that reads agent files: Claude Code, the AGENTS.md readers (Codex and others), Cursor, Copilot, Gemini CLI, Windsurf. One agent tool can have several harness registry entries (Claude Code reads CLAUDE.md, rules and skills). A duplicate copy is dead only when one agent tool loads an earlier copy too.
+_Avoid_: harness (a harness is one loading convention), product
+
 **Harness registry**:
 The data that says, per harness, which paths are agent files and how each is loaded.
 _Avoid_: config, globs
@@ -46,10 +50,10 @@ _Avoid_: lazy, optional
 An estimate of the context an agent file's text takes up. Always an estimate, never a model's exact count.
 
 **Live tokens**:
-Always-loaded tokens that are neither stale nor a duplicate copy.
+Always-loaded tokens that are neither stale nor a dead duplicate copy.
 
 **Dead tokens**:
-Always-loaded tokens that are stale or a duplicate copy: context paid for with no value.
+Always-loaded tokens that are stale or a duplicate copy that one agent tool already loads elsewhere: context paid for with no value.
 
 ### Findings
 

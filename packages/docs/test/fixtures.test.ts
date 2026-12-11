@@ -13,7 +13,7 @@ import {
   readExpected,
 } from './helpers/fixtures.js';
 
-const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
+const NAMES = ['clean', 'duplicated', 'duplicated-same-tool', 'empty', 'mixed-harness', 'stale'];
 
 /** Rules whose fixture findings are asserted exactly. */
 const CHECKED_RULES = ['stale/missing-path', 'stale/missing-script'];
@@ -38,7 +38,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the five fixtures from CD-27 exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool from CD-32, exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 
@@ -119,6 +119,14 @@ test('expected blocks agree with the fixtures they describe', () => {
       .sort(),
   ).toEqual(['stale/missing-path', 'stale/missing-script', 'stale/missing-symbol']);
   expect(readExpected('duplicated').findings).toHaveLength(2);
+  expect(readExpected('duplicated').score).toBe(100);
+  const sameTool = readExpected('duplicated-same-tool');
+  expect(sameTool.files.every((f) => f.load === 'always')).toBe(true);
+  expect(sameTool.findings.map((f) => [f.rule, f.file])).toEqual([
+    ['duplicate/section', 'CLAUDE.md'],
+    ['duplicate/section', 'docs/agent-rules.md'],
+  ]);
+  expect(sameTool.score).toBeLessThan(100);
 });
 
 test('linked markdown targets are found, so dropping one from a README fails', () => {

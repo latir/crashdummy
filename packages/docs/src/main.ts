@@ -126,8 +126,8 @@ function dispatch(argv: readonly string[], io: Io): number {
   // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
   const options: DiscoverOptions = io.git ? { git: io.git } : {};
   const paths = walk(abs, options);
-  const report = buildReport(root, discover(abs, { ...options, paths }));
-  report.findings = runChecks(abs, report.files, createChecks({ paths }));
+  const files = discover(abs, { ...options, paths });
+  const report = buildReport(root, files, runChecks(abs, files, createChecks({ paths })));
   io.stdout(`${formatReport(report, format)}\n`);
   return EXIT.ok;
 }
