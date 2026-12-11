@@ -33,7 +33,7 @@ It gets there in layers:
 - **Primary:** a developer running an audit in a terminal (`pretty` format).
 - **Secondary:** a coding agent reading the `agent` format before it edits instructions.
 - **Later:** CI on pull requests, after dogfooding.
-- **Systems:** a new package, `packages/docs`, with its own bin (working name `crashdummy-docs`, final name in CD-25), in the crashdummy monorepo. It shares internals with crashdummy through a core package (CD-26), never through the tests product.
+- **Systems:** a new package, `packages/docs`, published as `@crashdummy/docs` with the command `crashdummy-docs` (names decided in CD-25, see spec §1), in the crashdummy monorepo. It shares internals with crashdummy through a core package (CD-26), never through the tests product.
 
 ## Constraints
 
