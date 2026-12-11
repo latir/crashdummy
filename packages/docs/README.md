@@ -1,6 +1,37 @@
 # @crashdummy/docs
 
-Audits agent-facing text (`AGENTS.md`, `CLAUDE.md`, cursor and windsurf rules, Copilot instructions, skills) and reports what is stale, duplicated or costing context. It only reports: it never edits or deletes anything.
+**Finds the stale, duplicated and costly text in your agent instruction files.**
+
+crashdummy docs audits the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude rules and skills, Cursor and Windsurf rules, and Copilot instructions. It reports references that no longer exist (paths, `package.json` scripts, code symbols), rules repeated across files, and what each file costs in context. It sums this up as a score out of 100.
+
+It only reports. It never edits or deletes anything.
+
+## Why
+
+- **Every always-loaded line is paid for in every agent session.** A root `AGENTS.md` or `CLAUDE.md` goes into the context of every session, whether the task needs it or not. crashdummy docs shows how many tokens that is.
+- **Stale instructions mislead agents.** A path that moved or a script that was renamed sends the agent looking for something that is gone.
+- **Duplicates cost twice and drift.** The same rule in two files is paid for twice, and sooner or later the copies disagree.
+- **One number to track.** The score is the share of always-loaded text that is still live. Watch it next to the always-loaded token count.
+- **Deterministic and offline.** No network, no LLM. The same files give the same report. It takes about 100 ms on a normal repo ([benchmarks](#benchmarks)).
+
+## Install
+
+> **Not yet published.** `@crashdummy/docs` is private until a release is approved. Run it from this repo for now. The unscoped name `crashdummy-docs` will point to this package.
+
+From a clone of this repo (Node 20+, pnpm):
+
+```bash
+pnpm install && pnpm build
+node packages/docs/dist/cli.js /path/to/your/repo
+```
+
+Once released:
+
+```bash
+npx @crashdummy/docs            # audits the current directory
+```
+
+## Quick start
 
 ```
 crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
@@ -9,6 +40,157 @@ crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
 - `path` defaults to the current directory: the **report root**. Every path in the report is relative to it, with forward slashes.
 - Exit code 0 whenever a report prints, with or without findings; 3 on a tool error (unknown flag or format, path is not a directory). There is no failing exit for findings.
 - Token counts are estimates: `ceil(characters / 4)`.
+
+Here is a real run on the `stale` test fixture ([`test/fixtures/stale`](test/fixtures/stale/README.md)). Its `AGENTS.md`:
+
+```markdown
+# Stale fixture
+
+Run `pnpm test` before every commit.
+Run `pnpm lint` to check style.
+Config loading lives in `src/index.ts`.
+The old loader is in `src/loader.ts`.
+Call `parseConfig` to read the config.
+Call `loadConfig` for the legacy path.
+See [the architecture notes](docs/architecture.md).
+```
+
+There is no `lint` script, no `src/loader.ts`, and `loadConfig` was renamed to `parseConfig`. The default `pretty` output:
+
+```
+crashdummy-docs: ~74 always-loaded tokens, score 64/100 (2 agent-facing files in .)
+
+  always loaded  ~74 tokens
+  conditional    ~0 tokens
+  on demand      ~15 tokens
+  dead           ~27 tokens
+  findings       3
+  score          64/100
+
+Always loaded
+  ~74 tokens  294 B  AGENTS.md
+
+On demand
+  ~15 tokens   60 B  docs/architecture.md
+
+Findings
+
+AGENTS.md
+  4  stale/missing-script  pnpm lint: "lint" is not a script in package.json.  ~8 dead tokens
+  6  stale/missing-path    src/loader.ts does not exist relative to AGENTS.md or to the report root.  ~10 dead tokens
+  8  stale/missing-symbol  `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?  ~10 dead tokens
+
+Token counts are estimates (~): characters / 4.
+```
+
+The same run with `--format agent`, written for a coding agent to act on:
+
+```
+crashdummy-docs (token counts are estimates): ~74 always-loaded tokens, score 64/100; ~0 conditional, ~15 on demand, ~27 dead; 2 files, 3 findings.
+Fix or remove `src/loader.ts` at AGENTS.md:6 (~10 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.
+Fix or remove `loadConfig` at AGENTS.md:8 (~10 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?
+Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is not a script in package.json.
+```
+
+## Where to use it
+
+**In a terminal.** Run it in a repo before you edit its agent files, and again after. The `pretty` format lists every agent file by how it is loaded, then the findings.
+
+**From a coding agent.** `--format agent` prints at most 25 plain lines, most costly finding first, each phrased as a fix. Tell the agent when to run it, for example in `AGENTS.md` or `CLAUDE.md` (until the package is released, use the repo command from [Install](#install)):
+
+```markdown
+After you change AGENTS.md, CLAUDE.md or any file under .claude/, .cursor/ or .github/instructions/,
+run `npx @crashdummy/docs --format agent` and fix what it reports.
+```
+
+You can also run the same command from an agent hook after file edits. The report never changes a file, so it is safe to run at any time.
+
+**In CI.** Save `--format json` as a build artifact to track the score and the always-loaded tokens over time. The json output is byte-identical for the same input, so two reports diff cleanly.
+
+```yaml
+- run: npx @crashdummy/docs --format json > crashdummy-docs.json
+- uses: actions/upload-artifact@v4
+  with:
+    name: crashdummy-docs
+    path: crashdummy-docs.json
+```
+
+There is no failing exit code yet. The command exits 0 whenever a report prints, findings or not, so it never turns CI red on its own ([ADR 0001](../../docs/crashdummy-docs/adr/0001-report-only.md)). An opt-in threshold may come later, once precision is proven on more repos.
+
+## Benchmarks
+
+All numbers below come from [dogfood-results.md](../../docs/crashdummy-docs/dogfood-results.md), which records how each was measured.
+
+### Speed
+
+Median of 11 runs of the built bin, Node startup included:
+
+| Target                     | Time       |
+| -------------------------- | ---------- |
+| A repo with 10 agent files | **118 ms** |
+| This repo                  | **102 ms** |
+
+The budget is 300 ms on these two cases. CI runs the bench and fails at 300 ms.
+
+Large monorepos are a known limit. Walking the tree and reading every JS/TS file once take most of the time:
+
+| Repo              | JS/TS files | Time     |
+| ----------------- | ----------- | -------- |
+| typescript-sdk    | 802         | 161 ms   |
+| sentry-javascript | 9,946       | 423 ms   |
+| ai                | 8,549       | 435 ms   |
+| trigger.dev       | 7,223       | 750 ms   |
+| twenty            | 43,706      | 1,536 ms |
+| mastra            | 23,301      | 2,585 ms |
+
+The 300 ms budget does not cover repos of this size yet.
+
+To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root. Extra paths are timed without the budget. Times depend on the machine: a run on a different machine for this README gave 77 ms and 69 ms for the two budget cases.
+
+### Precision
+
+crashdummy docs was run on this repo and six open-source repos with agent files: vercel/ai, getsentry/sentry-javascript, modelcontextprotocol/typescript-sdk, triggerdotdev/trigger.dev, twentyhq/twenty and mastra-ai/mastra. Every finding got a manual verdict.
+
+| Rule                   | Findings | True positives |
+| ---------------------- | -------- | -------------- |
+| `stale/missing-path`   | 4        | 4              |
+| `stale/missing-script` | 0        | n/a            |
+| `stale/missing-symbol` | 0        | n/a            |
+| `duplicate/section`    | 72       | 72             |
+| **All**                | **76**   | **76**         |
+
+76 of 76 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks found nothing on these repos, so their precision on real repos is not yet shown.
+
+## What it checks
+
+| Rule                   | Reports                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stale/missing-path`   | A path in backticks or a markdown link that exists neither next to the file nor at the report root.                                           |
+| `stale/missing-script` | `npm run x`, `pnpm x`, `yarn x` or `bun run x` where `x` is not a script in the nearest `package.json`.                                       |
+| `stale/missing-symbol` | A code name in backticks that is nowhere in the JS/TS code and is a near miss of an export, or is named next to a file that does not have it. |
+| `duplicate/section`    | A section that says the same thing as a section in another agent file, even when reworded.                                                    |
+
+Precision comes before recall. When a reference might be valid, it is not reported. The exact rules are in [spec §6–7](../../docs/crashdummy-docs/spec.md#6-staleness-cd-30-cd-31).
+
+## How files are classified
+
+Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/0002-load-types.md)):
+
+- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills (`.claude/skills/`), unless the skill sets `disable-model-invocation: true`.
+- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested Claude skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
+- **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link, Cursor rules with only a `description`.
+
+The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
+
+Only always-loaded text moves the score. Conditional and on-demand tokens are reported next to it.
+
+## Limitations
+
+- **Symlinked skill folders are not followed.** If `.claude/skills` is a symlink, those skills are not seen, so always-loaded tokens are understated. This is a known limit.
+- **Cursor `mdc:` links are not followed.** A rule like `[repo.md](mdc:ai/references/repo.md)` reads as a URL, so the linked file is neither counted nor checked. This is not yet supported.
+- **Cursor and Windsurf entries are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`.
+- **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
+- **Large monorepos are slow** (see [Speed](#speed)).
 
 The full contract is [the spec](../../docs/crashdummy-docs/spec.md).
 
