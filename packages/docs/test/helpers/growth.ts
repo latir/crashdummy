@@ -19,7 +19,7 @@ const MAX_DOUBLINGS = 6;
 /** Timeout for a test that checks growth: the large size runs eight times, on a loaded CI runner. */
 export const GROWTH_TIMEOUT = 30_000;
 
-/** Builds the input of size n (untimed) and returns the work to time on it. */
+/** Builds a fresh input of size n (untimed) and returns the work to time on it, run once. */
 export type Prepare = (n: number) => () => unknown;
 export type PrepareAsync = (n: number) => Promise<() => Promise<unknown>>;
 
@@ -41,32 +41,33 @@ async function timeAsync(work: () => Promise<unknown>): Promise<number> {
   return cpuMs(start);
 }
 
-/** Time at FACTOR·n over time at n, best of RUNS each; n grows first if the work is too quick. */
+/**
+ * Time at FACTOR·n over time at n, best of RUNS each; n grows first if the work is too quick.
+ * Every timed run gets a fresh input from `prepare`, built outside the timer, so nothing one run
+ * caches on its input (a per-context measure, a parsed file) speeds up the next: what is timed
+ * is always the uncached work (Copilot round 2 on PR #36).
+ */
 export function growthRatio(prepare: Prepare, n: number): number {
-  let small = prepare(n);
-  for (let k = 0; time(small) < MIN_MS && k < MAX_DOUBLINGS; k++) small = prepare((n *= 2));
-  const large = prepare(n * FACTOR);
-  large(); // warm-up
+  for (let k = 0; time(prepare(n)) < MIN_MS && k < MAX_DOUBLINGS; k++) n *= 2;
+  prepare(n * FACTOR)(); // warm-up
   let a = Infinity;
   let b = Infinity;
   for (let r = 0; r < RUNS; r++) {
-    a = Math.min(a, time(small));
-    b = Math.min(b, time(large));
+    a = Math.min(a, time(prepare(n)));
+    b = Math.min(b, time(prepare(n * FACTOR)));
   }
   return b / a;
 }
 
 export async function growthRatioAsync(prepare: PrepareAsync, n: number): Promise<number> {
-  let small = await prepare(n);
-  for (let k = 0; (await timeAsync(small)) < MIN_MS && k < MAX_DOUBLINGS; k++)
-    small = await prepare((n *= 2));
-  const large = await prepare(n * FACTOR);
-  await large(); // warm-up
+  for (let k = 0; (await timeAsync(await prepare(n))) < MIN_MS && k < MAX_DOUBLINGS; k++) n *= 2;
+  const warm = await prepare(n * FACTOR);
+  await warm(); // warm-up
   let a = Infinity;
   let b = Infinity;
   for (let r = 0; r < RUNS; r++) {
-    a = Math.min(a, await timeAsync(small));
-    b = Math.min(b, await timeAsync(large));
+    a = Math.min(a, await timeAsync(await prepare(n)));
+    b = Math.min(b, await timeAsync(await prepare(n * FACTOR)));
   }
   return b / a;
 }
