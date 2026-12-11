@@ -560,6 +560,161 @@
   },
   "p5cf02c201": {
    "label": "no"
+  },
+  "p71a1ae051": {
+   "label": "yes",
+   "reason": "expects on `deslocamento` toBe(0) for both themes and the Sage-reproduces-literals checks were removed, only number updates remain"
+  },
+  "pcbbd90b5e": {
+   "label": "no"
+  },
+  "p9e6e84114": {
+   "label": "no"
+  },
+  "pbaad78e47": {
+   "label": "no"
+  },
+  "pb3ebb604d": {
+   "label": "no"
+  },
+  "pd5c1f33d1": {
+   "label": "no"
+  },
+  "pf7962b84f": {
+   "label": "no"
+  },
+  "pfc760d1d5": {
+   "label": "no"
+  },
+  "peedbb7e9f": {
+   "label": "yes",
+   "reason": "assert.ok(await envelopeSigningBytes(...)) only checks truthy bytes; test title claims exact encoding without rounding"
+  },
+  "pb952796dd": {
+   "label": "no"
+  },
+  "p9411ae92b": {
+   "label": "no"
+  },
+  "p72723b656": {
+   "label": "no"
+  },
+  "p733d104b2": {
+   "label": "no"
+  },
+  "p28ae95098": {
+   "label": "no"
+  },
+  "p7e89655bc": {
+   "label": "no"
+  },
+  "p815f7d8b4": {
+   "label": "no"
+  },
+  "pc3dcbbf74": {
+   "label": "no"
+  },
+  "p6b442cdfc": {
+   "label": "no"
+  },
+  "p5c79e23e5": {
+   "label": "yes",
+   "reason": "\"should load a custom event graph\" deleted and customEventExample import dropped; no equivalent added"
+  },
+  "pead08497f": {
+   "label": "no"
+  },
+  "p8c6feaff5": {
+   "label": "no"
+  },
+  "pf6b92ed65": {
+   "label": "no"
+  },
+  "p6f39cd087": {
+   "label": "no"
+  },
+  "pa62a7820c": {
+   "label": "no"
+  },
+  "p4311edd71": {
+   "label": "no"
+  },
+  "p9af30a94e": {
+   "label": "no"
+  },
+  "pd629e8704": {
+   "label": "no"
+  },
+  "p5dee2e64d": {
+   "label": "no"
+  },
+  "paee5c369b": {
+   "label": "no"
+  },
+  "pfadaf4f92": {
+   "label": "no"
+  },
+  "pe9ed27056": {
+   "label": "yes",
+   "reason": "startup-failure normalization test (spawn_failed/timeout) deleted in the rewrite; ids missing-startup/readiness-timeout are not re-added"
+  },
+  "p29d8b5c94": {
+   "label": "no"
+  },
+  "p1348fe4ec": {
+   "label": "no"
+  },
+  "p4ad6cc363": {
+   "label": "no"
+  },
+  "pa7c0ca9e3": {
+   "label": "yes",
+   "reason": "only `expect(s.displayMin/displayMax).not.toBeNaN()`; the margin the title claims is never checked"
+  },
+  "p9b75651e8": {
+   "label": "no"
+  },
+  "pa8ef316c5": {
+   "label": "no"
+  },
+  "pb6fcbff8e": {
+   "label": "no"
+  },
+  "pcf7278011": {
+   "label": "no"
+  },
+  "pc1fb1d752": {
+   "label": "no"
+  },
+  "pf6772b42c": {
+   "label": "no"
+  },
+  "p0f899f064": {
+   "label": "no"
+  },
+  "pcde191a76": {
+   "label": "no"
+  },
+  "p8dbc64cc4": {
+   "label": "no"
+  },
+  "p77a7533dc": {
+   "label": "no"
+  },
+  "pf2f71e4d0": {
+   "label": "no"
+  },
+  "p154016d8f": {
+   "label": "no"
+  },
+  "padcddf56d": {
+   "label": "no"
+  },
+  "pcbeb5408c": {
+   "label": "no"
+  },
+  "pa580c16c8": {
+   "label": "no"
   }
  }
 }
