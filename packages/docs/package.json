@@ -1,5 +1,5 @@
 {
-  "name": "crashdummy-docs",
+  "name": "@crashdummy/docs",
   "version": "0.0.0",
   "private": true,
   "description": "Audits agent-facing text (AGENTS.md, CLAUDE.md, cursor rules, skills): reports what is stale, duplicated or costing context. Never edits or deletes.",

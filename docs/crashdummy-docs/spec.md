@@ -13,6 +13,7 @@ This spec covers v0: Linear CD-28 to CD-34, plus CD-26 as far as CD-31 needs it.
 crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
 ```
 
+- **Names (CD-25).** The command is `crashdummy-docs`; the npm package is `@crashdummy/docs`. The unscoped name `crashdummy-docs` is reserved on npm as a placeholder that will later wrap `@crashdummy/docs`. The package stays private until a release is approved.
 - `path` defaults to the current directory. It is the **report root**: every path in the report is relative to it, with forward slashes.
 - **Exit codes:** 0 whenever a report is printed, with or without findings. 3 on a tool error (unknown flag or format, path is not a directory, unreadable file that stops the run). There is no failing exit for findings in v0 ([ADR 0001](adr/0001-report-only.md)).
 - **No configuration in v0.** The harness registry is data in the package. If config arrives later it is plain JSON (`"crashdummyDocs"` in `package.json` or `.crashdummy/docs.json`).
