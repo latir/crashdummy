@@ -235,7 +235,15 @@ describe('deterministic and stable (spec §11 row 4)', () => {
       | 'provisional'
     >();
     expectTypeOf<keyof Finding>().toEqualTypeOf<
-      'rule' | 'severity' | 'file' | 'line' | 'message' | 'ref' | 'related' | 'deadTokens'
+      | 'rule'
+      | 'severity'
+      | 'file'
+      | 'line'
+      | 'endLine'
+      | 'message'
+      | 'ref'
+      | 'related'
+      | 'deadTokens'
     >();
 
     // Runtime key order is part of the byte-stable json.

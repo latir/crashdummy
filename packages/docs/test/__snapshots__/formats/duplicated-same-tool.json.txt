@@ -27,6 +27,7 @@
       "severity": "warn",
       "file": "CLAUDE.md",
       "line": 5,
+      "endLine": 9,
       "message": "The \"Testing\" section repeats docs/agent-rules.md:7.",
       "related": {
         "file": "docs/agent-rules.md",
@@ -39,6 +40,7 @@
       "severity": "warn",
       "file": "docs/agent-rules.md",
       "line": 7,
+      "endLine": 11,
       "message": "The \"Testing\" section repeats CLAUDE.md:5.",
       "related": {
         "file": "CLAUDE.md",

@@ -51,6 +51,8 @@ export interface Finding {
   file: string;
   /** 1-based line, when the finding points at one. */
   line?: number;
+  /** Last line (1-based, inclusive) when the finding spans several: a duplicate section. */
+  endLine?: number;
   message: string;
   /** The reference text, for example `src/loader.ts`. */
   ref?: string;

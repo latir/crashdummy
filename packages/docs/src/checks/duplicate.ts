@@ -411,6 +411,7 @@ export const duplicateSection: Check = (ctx) => {
       severity: 'warn',
       file: s.file.path,
       line: s.line,
+      endLine: s.endLine,
       message: `${name} repeats ${related.file.path}:${related.line}.`,
       related: { file: related.file.path, line: related.line },
       deadTokens,

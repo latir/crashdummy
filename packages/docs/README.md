@@ -23,7 +23,10 @@ An integer from 0 to 100, or `null` when nothing is always loaded. Dead tokens a
 ## Formats
 
 - **pretty** (default): the always-loaded total and the score first, then the totals, the files by load type, then the findings grouped by file. Colour only on a terminal without `NO_COLOR`.
-- **agent:** plain text for a coding agent, at most 25 lines: a summary line, then one line per finding, most dead tokens first, phrased as a fix.
+- **agent:** plain text for a coding agent, at most 25 lines: a summary line, then one line per finding, most dead tokens first, phrased as a fix. Findings inside a duplicate section the agent is told to remove are left out; the removal line says how many it also fixes.
+
+A finding's dead tokens are those of its own lines. Findings that share lines (two references on one line, a stale line inside a dead duplicate section) each show the same tokens, labelled "shared with N other findings": they are not additive. The dead total counts every line once.
+
 - **json:** the report below.
 
 ## JSON schema (version 1)
@@ -61,6 +64,7 @@ interface Finding {
   severity: 'info' | 'warn' | 'error';
   file: string; // relative to the report root
   line?: number; // 1-based
+  endLine?: number; // last line (inclusive) when the finding spans several: duplicates
   message: string;
   ref?: string; // the reference text, e.g. 'src/loader.ts'
   related?: { file: string; line: number }; // duplicates: the other copy
