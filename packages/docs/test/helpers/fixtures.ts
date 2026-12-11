@@ -20,8 +20,18 @@ export type FixtureLoad = 'always' | 'conditional' | 'on-demand';
 export const FIXTURE_LOADS: readonly FixtureLoad[] = ['always', 'conditional', 'on-demand'];
 
 export interface Expected {
-  files: { path: string; load: FixtureLoad }[];
+  files: {
+    path: string;
+    load: FixtureLoad;
+    /** Optional sizes (spec §2, §5); asserted when given. */
+    bytes?: number;
+    tokens?: number;
+    descriptionTokens?: number;
+    descriptionLoad?: 'always' | 'conditional';
+  }[];
   findings: { rule: string; file: string; line: number; text: string }[];
+  /** Optional load-type totals; asserted when given. Dead tokens are CD-33's. */
+  totals?: { alwaysLoadedTokens: number; conditionalTokens: number; onDemandTokens: number };
   score: number | 'below-100' | null;
 }
 
