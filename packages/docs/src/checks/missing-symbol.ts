@@ -16,6 +16,7 @@
 import { child, isNode, memberPath, parseFile, str, type AstNode } from '@crashdummy/shared';
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative } from 'node:path';
+import { realPaths } from '../aliases.js';
 import { exportsOf } from '../exports.js';
 import type { AgentFile, CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
@@ -245,9 +246,16 @@ export function nearMiss(name: string, exported: string): number | undefined {
   return nearMissTo(name)(exported);
 }
 
-/** `path` from the agent file `from`, then from the root; root-relative or null if outside. */
-function resolvePaths(from: string, path: string): string[] {
-  return [posix.join(posix.dirname(from), path), posix.normalize(path)].filter(
+/**
+ * `path` from the agent file `from`, then from its real directory (`realFrom`: a file reached
+ * through a symlinked folder, spec §3), then from the root; root-relative, none outside.
+ */
+function resolvePaths(from: string, realFrom: string, path: string): string[] {
+  return [
+    posix.join(posix.dirname(from), path),
+    posix.join(posix.dirname(realFrom), path),
+    posix.normalize(path),
+  ].filter(
     (p, i, all) =>
       p !== '..' && !p.startsWith('../') && !posix.isAbsolute(p) && all.indexOf(p) === i,
   );
@@ -304,6 +312,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
 
     const near = confirmNearMisses(ctx, index.shortlist(missing), missing);
     const tiedFile = tiedFiles(ctx);
+    const real = realPaths(ctx.root);
     const findings: Finding[] = [];
     // Whether a line names an export, once per file, line and export: a long line can hold
     // thousands of occurrences, and scanning it for each would be quadratic.
@@ -313,7 +322,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
       // Each path as written: the first resolution that is a file inside the root decides.
       const tied: { path: string; names: Set<string> | typeof UNKNOWN }[] = [];
       for (const p of o.paths) {
-        for (const r of resolvePaths(o.file.path, p)) {
+        for (const r of resolvePaths(o.file.path, real(o.file.path), p)) {
           const names = tiedFile(r);
           if (names === undefined) continue;
           tied.push({ path: r, names });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
@@ -13,11 +13,19 @@ import {
   readExpected,
 } from './helpers/fixtures.js';
 
-const NAMES = ['clean', 'duplicated', 'duplicated-same-tool', 'empty', 'mixed-harness', 'stale'];
+const NAMES = [
+  'clean',
+  'duplicated',
+  'duplicated-same-tool',
+  'empty',
+  'mixed-harness',
+  'stale',
+  'symlinked-skills',
+];
 
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
-  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules)$|(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
 
 // Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
 // on-demand). Their targets are agent files too, so the completeness check must see them.
@@ -35,7 +43,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the fixtures from CD-27, plus duplicated-same-tool from CD-32, exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool (CD-32) and symlinked-skills (CD-36), exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 
@@ -156,4 +164,17 @@ test('linked markdown targets are found, so dropping one from a README fails', (
     '.claude/skills/release/reference/checklist.md',
   ]);
   expect(linkedMarkdown(materialize('stale'), 'AGENTS.md')).toEqual(['docs/architecture.md']);
+});
+
+test('symlinked-skills commits no symlink: materialize makes .claude/skills a link to skills/', () => {
+  expect(readdirSync(join(FIXTURES, 'symlinked-skills', '.claude'))).toEqual([
+    'skills.symlink.fixture',
+  ]);
+  const dir = materialize('symlinked-skills');
+  expect(lstatSync(join(dir, '.claude/skills')).isSymbolicLink()).toBe(true);
+  expect(readlinkSync(join(dir, '.claude/skills'))).toBe('../skills');
+  expect(readExpected('symlinked-skills').files[0]).toMatchObject({
+    path: '.claude/skills/lint/SKILL.md',
+    descriptionLoad: 'always',
+  });
 });

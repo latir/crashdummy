@@ -139,17 +139,49 @@ export function tokenParts(file: AgentFile): TokenPart[] {
 }
 
 /**
- * Load-type totals (spec §2, §4): the sum of every file's `tokenParts`. Dead tokens are filled
- * by `buildReport` (spec §8).
+ * Load-type totals (spec §2, §4, §5): the sum of every file's `tokenParts`. Each real file counts
+ * once: `aliases` (`aliasesOf`) groups the paths of one real file, and a group counts as one file
+ * with the most expensive load and description load of its paths. Dead tokens are filled by
+ * `buildReport` (spec §8).
  */
-export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
+export function totalsOf(
+  files: readonly AgentFile[],
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): DocsReport['totals'] {
   const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
-  for (const { load, tokens } of files.flatMap(tokenParts)) {
+  for (const { load, tokens } of realFiles(files, aliases).flatMap(tokenParts)) {
     if (load === 'always') totals.alwaysLoadedTokens += tokens;
     else if (load === 'conditional') totals.conditionalTokens += tokens;
     else totals.onDemandTokens += tokens;
   }
   return totals;
+}
+
+/** One file per alias group: the first path by `files` order, merged with its aliases. */
+function realFiles(
+  files: readonly AgentFile[],
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): AgentFile[] {
+  if (!aliases) return [...files];
+  const merged = new Map<readonly string[] | string, AgentFile>();
+  for (const file of files) {
+    const group = aliases.get(file.path) ?? file.path;
+    const seen = merged.get(group);
+    if (!seen) {
+      merged.set(group, { ...file });
+      continue;
+    }
+    seen.load = moreExpensive(seen.load, file.load);
+    if (file.descriptionLoad) {
+      seen.descriptionLoad = seen.descriptionLoad
+        ? (moreExpensive(seen.descriptionLoad, file.descriptionLoad) as 'always' | 'conditional')
+        : file.descriptionLoad;
+    }
+    if (file.descriptionTokens !== undefined) {
+      seen.descriptionTokens = Math.max(seen.descriptionTokens ?? 0, file.descriptionTokens);
+    }
+  }
+  return [...merged.values()];
 }
 
 const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -184,7 +216,7 @@ export function buildReport(
   aliases?: ReadonlyMap<string, readonly string[]>,
 ): DocsReport {
   const sorted = [...files].sort((a, b) => byString(a.path, b.path));
-  const totals = totalsOf(sorted);
+  const totals = totalsOf(sorted, aliases);
   totals.deadTokens = Math.min(
     totals.alwaysLoadedTokens,
     totalDeadTokens(sorted, findings, read, aliases),

@@ -506,15 +506,115 @@ describe('skip list', () => {
   });
 });
 
-test('symlinked files are read, symlinked directories are not followed', () => {
-  const dir = tree({ 'AGENTS.md': '# shared', 'real/CLAUDE.md': '# c' });
-  symlinkSync(join(dir, 'AGENTS.md'), join(dir, 'CLAUDE.md'));
-  symlinkSync(join(dir, 'real'), join(dir, 'linked'));
-  symlinkSync(join(dir, 'missing.md'), join(dir, 'GEMINI.md'));
-  expect(loads(dir)).toEqual({
-    'AGENTS.md': 'always',
-    'CLAUDE.md': 'always',
-    'real/CLAUDE.md': 'conditional',
+describe('symlinks (spec §3)', () => {
+  const skill = (description: string) => fm(`description: ${description}`);
+
+  test('symlinked files are read; symlinked directories inside the root are followed', () => {
+    const dir = tree({ 'AGENTS.md': '# shared', 'real/CLAUDE.md': '# c' });
+    symlinkSync(join(dir, 'AGENTS.md'), join(dir, 'CLAUDE.md'));
+    symlinkSync(join(dir, 'real'), join(dir, 'linked'));
+    symlinkSync(join(dir, 'missing.md'), join(dir, 'GEMINI.md'));
+    expect(loads(dir)).toEqual({
+      'AGENTS.md': 'always',
+      'CLAUDE.md': 'always',
+      'linked/CLAUDE.md': 'conditional',
+      'real/CLAUDE.md': 'conditional',
+    });
+  });
+
+  test('a symlinked .claude/skills counts its descriptions as always loaded', () => {
+    const dir = tree({ 'CLAUDE.md': '# c', 'skills/lint/SKILL.md': skill('Lint the repo.') });
+    mkdirSync(join(dir, '.claude'));
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    mkdirSync(join(dir, '.agents'));
+    symlinkSync('../skills', join(dir, '.agents/skills'));
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad])).toEqual([
+      ['.claude/skills/lint/SKILL.md', 'on-demand', 'always'],
+      ['CLAUDE.md', 'always', undefined],
+    ]);
+    expect(walk(dir, noGit)).toEqual([
+      '.agents/skills/lint/SKILL.md',
+      '.claude/skills/lint/SKILL.md',
+      'CLAUDE.md',
+      'skills/lint/SKILL.md',
+    ]);
+  });
+
+  test('links from a linked skill resolve from its real path; its own files keep the link path', () => {
+    const dir = tree({
+      'docs/guide.md': '# g',
+      'skills/lint/ref.md': '# r',
+      'skills/lint/SKILL.md': skill('Lint.') + '[r](ref.md) [g](../../docs/guide.md)\n',
+    });
+    mkdirSync(join(dir, '.claude'));
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    expect(loads(dir)).toEqual({
+      '.claude/skills/lint/SKILL.md': 'on-demand',
+      '.claude/skills/lint/ref.md': 'on-demand',
+      'docs/guide.md': 'on-demand',
+    });
+  });
+
+  test('imports from a file behind a symlinked directory resolve from its real path', () => {
+    // `.claude/CLAUDE.md` is always loaded; by its real path it is a nested, conditional
+    // CLAUDE.md. Resolved from `.claude/`, `../../docs/a.md` would leave the root.
+    const dir = tree({ 'config/claude/CLAUDE.md': '@../../docs/a.md\n', 'docs/a.md': '# a' });
+    symlinkSync('config/claude', join(dir, '.claude'));
+    expect(loads(dir)).toEqual({
+      '.claude/CLAUDE.md': 'always',
+      'config/claude/CLAUDE.md': 'conditional',
+      'docs/a.md': 'always',
+    });
+  });
+
+  test('a symlinked directory that points outside the root is not followed', () => {
+    const outer = tree({ 'shared/x/SKILL.md': skill('Outside.'), 'root/AGENTS.md': '# a' });
+    const root = join(outer, 'root');
+    mkdirSync(join(root, '.claude'));
+    symlinkSync('../../shared', join(root, '.claude/skills'));
+    expect(walk(root, noGit)).toEqual(['AGENTS.md']);
+  });
+
+  test('loops are not followed, and the walk ends', () => {
+    const dir = tree({ 'a/AGENTS.md': '# a', 'b/CLAUDE.md': '# b' });
+    symlinkSync('..', join(dir, 'a/up'));
+    symlinkSync('.', join(dir, 'a/self'));
+    symlinkSync('../b', join(dir, 'a/to-b'));
+    symlinkSync('../a', join(dir, 'b/to-a'));
+    symlinkSync('.', join(dir, 'root'));
+    expect(walk(dir, noGit)).toEqual([
+      'a/AGENTS.md',
+      'a/to-b/CLAUDE.md',
+      'b/CLAUDE.md',
+      'b/to-a/AGENTS.md',
+    ]);
+  });
+
+  test('links into .git or node_modules, or named like a skipped directory, are not followed', () => {
+    const dir = tree({
+      'node_modules/pkg/AGENTS.md': '# n',
+      '.git/info/AGENTS.md': '# g',
+      'lib/AGENTS.md': '# l',
+    });
+    symlinkSync('node_modules/pkg', join(dir, 'pkg'));
+    symlinkSync('.git/info', join(dir, 'info'));
+    symlinkSync('lib', join(dir, 'dist'));
+    symlinkSync('lib', join(dir, 'lib-link'));
+    expect(walk(dir, noGit)).toEqual(['lib/AGENTS.md', 'lib-link/AGENTS.md']);
+  });
+
+  test('git ignores by real path: an ignored link (listed without a slash) or target is skipped', () => {
+    const dir = tree({ 'skills/a/SKILL.md': skill('A.'), 'local/b/SKILL.md': skill('B.') });
+    mkdirSync(join(dir, '.claude'));
+    mkdirSync(join(dir, 'pkg/.claude'), { recursive: true });
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    symlinkSync('../../local', join(dir, 'pkg/.claude/skills'));
+    mkdirSync(join(dir, 'x/.claude'), { recursive: true });
+    symlinkSync('../../skills', join(dir, 'x/.claude/skills'));
+    // git lists a symlink as a file entry: `x/.claude/skills`, never `x/.claude/skills/`.
+    const git = () => 'local/\0x/.claude/skills\0skills/a/notes.md\0';
+    expect(walk(dir, { git })).toEqual(['.claude/skills/a/SKILL.md', 'skills/a/SKILL.md']);
   });
 });
 

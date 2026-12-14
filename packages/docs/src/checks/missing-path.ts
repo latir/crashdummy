@@ -52,7 +52,7 @@ const BRANCH_TYPES = new Set(
 
 /** A verb before the span in its sentence: the path is one to create, not one that exists. */
 const TO_CREATE =
-  /\b(create[sd]?|creating|add(s|ed|ing)?|new|generate[sd]?|generating|write|writes|writing|make[s]?|making|touch|scaffold(s|ed|ing)?|rename[sd]?|renaming|move[sd]?|moving|emit(s|ted|ting)?|output(s|ting)?)\b/i;
+  /\b(create[sd]?|creating|add(s|ed|ing)?|new|(re-?)?generate[sd]?|(re-?)?generating|write|writes|writing|written|make[s]?|making|touch|scaffold(s|ed|ing)?|rename[sd]?|renaming|move[sd]?|moving|emit(s|ted|ting)?|output(s|ting)?)\b/i;
 
 const TO_CREATE_ALL = new RegExp(TO_CREATE.source, 'gi');
 
@@ -163,6 +163,12 @@ function foundAsSuffix(repo: Repo, path: string): boolean {
   return [...byDir.values()].some((names) => moduleMatch(name, names));
 }
 
+/** The root-relative directory of a root-relative path ('' for the root). */
+function dirOf(path: string): string {
+  const dir = posix.dirname(path);
+  return dir === '.' ? '' : dir;
+}
+
 /** `path` against `base` (a root-relative directory), or null when it leaves the root. */
 function resolveIn(base: string, path: string): string | null {
   const out = posix.normalize(posix.join(base, path));
@@ -171,10 +177,11 @@ function resolveIn(base: string, path: string): string | null {
 
 /**
  * Why `c`, referenced from `file`, is stale, or null when it exists or could be valid.
- * Bases: the file's directory, then the report root.
+ * Bases: the file's directory, its real directory (a file reached through a symlinked folder,
+ * spec §3), then the report root.
  */
 function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
-  const bases = [...new Set([posix.dirname(file) === '.' ? '' : posix.dirname(file), ''])];
+  const bases = [...new Set([dirOf(file), dirOf(repo.real(file)), ''])];
   const resolved = bases
     .map((b) => resolveIn(b, c.path))
     .filter((p): p is string => p !== null && p !== '');
@@ -202,14 +209,39 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
   return resolved;
 }
 
+const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
+
+/**
+ * Per line: whether it is a list item under a lead-in that creates its items, a line ending
+ * with `:` whose last sentence has a creation verb ("Configs are written per agent:"). Blank
+ * and indented lines keep the list going; any other line starts over. One pass: linear.
+ */
+function createdLists(lines: readonly string[]): boolean[] {
+  const out: boolean[] = [];
+  let creates = false;
+  for (const line of lines) {
+    if (LIST_ITEM.test(line)) out.push(creates);
+    else {
+      out.push(false);
+      if (line.trim() !== '' && !/^\s/.test(line)) {
+        const sentence = line.slice(line.search(/[^.!?;]*$/));
+        creates = /:\s*$/.test(line) && TO_CREATE.test(sentence);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Whether a code span is a path to create: "Create `scripts/deploy.sh`". Only its sentence before
  * it on the same line counts, from the last `.`, `!`, `?` or `;` followed by whitespace (or right
- * before the span). Spans must come in order; each line is scanned once, however many spans it
- * holds (spec §3: readers are linear).
+ * before the span); with no sentence break before it on a list item, the list's lead-in counts
+ * too (`createdLists`). Spans must come in order; each line is scanned once, however many spans
+ * it holds (spec §3: readers are linear).
  */
 function creationReader(text: string): (span: CodeSpan) => boolean {
   const lines = text.split(/\r?\n/);
+  let lists: boolean[] | undefined;
   let current = -1;
   let line = '';
   let boundaries: number[] = [];
@@ -233,7 +265,8 @@ function creationReader(text: string): (span: CodeSpan) => boolean {
     while (b < boundaries.length && boundaries[b]! + 1 < at) boundary = boundaries[b++]!;
     while (v < verbs.length && verbs[v]!.end <= at) verb = verbs[v++]!.start;
     if (/[.!?;]/.test(line[at - 1] ?? '')) return false; // the sentence before it is empty
-    return verb > boundary;
+    if (verb > boundary) return true;
+    return boundary === -1 && (lists ??= createdLists(lines))[span.line - 1] === true;
   };
 }
 

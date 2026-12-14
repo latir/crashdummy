@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import type { AgentFile } from './report.js';
 
 /** Per run (its `files` array): the root it was computed for and its groups. */
@@ -40,4 +40,36 @@ export function aliasesOf(
   }
   cache.set(files, { root, groups });
   return groups;
+}
+
+/**
+ * A resolver from a root-relative path to its real path, root-relative with forward slashes:
+ * what the file system reaches through every symlink on the way (spec §3). A path that does not
+ * exist resolves through its longest existing prefix, so a missing file under a symlinked folder
+ * still gets the real folder. A path whose real path leaves the root, or that cannot be resolved,
+ * maps to itself. Each resolver caches its answers: make one per run.
+ */
+export function realPaths(root: string): (path: string) => string {
+  const cache = new Map<string, string>();
+  let realRoot: string | undefined;
+  const resolve = (path: string): string => {
+    let out = cache.get(path);
+    if (out !== undefined) return out;
+    out = path;
+    try {
+      realRoot ??= realpathSync(root);
+      const rel = relative(realRoot, realpathSync(join(root, path)));
+      if (!rel.startsWith('..') && !isAbsolute(rel)) out = rel.split(sep).join('/');
+    } catch {
+      // Missing: resolve the parent and keep the name.
+      const at = path.lastIndexOf('/');
+      if (at > 0) {
+        const parent = resolve(path.slice(0, at));
+        out = `${parent}${parent === '' ? '' : '/'}${path.slice(at + 1)}`;
+      }
+    }
+    cache.set(path, out);
+    return out;
+  };
+  return resolve;
 }

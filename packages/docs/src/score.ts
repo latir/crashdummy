@@ -19,8 +19,9 @@ export function scoreOf(alwaysLoadedTokens: number, deadTokens: number): number 
  * path that is not loaded whole (a conditional rule file, or a skill whose description alone is
  * always loaded, that the root `CLAUDE.md` symlinks to) has its lines counted on the first alias
  * by path whose whole file is always loaded, where the duplicate check found them loaded; failing
- * that, on its own path if it has always-loaded text, else on the first alias that has some.
- * Merged with that entry's own lines, so nothing counts twice.
+ * that, on the first alias that has always-loaded text. Every path of one real file lands on the
+ * same entry and is merged with its own lines, so nothing counts twice (the totals count each
+ * real file once too, `totalsOf`).
  */
 export function totalDeadTokens(
   files: readonly AgentFile[],
@@ -40,15 +41,16 @@ export function totalDeadTokens(
     return always != null && always[1] > always[0];
   };
   const target = (path: string) => {
-    const own = byPath.get(path);
-    if (!own || own.load === 'always') return path;
-    const group = aliases.get(path) ?? [];
+    if (!byPath.has(path)) return path;
+    const group = aliases.get(path) ?? [path];
     // A whole-file always-loaded alias first: a skill's own always-loaded text is only its
     // description, which would drop the dead body lines that `CLAUDE.md` loads through it.
-    const whole = group.find((p) => byPath.get(p)?.load === 'always');
-    if (whole !== undefined) return whole;
-    if (hasAlways(own)) return path;
-    return group.find((p) => hasAlways(byPath.get(p))) ?? path;
+    // Every path of one real file lands on the same entry, so its dead lines count once.
+    return (
+      group.find((p) => byPath.get(p)?.load === 'always') ??
+      group.find((p) => hasAlways(byPath.get(p))) ??
+      path
+    );
   };
   const ranges = new Map<string, (readonly [number, number])[]>();
   for (const f of findings) {

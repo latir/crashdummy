@@ -6,6 +6,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { realPaths } from '../aliases.js';
 import { ALWAYS_SKIP_DIRS, SKIP_SUFFIX, runGit } from '../discover.js';
 import type { CheckContext } from './context.js';
 
@@ -24,8 +25,13 @@ export interface Repo {
   paths(): readonly string[];
   /** Root-relative paths of every `package.json`, sorted. */
   packageJsons(): readonly string[];
-  /** The subset of `paths` git ignores; empty without git or outside a repository. */
+  /**
+   * The subset of `paths` git ignores; empty without git or outside a repository. Asked by real
+   * path: git refuses a path beyond a symlink, and lists the link, never what is behind it.
+   */
   ignored(paths: readonly string[]): ReadonlySet<string>;
+  /** A root-relative path's real path, root-relative (`realPaths`, spec §3). */
+  real(path: string): string;
 }
 
 const cache = new WeakMap<CheckContext, Repo>();
@@ -38,6 +44,7 @@ export function repoOf(ctx: CheckContext): Repo {
 }
 
 function createRepo(root: string): Repo {
+  const real = realPaths(root);
   let all: { paths: string[]; packages: string[] } | null = null;
   const index = () => {
     if (all) return all;
@@ -98,9 +105,20 @@ function createRepo(root: string): Repo {
     packageJsons: () => index().packages,
     ignored: (paths) => {
       if (paths.length === 0) return new Set();
+      const byReal = new Map<string, string[]>();
+      for (const path of paths) {
+        const r = real(path);
+        byReal.set(r, [...(byReal.get(r) ?? []), path]);
+      }
       // Exit 1 (nothing ignored) and 128 (no repository) both read as "nothing ignored".
-      const out = runGit(['check-ignore', '--', ...paths], root);
-      return new Set((out ?? '').split('\n').filter((p) => p !== ''));
+      const out = runGit(['check-ignore', '--', ...byReal.keys()], root);
+      return new Set(
+        (out ?? '')
+          .split('\n')
+          .filter((p) => p !== '')
+          .flatMap((p) => byReal.get(p) ?? []),
+      );
     },
+    real,
   };
 }
