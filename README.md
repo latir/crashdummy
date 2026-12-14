@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/crashdummy-mark-dark.svg">
+    <img src="assets/crashdummy-mark.svg" alt="crashdummy logo: a waving crash test dummy" width="160">
+  </picture>
+</p>
+
 # crashdummy
 
 **Crashes your code on purpose and checks whether your tests notice.**
