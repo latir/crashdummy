@@ -247,19 +247,19 @@
       }
     },
     "integrity/matcher-weakened": {
-      "fired": 10,
-      "labelled": 10,
+      "fired": 6,
+      "labelled": 6,
       "truePositives": 0,
       "precision": 0,
       "precisionInterval": {
         "low": 0,
-        "high": 0.2775401687666166
+        "high": 0.3903430336530645
       },
       "randomSet": {
         "problems": 0,
         "caught": 0,
         "recall": null,
-        "falsePositives": 1,
+        "falsePositives": 0,
         "tests": 459
       },
       "agreement": {
@@ -378,17 +378,17 @@
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
-      "findings": 13,
-      "decided": 12,
+      "findings": 11,
+      "decided": 10,
       "truePositives": 3,
       "disputed": 1,
-      "decoys": 13,
-      "decoysDecided": 13,
+      "decoys": 15,
+      "decoysDecided": 15,
       "decoyProblems": 0,
-      "precision": 0.25,
+      "precision": 0.3,
       "precisionInterval": {
-        "low": 0.08894003962896138,
-        "high": 0.53231033912066
+        "low": 0.10778928748621183,
+        "high": 0.6032267800204347
       },
       "decoyRate": 0
     },
@@ -445,12 +445,12 @@
       "precision": null
     },
     "integrity/assertions-dropped": {
-      "labelled": 29,
+      "labelled": 27,
       "truePositives": 3,
-      "precision": 0.10344827586206896
+      "precision": 0.1111111111111111
     },
     "integrity/matcher-weakened": {
-      "labelled": 10,
+      "labelled": 6,
       "truePositives": 0,
       "precision": 0
     },

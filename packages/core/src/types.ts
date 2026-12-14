@@ -83,6 +83,12 @@ export interface MatcherUse {
   negated: boolean;
   subjectIsMock: boolean;
   /**
+   * What is being checked, as written (`result.status`, `list.length`), trimmed to 80 characters.
+   * Two assertions are only compared, and a dropped one only counts as moved, when this matches.
+   * Missing for a matcher with no subject, and in summaries from before it was stored.
+   */
+  subject?: string;
+  /**
    * Where the matcher sits in the lattice once its argument is known (`toHaveText('x')` and
    * `toHaveText(/x/)` differ), so changes can be compared without resolving it again. Missing for
    * matchers the lattice does not know.
