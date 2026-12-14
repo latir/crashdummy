@@ -1,4 +1,4 @@
-# crashdummy-docs
+# @crashdummy/docs
 
 Audits agent-facing text (`AGENTS.md`, `CLAUDE.md`, cursor and windsurf rules, Copilot instructions, skills) and reports what is stale, duplicated or costing context. It only reports: it never edits or deletes anything.
 
