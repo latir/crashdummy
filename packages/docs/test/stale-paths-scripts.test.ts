@@ -742,6 +742,20 @@ describe('files behind a symlinked folder (CD-36)', () => {
     ]);
   });
 
+  // Copilot round 1 on PR #43: the directory next to the link is not a base.
+  test('a path that exists only next to the link, not from the real path, is stale', async () => {
+    const r = await report(
+      linked({
+        'skills/lint/SKILL.md': SKILL + 'See [x](../../x.md) and [n](../../../notes.md).\n',
+        '.claude/x.md': '# x',
+        'notes.md': '# n',
+      }),
+    );
+    expect(r.findings.map((f) => `${f.rule} ${f.file}:${f.line} ${f.ref}`)).toEqual([
+      'stale/missing-path .claude/skills/lint/SKILL.md:5 ../../x.md',
+    ]);
+  });
+
   test('scripts are checked against the package.json above the real path too', async () => {
     const r = await report(
       linked({
@@ -803,6 +817,35 @@ describe('paths to create: regenerated, written, and lists under a creating lead
       'AGENTS.md:11 .cursor/d.json',
       'AGENTS.md:15 .cursor/e.json',
     ]);
+  });
+
+  // Copilot round 1 on PR #43: `1.` is a list marker, not a sentence break.
+  test('a numbered item under a creating lead-in is a path to create', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Files are written here:\n\n1. `src/new.ts`\n2) `src/two.ts`\n',
+          'src/a.ts': '',
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([]);
+  });
+
+  test('a long lead-in line is read in linear time', { timeout: GROWTH_TIMEOUT }, async () => {
+    const text = (n: number) =>
+      [
+        `${'files are written here '.repeat(n / 20)}written:`,
+        '- `src/x.ts`',
+        `${'a'.repeat(n)}.`,
+      ].join('\n');
+    expect(await refs({ 'AGENTS.md': text(500), 'src/a.ts': '' }, 'stale/missing-path')).toEqual(
+      [],
+    );
+    await expectLinearAsync(async (n) => {
+      const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+      return () => report(dir);
+    }, 2_000);
   });
 
   test(

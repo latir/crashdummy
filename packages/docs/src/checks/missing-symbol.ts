@@ -247,15 +247,11 @@ export function nearMiss(name: string, exported: string): number | undefined {
 }
 
 /**
- * `path` from the agent file `from`, then from its real directory (`realFrom`: a file reached
+ * `path` from the agent file's real directory (`realFrom`: its own path unless it is reached
  * through a symlinked folder, spec §3), then from the root; root-relative, none outside.
  */
-function resolvePaths(from: string, realFrom: string, path: string): string[] {
-  return [
-    posix.join(posix.dirname(from), path),
-    posix.join(posix.dirname(realFrom), path),
-    posix.normalize(path),
-  ].filter(
+function resolvePaths(realFrom: string, path: string): string[] {
+  return [posix.join(posix.dirname(realFrom), path), posix.normalize(path)].filter(
     (p, i, all) =>
       p !== '..' && !p.startsWith('../') && !posix.isAbsolute(p) && all.indexOf(p) === i,
   );
@@ -322,7 +318,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
       // Each path as written: the first resolution that is a file inside the root decides.
       const tied: { path: string; names: Set<string> | typeof UNKNOWN }[] = [];
       for (const p of o.paths) {
-        for (const r of resolvePaths(o.file.path, real(o.file.path), p)) {
+        for (const r of resolvePaths(real(o.file.path), p)) {
           const names = tiedFile(r);
           if (names === undefined) continue;
           tied.push({ path: r, names });

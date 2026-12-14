@@ -185,15 +185,16 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   /**
    * A relative reference from `from`, root-relative, or null when outside the root. A file
    * reached through a symlinked directory resolves it from its real path, as the file system
-   * does (`../../docs/x.md` from a linked skill); the path next to the link wins when it is the
-   * same real file (`references/a.md`), so the skill's own files keep their skill path.
+   * does (`../../docs/x.md` from a linked skill), null included when that leaves the root. The
+   * path next to the link is used only when it is the same real file (`references/a.md`), so the
+   * skill's own files keep their skill path.
    */
   const resolveRef = (from: string, target: string): string | null => {
-    const lexical = resolveRelative(from, target);
     const realFrom = real(from);
-    if (realFrom === from) return lexical;
+    if (realFrom === from) return resolveRelative(from, target);
     const physical = resolveRelative(realFrom, target);
-    if (physical === null || physical === lexical || !isFile(physical)) return lexical;
+    if (physical === null) return null;
+    const lexical = resolveRelative(from, target);
     if (lexical !== null && isFile(lexical) && real(lexical) === real(physical)) return lexical;
     return physical;
   };

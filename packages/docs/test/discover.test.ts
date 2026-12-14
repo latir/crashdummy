@@ -556,6 +556,18 @@ describe('symlinks (spec §3)', () => {
     });
   });
 
+  // Copilot round 1 on PR #43: the path next to the link must not stand in for a real-path
+  // resolution that leaves the root.
+  test('a link that leaves the root from the real path is not followed lexically', () => {
+    const dir = tree({
+      'notes.md': '# n',
+      'skills/lint/SKILL.md': fm('description: Lint.', '[n](../../../notes.md)'),
+    });
+    mkdirSync(join(dir, '.claude'));
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    expect(loads(dir)).toEqual({ '.claude/skills/lint/SKILL.md': 'on-demand' });
+  });
+
   test('imports from a file behind a symlinked directory resolve from its real path', () => {
     // `.claude/CLAUDE.md` is always loaded; by its real path it is a nested, conditional
     // CLAUDE.md. Resolved from `.claude/`, `../../docs/a.md` would leave the root.

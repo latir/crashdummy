@@ -15,7 +15,12 @@ Neither copy is dead text: Cursor reads the rule and Claude Code reads `CLAUDE.m
     { "path": "CLAUDE.md", "load": "always" }
   ],
   "findings": [
-    { "rule": "duplicate/section", "file": ".cursor/rules/testing.mdc", "line": 6, "text": "## Testing" },
+    {
+      "rule": "duplicate/section",
+      "file": ".cursor/rules/testing.mdc",
+      "line": 6,
+      "text": "## Testing"
+    },
     { "rule": "duplicate/section", "file": "CLAUDE.md", "line": 3, "text": "## Testing" }
   ],
   "score": 100
