@@ -29,11 +29,11 @@
   },
   "integrity/assertions-dropped": {
     "default": "off",
-    "reason": "precision 10% is below 90%"
+    "reason": "precision 11% is below 90%"
   },
   "integrity/matcher-weakened": {
     "default": "off",
-    "reason": "only 10 labelled findings, need 20"
+    "reason": "only 6 labelled findings, need 20"
   },
   "integrity/modifier-added": {
     "default": "off",
