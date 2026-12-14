@@ -13,7 +13,7 @@ This spec covers v0: Linear CD-28 to CD-34, plus CD-26 as far as CD-31 needs it.
 crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
 ```
 
-- **Names (CD-25).** The command is `crashdummy-docs`; the npm package is `@crashdummy/docs`. The unscoped name `crashdummy-docs` is reserved on npm as a placeholder that will later wrap `@crashdummy/docs`. The package stays private until a release is approved.
+- **Names (CD-25).** The command is `crashdummy-docs`; the npm package is `@crashdummy/docs`. The unscoped name `crashdummy-docs` is to be published as a placeholder that later wraps `@crashdummy/docs`. The package stays private until a release is approved.
 - `path` defaults to the current directory. It is the **report root**: every path in the report is relative to it, with forward slashes.
 - **Exit codes:** 0 whenever a report is printed, with or without findings. 3 on a tool error (unknown flag or format, path is not a directory, unreadable file that stops the run). There is no failing exit for findings in v0 ([ADR 0001](adr/0001-report-only.md)).
 - **No configuration in v0.** The harness registry is data in the package. If config arrives later it is plain JSON (`"crashdummyDocs"` in `package.json` or `.crashdummy/docs.json`).
@@ -290,7 +290,7 @@ Same conventions as crashdummy:
 - **Never writes.** No file is created, changed or deleted under the report root or anywhere else ([ADR 0001](adr/0001-report-only.md)).
 - **No network, no LLM.**
 - **Speed:** under 300 ms on the bench cases (`bench/docs.mjs`: a repo with 10 agent files, and this repo), including Node startup, built bundle.
-  - **Measured (CD-34).** About 100 ms on each bench case. Large repos are a known limit outside the budget: the large dogfood monorepos (8,500 to 50,000 files) take 0.4 to 2.5 s, where walking the tree and reading every JS/TS file for `stale/missing-symbol` dominate. Their timings are tracked, and the gap investigated, in [CD-35](https://linear.app/latir/issue/CD-35/large-repos-track-benchmarks-and-investigate-the-speed-gap) ([dogfood-results.md](dogfood-results.md#speed)).
+  - **Measured (CD-34).** About 100 ms on each bench case. Large repos are a known limit outside the budget: the large dogfood monorepos (8,500 to 50,000 files) take 0.4 to 2.5 s, where walking the tree and reading every JS/TS file for `stale/missing-symbol` dominate. Their timings are tracked, and the gap investigated, in CD-35 ([dogfood-results.md](dogfood-results.md#speed)).
 - **Dependencies:** at most 5 production dependencies (CI `check:deps`). `oxc-parser` is the first, added with CD-26/CD-31.
 - **Separation:** no dependency on the crashdummy tests product ([ADR 0004](adr/0004-separate-product-shared-core.md)).
 

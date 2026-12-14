@@ -44,6 +44,10 @@ A crash test dummy is crashed on purpose to see whether the safety systems work.
 
 See the full design in [docs/technical-plan.md](docs/technical-plan.md).
 
+## crashdummy docs
+
+This repo also holds **crashdummy docs** (`@crashdummy/docs`, command `crashdummy-docs`), a separate tool for the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude, Cursor and Windsurf rules, skills and Copilot instructions. It reports stale references, duplicated rules and what each file costs in context, as a score out of 100. It only reports, never edits. See [packages/docs/README.md](packages/docs/README.md).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Adding support for a matcher is a small, data-only change, and you can add your own matchers in config without waiting for a release: see [docs/matchers.md](docs/matchers.md).
