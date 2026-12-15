@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import { readFrontmatter, type Frontmatter } from './frontmatter.js';
 import { findImports, findMarkdownLinks } from './references.js';
+import { realPaths } from './aliases.js';
 import { REGISTRY, applyEntry, entryClaims, entryMatches, type RegistryEntry } from './registry.js';
 import { moreExpensive, type AgentFile, type LoadType } from './report.js';
 import { estimateTokens } from './tokens.js';
@@ -77,39 +78,83 @@ function gitIgnored(root: string, git: GitRunner): ReadonlySet<string> {
   return new Set(out.split('\0').filter((p) => p !== '' && p !== './'));
 }
 
-/** Every file under `root` that discovery may consider, relative to it, sorted. */
+/**
+ * Every file under `root` that discovery may consider, relative to it, sorted per directory.
+ *
+ * Symlinks (spec §3): a symlinked file or directory is followed when its real path is inside the
+ * root, and its files keep the path through the link (`.claude/skills/x/SKILL.md`). A symlinked
+ * directory is not followed into a loop (its real path holds a directory being walked), into
+ * `.git` or `node_modules`, or when git ignores the link or its real path. git lists a symlink
+ * as one entry, never its target's contents, so ignored paths are looked up by real path.
+ */
 export function walk(root: string, options: DiscoverOptions = {}): string[] {
   const ignored = gitIgnored(root, options.git ?? runGit);
   const realRoot = realpathSync(root);
   const files: string[] = [];
-  const visit = (rel: string, inHarnessDir: boolean) => {
+  /** Whether git ignores the real root-relative path `real` or a directory above it. */
+  const ignoredReal = (real: string, dir: boolean): boolean => {
+    if (ignored.has(dir ? `${real}/` : real)) return true;
+    for (let at = real.indexOf('/'); at !== -1; at = real.indexOf('/', at + 1)) {
+      if (ignored.has(real.slice(0, at + 1))) return true;
+    }
+    return false;
+  };
+  /**
+   * Real directories (root-relative) that a followed symlink was entered from, outermost first.
+   * Every directory being walked is one of them, below one of them, or below the current one,
+   * so a link whose target holds any of them, or the current directory, would loop.
+   */
+  const followedFrom: string[] = [];
+  const holds = (target: string, dir: string) => dir === target || dir.startsWith(`${target}/`);
+  /** `rel`: the path walked; `real`: its real path, root-relative (what git sees). */
+  const visit = (rel: string, real: string, inHarnessDir: boolean) => {
     const entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
-      let isFile = entry.isFile();
+      const gitPath = real === '' ? entry.name : `${real}/${entry.name}`;
       if (entry.isSymbolicLink()) {
-        // Symlinked files are read when their real path is inside the root; symlinked
-        // directories are not followed (no loops, never out of the root).
+        // git lists a link as a file entry, whatever it points to.
+        if (ignored.has(gitPath) || ignored.has(`${gitPath}/`)) continue;
+        let target: string;
+        let stat;
         try {
-          const real = relative(realRoot, realpathSync(join(root, path)));
-          if (real === '' || real.startsWith('..') || isAbsolute(real)) continue;
-          isFile = statSync(join(root, path)).isFile();
+          target = relative(realRoot, realpathSync(join(root, path)));
+          stat = statSync(join(root, path));
         } catch {
           continue; // a broken link
+        }
+        if (target === '' || target.startsWith('..') || isAbsolute(target)) continue;
+        target = target.split(sep).join('/');
+        if (stat.isFile()) {
+          if (!entry.name.endsWith(SKIP_SUFFIX) && !ignoredReal(target, false)) files.push(path);
+          continue;
+        }
+        if (!stat.isDirectory()) continue;
+        const skipped =
+          ALWAYS_SKIP_DIRS.has(entry.name) ||
+          (!inHarnessDir && SKIP_DIRS.has(entry.name)) ||
+          target.split('/').some((s) => ALWAYS_SKIP_DIRS.has(s)) ||
+          holds(target, real) ||
+          followedFrom.some((dir) => holds(target, dir)) ||
+          ignoredReal(target, true);
+        if (!skipped) {
+          followedFrom.push(real);
+          visit(path, target, inHarnessDir || HARNESS_DIRS.has(entry.name));
+          followedFrom.pop();
         }
       } else if (entry.isDirectory()) {
         const skipped =
           ALWAYS_SKIP_DIRS.has(entry.name) || (!inHarnessDir && SKIP_DIRS.has(entry.name));
-        if (!skipped && !ignored.has(`${path}/`)) {
-          visit(path, inHarnessDir || HARNESS_DIRS.has(entry.name));
+        if (!skipped && !ignored.has(`${gitPath}/`)) {
+          visit(path, gitPath, inHarnessDir || HARNESS_DIRS.has(entry.name));
         }
-        continue;
+      } else if (entry.isFile() && !entry.name.endsWith(SKIP_SUFFIX) && !ignored.has(gitPath)) {
+        files.push(path);
       }
-      if (isFile && !entry.name.endsWith(SKIP_SUFFIX) && !ignored.has(path)) files.push(path);
     }
   };
-  visit('', false);
+  visit('', '', false);
   return files;
 }
 
@@ -136,6 +181,23 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   const files = options.paths ?? walk(root, options);
   const known = new Set(files);
   const isFile = (path: string) => known.has(path);
+  const real = realPaths(root);
+  /**
+   * A relative reference from `from`, root-relative, or null when outside the root. A file
+   * reached through a symlinked directory resolves it from its real path, as the file system
+   * does (`../../docs/x.md` from a linked skill), null included when that leaves the root. The
+   * path next to the link is used only when it is the same real file (`references/a.md`), so the
+   * skill's own files keep their skill path.
+   */
+  const resolveRef = (from: string, target: string): string | null => {
+    const realFrom = real(from);
+    if (realFrom === from) return resolveRelative(from, target);
+    const physical = resolveRelative(realFrom, target);
+    if (physical === null) return null;
+    const lexical = resolveRelative(from, target);
+    if (lexical !== null && isFile(lexical) && real(lexical) === real(physical)) return lexical;
+    return physical;
+  };
 
   const texts = new Map<string, string>();
   const text = (path: string): string => {
@@ -192,7 +254,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
     if (isText(text(from))) {
       for (const candidates of findImports(text(from))) {
         const target = candidates
-          .map((c) => resolveImport(root, from, c))
+          .map((c) => resolveImport(root, from, c, resolveRef))
           .find((p): p is string => p !== null && isFile(p));
         if (target !== undefined && !out.includes(target)) out.push(target);
       }
@@ -238,7 +300,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   })).filter((l) => (isMarkdownLike(l.path) || imported.has(l.path)) && isText(text(l.path)));
   for (const { path, harnesses, provisional } of linkers) {
     for (const link of findMarkdownLinks(text(path))) {
-      const target = resolveRelative(path, link);
+      const target = resolveRef(path, link);
       if (target !== null && target !== path && isFile(target)) {
         merge(target, 'on-demand', harnesses, provisional);
       }
@@ -269,12 +331,17 @@ function resolveRelative(from: string, target: string): string | null {
 }
 
 /** An `@path` import as a root-relative path, or null (home paths, outside the root). */
-function resolveImport(root: string, from: string, target: string): string | null {
+function resolveImport(
+  root: string,
+  from: string,
+  target: string,
+  resolveRef: (from: string, target: string) => string | null,
+): string | null {
   if (target.startsWith('~')) return null;
   if (isAbsolute(target)) {
     const rel = relative(root, target);
     if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) return null;
     return rel.split(sep).join('/');
   }
-  return resolveRelative(from, target);
+  return resolveRef(from, target);
 }

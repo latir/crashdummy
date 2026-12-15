@@ -194,16 +194,21 @@ export const missingScript: Check = (ctx: CheckContext) => {
   };
   const hasScript = (p: PackageJson, name: string) => Object.hasOwn(p.scripts, name);
 
-  /** The nearest `package.json` above `file` and the root one, deduplicated. */
+  /**
+   * The nearest `package.json` above `file`, above its real path (a file reached through a
+   * symlinked folder, spec §3), and the root one, deduplicated.
+   */
   const checkedFor = (file: string): string[] => {
     const out: string[] = [];
-    for (let dir = posix.dirname(file); ; dir = posix.dirname(dir)) {
-      const path = dir === '.' ? 'package.json' : `${dir}/package.json`;
-      if (existsSync(join(ctx.root, path))) {
-        out.push(path);
-        break;
+    for (const from of new Set([file, repo.real(file)])) {
+      for (let dir = posix.dirname(from); ; dir = posix.dirname(dir)) {
+        const path = dir === '.' ? 'package.json' : `${dir}/package.json`;
+        if (existsSync(join(ctx.root, path))) {
+          if (!out.includes(path)) out.push(path);
+          break;
+        }
+        if (dir === '.') break;
       }
-      if (dir === '.') break;
     }
     if (!out.includes('package.json') && existsSync(join(ctx.root, 'package.json'))) {
       out.push('package.json');

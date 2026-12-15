@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".claude/skills/lint/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 313,
+      "tokens": 79,
+      "descriptionTokens": 19,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/lint/references/checklist.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 117,
+      "tokens": 30
+    },
+    {
+      "path": "CLAUDE.md",
+      "harnesses": [
+        "claude-md"
+      ],
+      "load": "always",
+      "bytes": 112,
+      "tokens": 28
+    },
+    {
+      "path": "docs/style.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 73,
+      "tokens": 19
+    }
+  ],
+  "findings": [],
+  "score": 100,
+  "totals": {
+    "alwaysLoadedTokens": 47,
+    "conditionalTokens": 0,
+    "onDemandTokens": 109,
+    "deadTokens": 0
+  }
+}

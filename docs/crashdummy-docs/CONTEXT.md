@@ -22,6 +22,10 @@ _Avoid_: harness (a harness is one loading convention), product
 The data that says, per harness, which paths are agent files and how each is loaded.
 _Avoid_: config, globs
 
+**Alias**:
+One of several paths that reach the same real file through a symlink (`CLAUDE.md` → `AGENTS.md`, or a skill behind a symlinked `.claude/skills` folder). Aliases are one file: counted once in the totals, never duplicates of each other.
+_Avoid_: copy, duplicate
+
 **Supported subset**:
 The Markdown and YAML that crashdummy docs reads in agent files, listed exactly in the spec. Anything outside it is read as plain text or as absent, never as an error.
 _Avoid_: grammar, dialect, flavour

@@ -150,7 +150,7 @@ Large monorepos are a known limit. Walking the tree and reading every JS/TS file
 | twenty            | 43,706      | 1,536 ms |
 | mastra            | 23,301      | 2,585 ms |
 
-The 300 ms budget does not cover repos of this size yet.
+The 300 ms budget does not cover repos of this size yet. These times predate following symlinked skill folders: sentry-javascript and ai now audit 54 and 28 more skill files, and take about 1.7 times as long ([dogfood-results.md](../../docs/crashdummy-docs/dogfood-results.md#speed)).
 
 To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root. Extra paths are timed without the budget. Times depend on the machine: a run on a different machine for this README gave 77 ms and 69 ms for the two budget cases.
 
@@ -160,13 +160,13 @@ crashdummy docs was run on this repo and six open-source repos with agent files:
 
 | Rule                   | Findings | True positives |
 | ---------------------- | -------- | -------------- |
-| `stale/missing-path`   | 4        | 4              |
+| `stale/missing-path`   | 5        | 5              |
 | `stale/missing-script` | 0        | n/a            |
-| `stale/missing-symbol` | 0        | n/a            |
-| `duplicate/section`    | 72       | 72             |
-| **All**                | **76**   | **76**         |
+| `stale/missing-symbol` | 1        | 1              |
+| `duplicate/section`    | 74       | 74             |
+| **All**                | **80**   | **80**         |
 
-76 of 76 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks found nothing on these repos, so their precision on real repos is not yet shown.
+80 of 80 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script check found nothing and the symbol check found one, so their precision on real repos is barely shown yet.
 
 ## What it checks
 
@@ -189,11 +189,12 @@ Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/00
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
 
+Symlinks are followed when their real path stays inside the report root, so a `.claude/skills` folder that links to `skills/` or `.agents/skills/` is counted. A link out of the root, or one that would loop, is not followed. Relative links in a file behind a symlinked folder resolve from its real path. A file reached through several paths (`CLAUDE.md` → `AGENTS.md`) is listed under each path but counted once in the totals.
+
 Only always-loaded text moves the score. Conditional and on-demand tokens are reported next to it.
 
 ## Limitations
 
-- **Symlinked skill folders are not followed.** If `.claude/skills` is a symlink, those skills are not seen, so always-loaded tokens are understated. This is a known limit.
 - **Cursor `mdc:` links are not followed.** A rule like `[repo.md](mdc:ai/references/repo.md)` reads as a URL, so the linked file is neither counted nor checked. This is not yet supported.
 - **Cursor and Windsurf entries are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.

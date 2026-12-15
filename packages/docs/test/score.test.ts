@@ -327,6 +327,40 @@ Keep each test small and name it after the behaviour it checks.
     );
   });
 
+  // CD-36: each real file counts once in the totals, however many paths reach it.
+  test('CLAUDE.md symlinked to AGENTS.md counts once; its dead lines count once', async () => {
+    const text = '# Rules\n\nSee `src/gone.ts` for the loader.\n';
+    const dir = tree({ 'AGENTS.md': text, 'src/a.ts': '' }, { 'CLAUDE.md': 'AGENTS.md' });
+    const r = await jsonReport(dir);
+    expect(r.files.map((f) => [f.path, f.load])).toEqual([
+      ['AGENTS.md', 'always'],
+      ['CLAUDE.md', 'always'],
+    ]);
+    expect(r.totals.alwaysLoadedTokens).toBe(estimateTokens(text));
+    expect(r.findings.map((f) => f.file)).toEqual(['AGENTS.md', 'CLAUDE.md']);
+    expect(r.totals.deadTokens).toBe(r.findings[0]!.deadTokens);
+    expect(r.score).toBe(scoreOf(estimateTokens(text), r.findings[0]!.deadTokens!));
+  });
+
+  test('two symlinked skill folders reaching one skill count its description once', async () => {
+    const skill = '---\ndescription: Lint the repo before a commit.\n---\n\nRun the linter.\n';
+    const dir = tree({ 'skills/lint/SKILL.md': skill, 'a/.claude/x': '', '.claude/x': '' }, {});
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    symlinkSync('../../skills', join(dir, 'a/.claude/skills'));
+    const r = await jsonReport(dir);
+    expect(r.files.map((f) => [f.path, f.descriptionLoad])).toEqual([
+      ['.claude/skills/lint/SKILL.md', 'always'],
+      ['a/.claude/skills/lint/SKILL.md', 'conditional'],
+    ]);
+    const description = r.files[0]!.descriptionTokens!;
+    expect(r.totals).toEqual({
+      alwaysLoadedTokens: description,
+      conditionalTokens: 0,
+      onDemandTokens: estimateTokens(skill) - description,
+      deadTokens: 0,
+    });
+  });
+
   test('the same lines through two paths count once', () => {
     const text = 'x\ny `a/b`\n';
     const files = [

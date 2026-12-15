@@ -6,6 +6,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -14,6 +15,8 @@ import { afterAll } from 'vitest';
 
 export const FIXTURES = fileURLToPath(new URL('../fixtures', import.meta.url));
 export const SUFFIX = '.fixture';
+/** A committed `x.symlink.fixture` holds a link target: `materialize` makes `x` a symlink to it. */
+export const SYMLINK_SUFFIX = `.symlink${SUFFIX}`;
 
 /** Load types from the spec (docs/crashdummy-docs/spec.md §4). */
 export type FixtureLoad = 'always' | 'conditional' | 'on-demand';
@@ -42,14 +45,18 @@ export function fixtureNames(): string[] {
     .sort();
 }
 
-/** Every file under `dir`, relative to it, with forward slashes. */
+/**
+ * Every file under `dir`, relative to it, with forward slashes. Symlinked directories are
+ * followed (fixtures hold no loops), so files behind them are listed by their linked path too.
+ */
 export function listFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (d: string) => {
     for (const entry of readdirSync(d, { withFileTypes: true })) {
       const full = join(d, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else out.push(relative(dir, full).split('\\').join('/'));
+      if (entry.isDirectory() || (entry.isSymbolicLink() && statSync(full).isDirectory())) {
+        walk(full);
+      } else out.push(relative(dir, full).split('\\').join('/'));
     }
   };
   walk(dir);
@@ -64,7 +71,8 @@ afterAll(() => {
 /**
  * Copy a fixture to a temp directory with the `.fixture` suffix stripped, so the tool under
  * test sees real filenames while the committed files stay inert. `README.md` is not copied.
- * The directory is removed when the test file finishes.
+ * A `x.symlink.fixture` file becomes a symlink `x` to the target it holds, so no symlink is
+ * committed. The directory is removed when the test file finishes.
  */
 export function materialize(name: string): string {
   const dir = mkdtempSync(join(tmpdir(), `crashdummy-docs-${name}-`));
@@ -72,7 +80,11 @@ export function materialize(name: string): string {
   cpSync(join(FIXTURES, name), dir, { recursive: true });
   rmSync(join(dir, 'README.md'));
   for (const file of listFiles(dir)) {
-    if (file.endsWith(SUFFIX)) {
+    if (file.endsWith(SYMLINK_SUFFIX)) {
+      const target = readFileSync(join(dir, file), 'utf8').trim();
+      rmSync(join(dir, file));
+      symlinkSync(target, join(dir, file.slice(0, -SYMLINK_SUFFIX.length)));
+    } else if (file.endsWith(SUFFIX)) {
       renameSync(join(dir, file), join(dir, file.slice(0, -SUFFIX.length)));
     }
   }

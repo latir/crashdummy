@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
@@ -714,4 +714,177 @@ describe('review fixes, round 2', () => {
       'AGENTS.md:3 src/h.ts',
     ]);
   });
+});
+
+describe('files behind a symlinked folder (CD-36)', () => {
+  const SKILL = '---\ndescription: Lint.\n---\n\n';
+
+  /** A repo whose `.claude/skills` is a symlink to `skills/`. */
+  function linked(files: Record<string, string>): string {
+    const dir = repo(files);
+    mkdirSync(join(dir, '.claude'), { recursive: true });
+    symlinkSync('../skills', join(dir, '.claude/skills'));
+    return dir;
+  }
+
+  test('relative paths resolve from the real path too: no false finding, real misses stay', async () => {
+    const r = await report(
+      linked({
+        'skills/lint/SKILL.md':
+          SKILL +
+          'See [g](../../docs/guide.md), `../../docs/guide.md` and [m](../../docs/gone.md).\n',
+        'skills/lint/references/a.md': 'Back to [guide](../../../docs/guide.md).\n',
+        'docs/guide.md': '# g',
+      }),
+    );
+    expect(r.findings.map((f) => `${f.rule} ${f.file}:${f.line} ${f.ref}`)).toEqual([
+      'stale/missing-path .claude/skills/lint/SKILL.md:5 ../../docs/gone.md',
+    ]);
+  });
+
+  // Copilot round 1 on PR #43: the directory next to the link is not a base.
+  test('a path that exists only next to the link, not from the real path, is stale', async () => {
+    const r = await report(
+      linked({
+        'skills/lint/SKILL.md': SKILL + 'See [x](../../x.md) and [n](../../../notes.md).\n',
+        '.claude/x.md': '# x',
+        'notes.md': '# n',
+      }),
+    );
+    expect(r.findings.map((f) => `${f.rule} ${f.file}:${f.line} ${f.ref}`)).toEqual([
+      'stale/missing-path .claude/skills/lint/SKILL.md:5 ../../x.md',
+    ]);
+  });
+
+  test('scripts are checked against the package.json above the real path too', async () => {
+    const r = await report(
+      linked({
+        'skills/package.json': JSON.stringify({ scripts: { lint: 'eslint .' } }),
+        'skills/lint/SKILL.md': SKILL + 'Run `pnpm run lint`, then `pnpm run gone`.\n',
+        'package.json': JSON.stringify({ scripts: { test: 'vitest' } }),
+      }),
+    );
+    expect(r.findings.map((f) => `${f.rule} ${f.ref}`)).toEqual([
+      'stale/missing-script pnpm run gone',
+    ]);
+  });
+
+  test('gitignore is asked by real path: git refuses a path beyond a symlink', async () => {
+    const dir = linked({
+      'skills/lint/SKILL.md': SKILL + 'Local `references/local.md`; gone `references/old.md`.\n',
+      'skills/lint/references/a.md': '# a',
+      '.gitignore': 'skills/lint/references/local.md\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.map((f) => f.ref)).toEqual(['references/old.md']);
+  });
+});
+
+describe('paths to create: regenerated, written, and lists under a creating lead-in', () => {
+  test('a list under "… are written per agent:" names paths to create', async () => {
+    expect(
+      await refs(
+        {
+          '.cursor/a.md': '',
+          'AGENTS.md': [
+            '1. Regenerate `.agents/.gitignore`.',
+            '',
+            'Configs are written per agent:',
+            '',
+            '- Cursor: `.cursor/mcp.json` (JSON)',
+            '  continued: `.cursor/b.json`',
+            '- Done. See `.cursor/c.json`.',
+            '',
+            'Files we keep:',
+            '',
+            '- `.cursor/d.json`',
+            '',
+            'Configs are written per agent:',
+            'Read on.',
+            '- `.cursor/e.json`',
+          ].join('\n'),
+          '.agents/x': '',
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([
+      'AGENTS.md:6 .cursor/b.json',
+      'AGENTS.md:7 .cursor/c.json',
+      'AGENTS.md:11 .cursor/d.json',
+      'AGENTS.md:15 .cursor/e.json',
+    ]);
+  });
+
+  // Copilot round 1 on PR #43: `1.` is a list marker, not a sentence break.
+  test('a numbered item under a creating lead-in is a path to create', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Files are written here:\n\n1. `src/new.ts`\n2) `src/two.ts`\n',
+          'src/a.ts': '',
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([]);
+  });
+
+  // Copilot round 2 on PR #43: a period inside a name is not a sentence break.
+  test('a period inside a name in the lead-in keeps its creation verb', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Create the following files for Node.js:\n\n- `src/new.ts`\n',
+          'src/a.ts': '',
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([]);
+  });
+
+  test('a real sentence break in the lead-in still drops an earlier verb', async () => {
+    const found = await refs(
+      {
+        'AGENTS.md': 'Create nothing here. Read these:\n\n- `src/new.ts`\n',
+        'src/a.ts': '',
+      },
+      'stale/missing-path',
+    );
+    expect(found).toHaveLength(1);
+  });
+
+  test('a long lead-in line is read in linear time', { timeout: GROWTH_TIMEOUT }, async () => {
+    const text = (n: number) =>
+      [
+        `${'files are written here '.repeat(n / 20)}written:`,
+        '- `src/x.ts`',
+        `${'a'.repeat(n)}.`,
+      ].join('\n');
+    expect(await refs({ 'AGENTS.md': text(500), 'src/a.ts': '' }, 'stale/missing-path')).toEqual(
+      [],
+    );
+    await expectLinearAsync(async (n) => {
+      const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+      return () => report(dir);
+    }, 2_000);
+  });
+
+  test(
+    'the lead-in scan is linear in the number of list items',
+    { timeout: GROWTH_TIMEOUT },
+    async () => {
+      const text = (n: number) =>
+        [
+          'Files are written here:',
+          ...Array.from({ length: n }, (_, i) => `- \`src/x${i}.ts\``),
+        ].join('\n');
+      await expectLinearAsync(async (n) => {
+        const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+        return () => report(dir);
+      }, 2_000);
+    },
+  );
 });
