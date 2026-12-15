@@ -21,6 +21,7 @@ import {
   pairByBody,
   pairById,
   pairByName,
+  pairByPosition,
   toMatching,
   type Matching,
   type Pool,
@@ -221,6 +222,7 @@ export function checkIntegrity(
     );
   }
   for (const pool of pools) pairByName(pool, options.nameThreshold ?? DEFAULT_NAME_THRESHOLD);
+  for (const pool of pools) pairByPosition(pool);
   for (const p of prepared) p.matching = toMatching(p.pool);
 
   const knownRules = new Set(rules.map((r) => r.id));
@@ -246,7 +248,8 @@ export function checkIntegrity(
       file: p.file,
       before: p.before,
       after: p.after,
-      pairs: p.pool.pairs,
+      // a match by place is a guess: it keeps a test from counting as removed, nothing more
+      pairs: p.pool.pairs.filter((x) => x.via !== 'position'),
       removed: p.pool.removed,
       added: p.pool.added,
       lattice,
