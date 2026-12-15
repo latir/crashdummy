@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latir/crashdummy/main/assets/crashdummy-docs-mark-dark.svg">
+    <img src="https://raw.githubusercontent.com/latir/crashdummy/main/assets/crashdummy-docs-mark.svg" alt="crashdummy docs logo: a crash test dummy holding a page with one line struck out" width="160">
+  </picture>
+</p>
+
 # @crashdummy/docs
 
 **Finds the stale, duplicated and costly text in your agent instruction files.**
