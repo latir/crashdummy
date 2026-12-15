@@ -832,6 +832,30 @@ describe('paths to create: regenerated, written, and lists under a creating lead
     ).toEqual([]);
   });
 
+  // Copilot round 2 on PR #43: a period inside a name is not a sentence break.
+  test('a period inside a name in the lead-in keeps its creation verb', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Create the following files for Node.js:\n\n- `src/new.ts`\n',
+          'src/a.ts': '',
+        },
+        'stale/missing-path',
+      ),
+    ).toEqual([]);
+  });
+
+  test('a real sentence break in the lead-in still drops an earlier verb', async () => {
+    const found = await refs(
+      {
+        'AGENTS.md': 'Create nothing here. Read these:\n\n- `src/new.ts`\n',
+        'src/a.ts': '',
+      },
+      'stale/missing-path',
+    );
+    expect(found).toHaveLength(1);
+  });
+
   test('a long lead-in line is read in linear time', { timeout: GROWTH_TIMEOUT }, async () => {
     const text = (n: number) =>
       [

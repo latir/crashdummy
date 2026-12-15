@@ -213,10 +213,13 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
 
 const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
 
-/** `line` after its last `.`, `!`, `?` or `;`: one backward scan, linear in its length. */
+/**
+ * `line` after its last `.`, `!`, `?` or `;` followed by whitespace, as `creationReader` counts
+ * a break, so `Node.js` or `a.ts` is not one. One backward scan, linear in its length.
+ */
 function lastSentence(line: string): string {
   let at = line.length;
-  while (at > 0 && !'.!?;'.includes(line[at - 1]!)) at--;
+  while (at > 0 && !('.!?;'.includes(line[at - 1]!) && /\s/.test(line[at] ?? ''))) at--;
   return line.slice(at);
 }
 
