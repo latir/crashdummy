@@ -422,6 +422,15 @@ describe('Cursor mdc: links (CD-37)', () => {
     expect(files[1]).toMatchObject({ harnesses: ['cursor-rules'], provisional: true });
   });
 
+  // Copilot round 1 on PR #44: spreading every target into `push` overflowed the call stack.
+  test('a rule with 200,000 mdc: links does not overflow the stack', () => {
+    const dir = tree({
+      '.cursor/rules/big.mdc': fm('alwaysApply: true', '[r](mdc:docs/r.md) '.repeat(200_000)),
+      'docs/r.md': 'Linked.',
+    });
+    expect(discover(dir, noGit).map((f) => f.path)).toEqual(['.cursor/rules/big.mdc', 'docs/r.md']);
+  });
+
   test('read from the root, never from the rule directory', () => {
     const dir = tree({
       '.cursor/rules/a.mdc': fm('alwaysApply: true', '[x](mdc:x.md)'),

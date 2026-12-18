@@ -29,7 +29,7 @@ export function proseLines(text: string, markSpans = false): string[] {
   let paragraph: string[] = [];
   const flush = () => {
     if (paragraph.length > 0)
-      out.push(...maskCodeSpans(paragraph.join('\n'), markSpans).split('\n'));
+      for (const l of maskCodeSpans(paragraph.join('\n'), markSpans).split('\n')) out.push(l);
     paragraph = [];
   };
   let fence: { char: string; length: number; depth: number } | null = null;

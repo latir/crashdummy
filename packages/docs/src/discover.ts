@@ -309,7 +309,8 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   for (const { path, harnesses, provisional } of linkers) {
     const links = markdownLinkTargets(text(path));
     const targets = links.relative.map((link) => resolveRef(path, link));
-    if (readsMdcLinks(path)) targets.push(...links.mdc);
+    // One at a time: spreading a huge list into `push` overflows the argument limit.
+    if (readsMdcLinks(path)) for (const t of links.mdc) targets.push(t);
     for (const target of targets) {
       if (target !== null && target !== path && isFile(target)) {
         merge(target, 'on-demand', harnesses, provisional);
