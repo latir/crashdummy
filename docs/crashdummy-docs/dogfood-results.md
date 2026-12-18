@@ -29,7 +29,7 @@ What CD-36 changed in this table:
 
 What CD-37 changed in this table:
 
-- **trigger.dev** now counts the three files its Cursor rules link with `mdc:` (`ai/references/repo.md`, `tests.md`, `migrations.md`): 38 agent files become 41, and on-demand tokens rise from ~26,573 to ~29,054. They count as on demand, the rule for linked files, because Cursor's docs could not be read ([Registry](#registry)). Two of the three are linked from always-applied rules; if Cursor loads `mdc:` targets with the rule, its always-loaded total is understated by about 1,450 tokens. Always-loaded tokens and the score do not change. Four new findings, all true (below).
+- **trigger.dev** now counts the three files its Cursor rules link with `mdc:` (`ai/references/repo.md`, `tests.md`, `migrations.md`): 38 agent files become 41, and on-demand tokens rise from ~26,573 to ~29,054. They count as on demand, as Cursor's docs say a file a rule references is not inlined into the prompt: the agent reads it with its tools when it needs it ([Registry](#registry)). Always-loaded tokens and the score do not change. Four new findings, all true (below).
 - No other repo has an `mdc:` link in a Cursor rule; their rows are unchanged.
 
 ## Findings and verdicts
@@ -85,9 +85,13 @@ The check could not be shown on crashdummy. The report has nothing to act on: on
 
 ## Registry
 
-The Cursor and Windsurf entries **stay provisional**. Their official docs (cursor.com, docs.cursor.com and docs.windsurf.com) could not be fetched from this environment, because the network proxy refused the connection. No other source was used. Real repos agree with the modelled frontmatter but cannot confirm how files are loaded. trigger.dev's seven `.cursor/rules/*.mdc` files use `alwaysApply: true`, `alwaysApply: false` with `globs`, block-list `globs`, and `description` only, all of which the cursor entry reads. None of the seven repos has a `.cursorrules`, `.windsurfrules` or `.windsurf/rules/` file. To confirm the entries, allow those hosts and read the rules pages.
+CD-34 left the Cursor and Windsurf entries provisional: their official docs (cursor.com, docs.cursor.com and docs.windsurf.com) could not be fetched from its environment, because the network proxy refused the connection. Real repos agree with the modelled frontmatter but cannot confirm how files are loaded. trigger.dev's seven `.cursor/rules/*.mdc` files use `alwaysApply: true`, `alwaysApply: false` with `globs`, block-list `globs`, and `description` only, all of which the cursor entry reads. None of the seven repos has a `.cursorrules`, `.windsurfrules` or `.windsurf/rules/` file.
 
-CD-37 tried again for `mdc:` links (2026-12-18). The Cursor entries' source is now <https://cursor.com/docs/context/rules>; `docs.cursor.com/context/rules` redirects to `cursor.com/docs`. That page answers with a 308 redirect to `docs.grok.com/build/agents-window/rules`, and the proxy refused `docs.grok.com`. So nothing in Cursor's docs was read, and nothing is quoted. `mdc:` targets take the default for linked files, on demand, and the entries keep their provisional flag (spec §3, §14 concern 1).
+CD-37 read Cursor's rules page on 2026-12-18. <https://cursor.com/docs/context/rules> answers with a 308 redirect to <https://docs.grok.com/build/agents-window/rules>, now a "Grok Build" docs site; that URL is the entries' `source`.
+
+- **`.cursor/rules` is verified.** The page's table matches the `cursor-rules` load rule exactly: `alwaysApply: true` "Always included. Globs and description are ignored."; with globs "Auto-attached when a matching file is in context."; a description and no globs "Agent reads the description and pulls the rule in when relevant."; neither "Included only when you @-mention the rule in chat." The entry is no longer provisional.
+- **`mdc:` targets are on demand, as documented.** The page does not name `mdc:`, but says under "Referencing files from a rule": "Agent reads the file with its tools when it needs the content. The file's contents are not inlined into the prompt, and this is the same in the editor, the Grok Build TUI, and Cloud Agents." So trigger.dev's always-loaded total is not understated by its linked guides.
+- **Still provisional:** `.cursorrules` (the page does not mention it) and both Windsurf entries (docs.windsurf.com still unread).
 
 ## Precision test and how to re-run
 

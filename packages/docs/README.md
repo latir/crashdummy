@@ -197,8 +197,7 @@ Only always-loaded text moves the score. Conditional and on-demand tokens are re
 
 ## Limitations
 
-- **Cursor and Windsurf entries are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`.
-- **Cursor `mdc:` targets count as on demand.** Cursor's docs could not be read, so it is not known whether Cursor loads a linked file with its rule. If it does, the always-loaded total is understated.
+- **Windsurf rules and `.cursorrules` are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`. Cursor's `.cursor/rules` files follow [Cursor's rules docs](https://docs.grok.com/build/agents-window/rules), including the on-demand load of files a rule links with `mdc:`: Cursor does not inline them, the agent reads them when it needs them.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
 - **Large monorepos are slow** (see [Speed](#speed)).
 
