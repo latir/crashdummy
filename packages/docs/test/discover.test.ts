@@ -374,14 +374,21 @@ describe('relative markdown links', () => {
 
   test('link targets inherit provisional from the linking file', () => {
     const dir = tree({
-      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [x](../../docs/x.md).'),
+      '.windsurfrules': 'See [x](docs/x.md).',
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [y](../../docs/y.md).'),
       'docs/x.md': '# x',
+      'docs/y.md': '# y',
     });
-    expect(discover(dir, noGit).find((f) => f.path === 'docs/x.md')).toMatchObject({
+    const files = discover(dir, noGit);
+    expect(files.find((f) => f.path === 'docs/x.md')).toMatchObject({
       load: 'on-demand',
-      harnesses: ['cursor-rules'],
+      harnesses: ['windsurf-legacy'],
       provisional: true,
     });
+    // `.cursor/rules` is verified (CD-37): its link targets are not provisional.
+    const y = files.find((f) => f.path === 'docs/y.md')!;
+    expect(y).toMatchObject({ load: 'on-demand', harnesses: ['cursor-rules'] });
+    expect(y).not.toHaveProperty('provisional');
   });
 
   test('a link target takes the harnesses its linking file had before links', () => {
@@ -401,6 +408,61 @@ describe('relative markdown links', () => {
   test('links from imported files are followed', () => {
     const dir = tree({ 'CLAUDE.md': '@a.md', 'a.md': '[b](b.md)', 'b.md': '# b' });
     expect(loads(dir)).toEqual({ 'CLAUDE.md': 'always', 'a.md': 'always', 'b.md': 'on-demand' });
+  });
+});
+
+describe('Cursor mdc: links (CD-37)', () => {
+  test('a cursor rule links .md files from the root: on-demand, with its harness', () => {
+    const dir = tree({
+      '.cursor/rules/repo.mdc': fm(
+        'alwaysApply: true',
+        'See [repo.md](mdc:ai/references/repo.md).',
+      ),
+      'ai/references/repo.md': 'Layout. [deeper](mdc:ai/deeper.md)',
+      'ai/deeper.md': '# not followed: one level, and only rule files read mdc:',
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load])).toEqual([
+      ['.cursor/rules/repo.mdc', 'always'],
+      ['ai/references/repo.md', 'on-demand'],
+    ]);
+    expect(files[1]).toMatchObject({ harnesses: ['cursor-rules'] });
+    expect(files[1]).not.toHaveProperty('provisional');
+  });
+
+  // Copilot round 1 on PR #44: spreading every target into `push` overflowed the call stack.
+  test('a rule with 200,000 mdc: links does not overflow the stack', () => {
+    const dir = tree({
+      '.cursor/rules/big.mdc': fm('alwaysApply: true', '[r](mdc:docs/r.md) '.repeat(200_000)),
+      'docs/r.md': 'Linked.',
+    });
+    expect(discover(dir, noGit).map((f) => f.path)).toEqual(['.cursor/rules/big.mdc', 'docs/r.md']);
+  });
+
+  test('read from the root, never from the rule directory', () => {
+    const dir = tree({
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', '[x](mdc:x.md)'),
+      '.cursor/rules/x.md': '# next to the rule, not at the root',
+    });
+    expect(loads(dir)).toEqual({ '.cursor/rules/a.mdc': 'always' });
+  });
+
+  test('.cursorrules reads mdc: links too; code files and missing targets are not agent files', () => {
+    const dir = tree({
+      '.cursorrules': '[a](mdc:docs/a.md) [code](mdc:src/x.ts) [gone](mdc:docs/gone.md)',
+      'docs/a.md': '# a',
+      'src/x.ts': 'export {};',
+    });
+    expect(loads(dir)).toEqual({ '.cursorrules': 'always', 'docs/a.md': 'on-demand' });
+  });
+
+  test('other agent files do not read mdc: links: the scheme is a URL there', () => {
+    const dir = tree({
+      'AGENTS.md': '[a](mdc:docs/a.md)',
+      'CLAUDE.md': '[a](mdc:docs/a.md)',
+      'docs/a.md': '# a',
+    });
+    expect(loads(dir)).toEqual({ 'AGENTS.md': 'always', 'CLAUDE.md': 'always' });
   });
 });
 

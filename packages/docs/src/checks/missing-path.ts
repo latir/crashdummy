@@ -5,6 +5,7 @@
  * output, gitignored) is skipped, not flagged.
  */
 import { posix } from 'node:path';
+import { readsMdcLinks } from '../registry.js';
 import type { CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
@@ -86,6 +87,8 @@ interface Candidate {
   span: boolean;
   /** Written with a trailing `/`: a directory. */
   dir: boolean;
+  /** A Cursor `mdc:` link: read from the report root only (spec §3). */
+  rootOnly?: true;
 }
 
 /** A code span that looks like a repo path, or null. */
@@ -97,8 +100,15 @@ export function spanCandidate(text: string): Candidate | null {
   return pathCandidate(text, path, true);
 }
 
-/** A link destination that is a relative path, or null (URLs, absolute, anchors only). */
-export function linkCandidate(dest: string): Candidate | null {
+/**
+ * A link destination that is a relative path, or null (URLs, absolute, anchors only). With `mdc`
+ * (a Cursor rule, spec §3), an `mdc:` destination is a repo path from the report root.
+ */
+export function linkCandidate(dest: string, mdc = false): Candidate | null {
+  if (mdc && /^mdc:/i.test(dest)) {
+    const c = linkCandidate(dest.slice(4));
+    return c && { ...c, ref: dest, rootOnly: true };
+  }
   if (/^[a-z][a-z0-9+.-]*:/i.test(dest) || dest.startsWith('/') || dest.startsWith('#')) {
     return null;
   }
@@ -183,7 +193,7 @@ function resolveIn(base: string, path: string): string | null {
 function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
   // A file behind a symlinked folder resolves from its real directory only, as the file system
   // does (spec §6): its linked directory could reach an unrelated file.
-  const bases = [...new Set([dirOf(repo.real(file)), ''])];
+  const bases = c.rootOnly ? [''] : [...new Set([dirOf(repo.real(file)), ''])];
   const resolved = bases
     .map((b) => resolveIn(b, c.path))
     .filter((p): p is string => p !== null && p !== '');
@@ -296,7 +306,8 @@ export const missingPath: Check = (ctx: CheckContext) => {
     const consider = (line: number, c: Candidate | null) => {
       if (!c) return;
       // Deduplicated among findings only: a span skipped as unanchored does not hide a link.
-      const key = `${line}\0${c.path}`;
+      // Root-only (`mdc:`) and ordinary candidates resolve differently, so they never share a key.
+      const key = `${line}\0${c.rootOnly ? 'root' : 'rel'}\0${c.path}`;
       if (seen.has(key)) return;
       const resolved = staleness(repo, file.path, c);
       if (!resolved) return;
@@ -308,7 +319,9 @@ export const missingPath: Check = (ctx: CheckContext) => {
           severity: 'warn',
           file: file.path,
           line,
-          message: `${c.ref} does not exist relative to ${file.path} or to the report root.`,
+          message: c.rootOnly
+            ? `${c.ref} does not exist relative to the report root.`
+            : `${c.ref} does not exist relative to ${file.path} or to the report root.`,
           ref: c.ref,
           deadTokens: lineDeadTokens(ctx, file, line),
           deadLines: [line, line],
@@ -319,7 +332,8 @@ export const missingPath: Check = (ctx: CheckContext) => {
     for (const s of codeSpans(text)) {
       if (!toCreate(s)) consider(s.line, spanCandidate(s.text));
     }
-    for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text));
+    const mdc = readsMdcLinks(file.path);
+    for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text, mdc));
   }
   // One git call for everything that would be flagged: a gitignored path is local, not stale.
   const ignored = repo.ignored([...new Set(pending.flatMap((p) => p.resolved))].sort());

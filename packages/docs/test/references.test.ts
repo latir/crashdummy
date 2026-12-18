@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { findImports, findMarkdownLinks, proseLines } from '../src/references.js';
+import {
+  findImports,
+  findMarkdownLinks,
+  markdownLinkTargets,
+  mdcTarget,
+  proseLines,
+} from '../src/references.js';
 import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 describe('code is blanked out', () => {
@@ -227,5 +233,35 @@ describe('escapes count backslashes', () => {
   test('an odd run escapes it', () => {
     const text = ['\\\\\\[Guide] \\[Guide]', '', '[Guide]: guide.md'].join('\n');
     expect(findMarkdownLinks(text)).toEqual([]);
+  });
+});
+
+describe('Cursor mdc: links (CD-37)', () => {
+  test('an mdc: destination is a root-relative repo path, without anchor or query, decoded', () => {
+    expect(mdcTarget('mdc:ai/references/repo.md')).toBe('ai/references/repo.md');
+    expect(mdcTarget('MDC:./docs/a%2Db.md#top')).toBe('docs/a-b.md');
+    expect(mdcTarget('mdc:docs/a.md?raw')).toBe('docs/a.md');
+    expect(mdcTarget('mdc:src/')).toBe('src');
+    expect(mdcTarget('mdc:a/../b.md')).toBe('b.md');
+  });
+
+  test.each([
+    'docs/a.md',
+    'https://x.dev/a.md',
+    'mdc:',
+    'mdc:#x',
+    'mdc:/abs.md',
+    'mdc:../out.md',
+    'mdc:a/../..',
+  ])('%j is not an mdc: repo path', (dest) => expect(mdcTarget(dest)).toBeNull());
+
+  test('one read gives relative links and the .md targets of mdc: links apart', () => {
+    const text =
+      '[a](a.md) [r](mdc:docs/r.md) [c](mdc:src/x.ts)\n[d]: mdc:docs/d.md\n[d]\n`[n](mdc:n.md)`';
+    expect(markdownLinkTargets(text)).toEqual({
+      relative: ['a.md'],
+      mdc: ['docs/r.md', 'docs/d.md'],
+    });
+    expect(findMarkdownLinks(text)).toEqual(['a.md']);
   });
 });

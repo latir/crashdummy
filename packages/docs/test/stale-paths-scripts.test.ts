@@ -121,6 +121,18 @@ describe('path candidates', () => {
     (s) => expect(linkCandidate(s)).toBeNull(),
   );
 
+  test('an mdc: link is a root-only candidate in a Cursor rule, a URL elsewhere', () => {
+    expect(linkCandidate('mdc:docs/a.md')).toBeNull();
+    expect(linkCandidate('mdc:docs/a.md#x', true)).toMatchObject({
+      ref: 'mdc:docs/a.md#x',
+      path: 'docs/a.md',
+      rootOnly: true,
+    });
+    expect(linkCandidate('mdc:/abs.md', true)).toBeNull();
+    expect(linkCandidate('mdc:docs/*.md', true)).toBeNull();
+    expect(linkCandidate('https://x.dev/a.md', true)).toBeNull();
+  });
+
   test('link destinations are decoded and lose anchor and query', () => {
     expect(linkCandidate('docs/a%2Db.md#x?y')?.path).toBe('docs/a-b.md');
     expect(linkCandidate('docs/my%20file.md')).toBeNull(); // spaces: outside the path pattern
@@ -130,6 +142,32 @@ describe('path candidates', () => {
 
 describe('stale/missing-path', () => {
   const rule = 'stale/missing-path';
+
+  test('Cursor mdc: targets are checked from the root only, in rule files only (CD-37)', async () => {
+    const rule = 'stale/missing-path';
+    const r = await report(
+      repo({
+        '.cursor/rules/a.mdc': [
+          '---',
+          'alwaysApply: true',
+          '---',
+          '[ok](mdc:src/index.ts) [dir](mdc:src/)',
+          '[next to the rule only](mdc:b.md)',
+          '[out](mdc:../out.md) [glob](mdc:src/*.ts) [gen](mdc:dist/x.js)',
+          '[gone](mdc:src/gone.ts)',
+        ].join('\n'),
+        '.cursor/rules/b.md': '# b',
+        'src/index.ts': 'export {};',
+        'AGENTS.md': '[url](mdc:src/gone.ts)',
+      }),
+    );
+    const found = r.findings.filter((f) => f.rule === rule);
+    expect(found.map((f) => `${f.file}:${f.line} ${f.ref}`)).toEqual([
+      '.cursor/rules/a.mdc:5 mdc:b.md',
+      '.cursor/rules/a.mdc:7 mdc:src/gone.ts',
+    ]);
+    expect(found[1]!.message).toBe('mdc:src/gone.ts does not exist relative to the report root.');
+  });
 
   test('flags a missing file next to existing ones, with ref, message and dead tokens', async () => {
     const r = await report(
@@ -255,6 +293,24 @@ describe('stale/missing-path', () => {
     await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
     const findings = (JSON.parse(out) as DocsReport).findings;
     expect(findings.map((f) => f.ref)).toEqual(['.claude/old.json']);
+  });
+
+  // Copilot round 2 on PR #44: an ordinary link, then gitignored, hid an mdc: link on its line.
+  test('an ordinary link and an mdc: link to one path are checked apart', async () => {
+    const dir = repo({
+      '.cursor/rules/a.mdc':
+        '---\nalwaysApply: true\n---\n[a](docs/gone.md) [b](mdc:docs/gone.md)\n',
+      '.gitignore': '.cursor/rules/docs/\n',
+      'docs/x.md': '# x',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.filter((f) => f.rule === 'stale/missing-path').map((f) => f.ref)).toEqual([
+      'mdc:docs/gone.md',
+    ]);
   });
 
   test('a skill body is scanned but its dead tokens are 0 (only its description is always)', async () => {
