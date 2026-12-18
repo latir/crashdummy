@@ -404,6 +404,51 @@ describe('relative markdown links', () => {
   });
 });
 
+describe('Cursor mdc: links (CD-37)', () => {
+  test('a cursor rule links .md files from the root: on-demand, its harness, provisional', () => {
+    const dir = tree({
+      '.cursor/rules/repo.mdc': fm(
+        'alwaysApply: true',
+        'See [repo.md](mdc:ai/references/repo.md).',
+      ),
+      'ai/references/repo.md': 'Layout. [deeper](mdc:ai/deeper.md)',
+      'ai/deeper.md': '# not followed: one level, and only rule files read mdc:',
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load])).toEqual([
+      ['.cursor/rules/repo.mdc', 'always'],
+      ['ai/references/repo.md', 'on-demand'],
+    ]);
+    expect(files[1]).toMatchObject({ harnesses: ['cursor-rules'], provisional: true });
+  });
+
+  test('read from the root, never from the rule directory', () => {
+    const dir = tree({
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', '[x](mdc:x.md)'),
+      '.cursor/rules/x.md': '# next to the rule, not at the root',
+    });
+    expect(loads(dir)).toEqual({ '.cursor/rules/a.mdc': 'always' });
+  });
+
+  test('.cursorrules reads mdc: links too; code files and missing targets are not agent files', () => {
+    const dir = tree({
+      '.cursorrules': '[a](mdc:docs/a.md) [code](mdc:src/x.ts) [gone](mdc:docs/gone.md)',
+      'docs/a.md': '# a',
+      'src/x.ts': 'export {};',
+    });
+    expect(loads(dir)).toEqual({ '.cursorrules': 'always', 'docs/a.md': 'on-demand' });
+  });
+
+  test('other agent files do not read mdc: links: the scheme is a URL there', () => {
+    const dir = tree({
+      'AGENTS.md': '[a](mdc:docs/a.md)',
+      'CLAUDE.md': '[a](mdc:docs/a.md)',
+      'docs/a.md': '# a',
+    });
+    expect(loads(dir)).toEqual({ 'AGENTS.md': 'always', 'CLAUDE.md': 'always' });
+  });
+});
+
 describe('skip list', () => {
   const files = {
     'AGENTS.md': [

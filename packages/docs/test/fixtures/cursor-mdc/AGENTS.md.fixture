@@ -1,0 +1,4 @@
+# Agents
+
+Run the tests before you push. The Cursor rules point at the repo layout.
+Only Cursor reads [mdc links](mdc:docs/layout.md), so this one is not a repo path here.

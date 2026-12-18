@@ -1,7 +1,9 @@
 /**
  * References one agent file makes to another (spec §3, "Followed references"): `@path` imports
- * and relative markdown links. Both are ignored inside code spans and fenced code blocks.
+ * and relative markdown links (and Cursor `mdc:` links). All are ignored inside code spans and
+ * fenced code blocks.
  */
+import { posix } from 'node:path';
 
 /** Marks the backticks of a one-line single-backtick code span in `proseLines(text, true)`. */
 export const SPAN_MARK = '\0';
@@ -310,6 +312,24 @@ function markdownTarget(dest: string): string | null {
 }
 
 /**
+ * The repo path of a Cursor `mdc:` link destination (`mdc:ai/references/repo.md`), read from the
+ * report root (spec §3): no `#anchor` or `?query`, decoded, normalized. Null for any other
+ * destination, an empty or absolute path, or one that leaves the root.
+ */
+export function mdcTarget(dest: string): string | null {
+  if (!/^mdc:/i.test(dest)) return null;
+  let target = dest.slice(4).split('#')[0]!.split('?')[0]!;
+  try {
+    target = decodeURIComponent(target);
+  } catch {
+    // keep it as written
+  }
+  if (target === '' || target.startsWith('/') || target.startsWith('\\')) return null;
+  const path = posix.normalize(target).replace(/\/$/, '');
+  return path === '.' || path === '..' || path.startsWith('../') ? null : path;
+}
+
+/**
  * Targets of markdown links that point at a relative `.md` file, without any `#anchor`.
  * Inline links (`[t](dest)`, `<dest>` with spaces, balanced parentheses), images (`![t](dest)`)
  * and reference links (`[t][ref]`, `[t][]`, `[t]`) resolved against `[ref]: dest` definitions,
@@ -317,6 +337,14 @@ function markdownTarget(dest: string): string | null {
  * out. A link needs an unescaped `[` that the `]` closes; brackets nest in link text.
  */
 export function findMarkdownLinks(text: string): string[] {
+  return markdownLinkTargets(text).relative;
+}
+
+/**
+ * The link targets of `findMarkdownLinks` (`relative`), and the `.md` repo paths of Cursor
+ * `mdc:` links (`mdc`, root-relative, see `mdcTarget`), from one read of the text.
+ */
+export function markdownLinkTargets(text: string): { relative: string[]; mdc: string[] } {
   const lines = proseLines(text);
   const definitions = new Map<string, string>();
   const isDefinition = lines.map((line) => {
@@ -325,15 +353,18 @@ export function findMarkdownLinks(text: string): string[] {
     return def !== null;
   });
 
-  const out: string[] = [];
+  const relative: string[] = [];
+  const mdc: string[] = [];
   lines.forEach((line, n) => {
     if (isDefinition[n] || !line.includes(']')) return;
     for (const dest of lineLinks(line, definitions)) {
       const target = markdownTarget(dest);
-      if (target !== null) out.push(target);
+      if (target !== null) relative.push(target);
+      const repoPath = mdcTarget(dest);
+      if (repoPath !== null && /\.md$/i.test(repoPath)) mdc.push(repoPath);
     }
   });
-  return out;
+  return { relative, mdc };
 }
 
 /**

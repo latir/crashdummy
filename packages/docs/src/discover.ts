@@ -7,9 +7,16 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import { readFrontmatter, type Frontmatter } from './frontmatter.js';
-import { findImports, findMarkdownLinks } from './references.js';
+import { findImports, markdownLinkTargets } from './references.js';
 import { realPaths } from './aliases.js';
-import { REGISTRY, applyEntry, entryClaims, entryMatches, type RegistryEntry } from './registry.js';
+import {
+  REGISTRY,
+  applyEntry,
+  entryClaims,
+  entryMatches,
+  readsMdcLinks,
+  type RegistryEntry,
+} from './registry.js';
 import { moreExpensive, type AgentFile, type LoadType } from './report.js';
 import { estimateTokens } from './tokens.js';
 
@@ -292,15 +299,18 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
   }
 
   // 3. Relative markdown links: on-demand, one level, never out of the root. Each linking
-  // file passes on its harnesses and provisional flag as they were before any link.
+  // file passes on its harnesses and provisional flag as they were before any link. A Cursor
+  // rule's `mdc:` links are the same, read from the root (spec §3).
   const linkers = Array.from(found, ([path, f]) => ({
     path,
     harnesses: [...f.harnesses],
     provisional: f.provisional,
   })).filter((l) => (isMarkdownLike(l.path) || imported.has(l.path)) && isText(text(l.path)));
   for (const { path, harnesses, provisional } of linkers) {
-    for (const link of findMarkdownLinks(text(path))) {
-      const target = resolveRef(path, link);
+    const links = markdownLinkTargets(text(path));
+    const targets = links.relative.map((link) => resolveRef(path, link));
+    if (readsMdcLinks(path)) targets.push(...links.mdc);
+    for (const target of targets) {
       if (target !== null && target !== path && isFile(target)) {
         merge(target, 'on-demand', harnesses, provisional);
       }

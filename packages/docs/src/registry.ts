@@ -51,6 +51,11 @@ export interface RegistryEntry {
   load: LoadRule;
   /** Its files follow `@path` imports (spec §3). */
   imports?: true;
+  /**
+   * Its files' `mdc:` link destinations are repo paths from the report root (Cursor's
+   * `[repo.md](mdc:ai/references/repo.md)`, spec §3), followed and checked like relative links.
+   */
+  mdcLinks?: true;
   /** Loading rule not yet verified against the harness's docs or real repos (spec §3, §14.1). */
   provisional?: true;
   /** The doc the loading rule comes from. */
@@ -133,17 +138,19 @@ export const REGISTRY: readonly RegistryEntry[] = [
       'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
   },
   {
-    // https://docs.cursor.com/context/rules (legacy .cursorrules); unverified, see spec §14.1
+    // https://cursor.com/docs/context/rules (legacy .cursorrules); unverified, see spec §14.1
     id: 'cursor-legacy',
     tool: 'cursor',
     paths: ['.cursorrules'],
     load: { kind: 'fixed', load: 'always' },
+    // `mdc:` links as in cursor-rules (CD-37).
+    mdcLinks: true,
     provisional: true,
-    source: 'https://docs.cursor.com/context/rules',
+    source: 'https://cursor.com/docs/context/rules',
   },
   {
-    // https://docs.cursor.com/context/rules (rule types: Always, Auto Attached, Agent Requested,
-    // Manual); unverified, see spec §14.1
+    // https://cursor.com/docs/context/rules (rule types: Always, Auto Attached, Agent Requested,
+    // Manual; formerly docs.cursor.com/context/rules); unverified, see spec §14.1
     id: 'cursor-rules',
     tool: 'cursor',
     paths: ['.cursor/rules/**/*.mdc'],
@@ -155,8 +162,13 @@ export const REGISTRY: readonly RegistryEntry[] = [
       ],
       otherwise: 'on-demand',
     },
+    // `[repo.md](mdc:ai/references/repo.md)`: a repo path from the root (CD-37). Its target
+    // loads on-demand, the rule for every linked file, because the source page could not be
+    // read: in CD-37 it answered with a 308 to docs.grok.com/build/agents-window/rules, which
+    // the network proxy refused. Whether Cursor pulls the target in with the rule is unverified.
+    mdcLinks: true,
     provisional: true,
-    source: 'https://docs.cursor.com/context/rules',
+    source: 'https://cursor.com/docs/context/rules',
   },
   {
     // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,
@@ -225,6 +237,11 @@ function matcher(glob: string): RegExp {
 
 export function entryMatches(entry: RegistryEntry, path: string): boolean {
   return entry.paths.some((glob) => matcher(glob).test(path));
+}
+
+/** Whether a file's `mdc:` links are repo paths: a registry entry that reads them matches it. */
+export function readsMdcLinks(path: string): boolean {
+  return REGISTRY.some((e) => e.mdcLinks === true && entryMatches(e, path));
 }
 
 /** A boolean `true`, or a quoted `"true"` in any case: never understate a load (spec §4). */

@@ -7,6 +7,7 @@ Small fixture repos for the `crashdummy-docs` checks. Each folder has a `README.
 | Fixture                | What it covers                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clean`                | A well-kept repo: no findings, score 100.                                                                                                   |
+| `cursor-mdc`           | A Cursor rule links repo files with `mdc:` links: the linked `.md` file is on demand, and a missing target is one stale path.               |
 | `duplicated`           | The same section in `CLAUDE.md` and a cursor rule. Different agent tools read them, so neither copy is dead: score 100.                     |
 | `duplicated-same-tool` | `CLAUDE.md` `@`-imports `docs/agent-rules.md`, which repeats a section. Claude Code loads both, so the later copy is dead: score below 100. |
 | `empty`                | No agent files: nothing to score.                                                                                                           |
