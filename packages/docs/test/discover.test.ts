@@ -374,14 +374,21 @@ describe('relative markdown links', () => {
 
   test('link targets inherit provisional from the linking file', () => {
     const dir = tree({
-      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [x](../../docs/x.md).'),
+      '.windsurfrules': 'See [x](docs/x.md).',
+      '.cursor/rules/a.mdc': fm('alwaysApply: true', 'See [y](../../docs/y.md).'),
       'docs/x.md': '# x',
+      'docs/y.md': '# y',
     });
-    expect(discover(dir, noGit).find((f) => f.path === 'docs/x.md')).toMatchObject({
+    const files = discover(dir, noGit);
+    expect(files.find((f) => f.path === 'docs/x.md')).toMatchObject({
       load: 'on-demand',
-      harnesses: ['cursor-rules'],
+      harnesses: ['windsurf-legacy'],
       provisional: true,
     });
+    // `.cursor/rules` is verified (CD-37): its link targets are not provisional.
+    const y = files.find((f) => f.path === 'docs/y.md')!;
+    expect(y).toMatchObject({ load: 'on-demand', harnesses: ['cursor-rules'] });
+    expect(y).not.toHaveProperty('provisional');
   });
 
   test('a link target takes the harnesses its linking file had before links', () => {
@@ -405,7 +412,7 @@ describe('relative markdown links', () => {
 });
 
 describe('Cursor mdc: links (CD-37)', () => {
-  test('a cursor rule links .md files from the root: on-demand, its harness, provisional', () => {
+  test('a cursor rule links .md files from the root: on-demand, with its harness', () => {
     const dir = tree({
       '.cursor/rules/repo.mdc': fm(
         'alwaysApply: true',
@@ -419,7 +426,8 @@ describe('Cursor mdc: links (CD-37)', () => {
       ['.cursor/rules/repo.mdc', 'always'],
       ['ai/references/repo.md', 'on-demand'],
     ]);
-    expect(files[1]).toMatchObject({ harnesses: ['cursor-rules'], provisional: true });
+    expect(files[1]).toMatchObject({ harnesses: ['cursor-rules'] });
+    expect(files[1]).not.toHaveProperty('provisional');
   });
 
   // Copilot round 1 on PR #44: spreading every target into `push` overflowed the call stack.

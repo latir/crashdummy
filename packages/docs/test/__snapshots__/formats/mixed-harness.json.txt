@@ -29,8 +29,7 @@
       ],
       "load": "always",
       "bytes": 107,
-      "tokens": 27,
-      "provisional": true
+      "tokens": 27
     },
     {
       "path": ".cursor/rules/ts-files.mdc",
@@ -39,8 +38,7 @@
       ],
       "load": "conditional",
       "bytes": 105,
-      "tokens": 27,
-      "provisional": true
+      "tokens": 27
     },
     {
       "path": ".github/copilot-instructions.md",

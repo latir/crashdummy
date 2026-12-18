@@ -8,11 +8,11 @@ crashdummy-docs: ~102 always-loaded tokens, score 86/100 (3 agent-facing files i
   score          86/100
 
 Always loaded
-  ~59 tokens  234 B  .cursor/rules/repo.mdc (provisional)
+  ~59 tokens  234 B  .cursor/rules/repo.mdc
   ~43 tokens  172 B  AGENTS.md
 
 On demand
-  ~24 tokens   93 B  docs/repo.md (provisional)
+  ~24 tokens   93 B  docs/repo.md
 
 Findings
 

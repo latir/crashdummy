@@ -138,7 +138,8 @@ export const REGISTRY: readonly RegistryEntry[] = [
       'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
   },
   {
-    // https://cursor.com/docs/context/rules (legacy .cursorrules); unverified, see spec §14.1
+    // https://docs.grok.com/build/agents-window/rules (cursor.com/docs/context/rules redirects
+    // there). Unverified: the page does not mention .cursorrules at all, see spec §14.1.
     id: 'cursor-legacy',
     tool: 'cursor',
     paths: ['.cursorrules'],
@@ -146,11 +147,13 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // `mdc:` links as in cursor-rules (CD-37).
     mdcLinks: true,
     provisional: true,
-    source: 'https://cursor.com/docs/context/rules',
+    source: 'https://docs.grok.com/build/agents-window/rules',
   },
   {
-    // https://cursor.com/docs/context/rules (rule types: Always, Auto Attached, Agent Requested,
-    // Manual; formerly docs.cursor.com/context/rules); unverified, see spec §14.1
+    // https://docs.grok.com/build/agents-window/rules (cursor.com/docs/context/rules redirects
+    // there; read 2026-12-18). Its table: alwaysApply true "Always included"; globs "Auto-attached
+    // when a matching file is in context"; description only "Agent reads the description and
+    // pulls the rule in when relevant"; none "Included only when you @-mention the rule".
     id: 'cursor-rules',
     tool: 'cursor',
     paths: ['.cursor/rules/**/*.mdc'],
@@ -162,13 +165,12 @@ export const REGISTRY: readonly RegistryEntry[] = [
       ],
       otherwise: 'on-demand',
     },
-    // `[repo.md](mdc:ai/references/repo.md)`: a repo path from the root (CD-37). Its target
-    // loads on-demand, the rule for every linked file, because the source page could not be
-    // read: in CD-37 it answered with a 308 to docs.grok.com/build/agents-window/rules, which
-    // the network proxy refused. Whether Cursor pulls the target in with the rule is unverified.
+    // `[repo.md](mdc:ai/references/repo.md)`: a repo path from the root (CD-37). The page does
+    // not name `mdc:`, but says of file references: "Agent reads the file with its tools when it
+    // needs the content. The file's contents are not inlined into the prompt". So a target is
+    // on-demand, as every linked file.
     mdcLinks: true,
-    provisional: true,
-    source: 'https://cursor.com/docs/context/rules',
+    source: 'https://docs.grok.com/build/agents-window/rules',
   },
   {
     // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,

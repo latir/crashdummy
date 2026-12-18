@@ -9,8 +9,7 @@
       ],
       "load": "always",
       "bytes": 321,
-      "tokens": 81,
-      "provisional": true
+      "tokens": 81
     },
     {
       "path": "CLAUDE.md",

@@ -43,10 +43,9 @@ test('the registry has one entry per format from spec §3, with unique ids', () 
   ]);
 });
 
-test('Cursor and Windsurf entries are provisional, the rest are not', () => {
+test('.cursorrules and Windsurf entries are provisional, the rest are not (CD-37)', () => {
   expect(REGISTRY.filter((e) => e.provisional).map((e) => e.id)).toEqual([
     'cursor-legacy',
-    'cursor-rules',
     'windsurf-legacy',
     'windsurf-rules',
   ]);

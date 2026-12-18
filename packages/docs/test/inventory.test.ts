@@ -1,6 +1,6 @@
 // Inventory (CD-29, spec §2, §4, §5, §11 row 4): sizes, token estimates, load-type totals, the
 // estimate label in every format, determinism and the report shape.
-import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, expectTypeOf, test } from 'vitest';
@@ -145,7 +145,14 @@ describe('every format labels tokens as an estimate and leads with the always-lo
     expect(section(onDemand, out.length)).toMatch(
       /~27 tokens\s+\.claude\/skills\/release\/SKILL\.md \(body; file 164 B\)/,
     );
-    expect(out).toContain('.cursor/rules/always.mdc (provisional)');
+    // `.cursor/rules` is verified against Cursor's docs (CD-37): no provisional label.
+    expect(out).not.toContain('(provisional)');
+  });
+
+  test('pretty: a file from a provisional entry is labelled', async () => {
+    const legacy = materialize('mixed-harness');
+    writeFileSync(join(legacy, '.cursorrules'), 'Use tabs.\n');
+    expect(await exec([], legacy)).toContain('.cursorrules (provisional)');
   });
 
   test('agent: one plain line that leads with the always-loaded total', async () => {
@@ -276,7 +283,13 @@ describe('deterministic and stable (spec §11 row 4)', () => {
       'descriptionLoad',
     ]);
     const rule = report.files.find((f) => f.path === '.cursor/rules/always.mdc')!;
-    expect(Object.keys(rule)).toEqual([
+    expect(Object.keys(rule)).toEqual(['path', 'harnesses', 'load', 'bytes', 'tokens']);
+    // A provisional file (.cursorrules is unverified, CD-37) puts the flag last.
+    const withLegacy = materialize('mixed-harness');
+    writeFileSync(join(withLegacy, '.cursorrules'), 'Use tabs.\n');
+    const legacyReport = JSON.parse(await exec(['--format', 'json'], withLegacy)) as DocsReport;
+    const legacy = legacyReport.files.find((f) => f.path === '.cursorrules')!;
+    expect(Object.keys(legacy)).toEqual([
       'path',
       'harnesses',
       'load',
