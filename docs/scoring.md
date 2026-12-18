@@ -41,15 +41,15 @@ A file with a syntax error has no score, and is never counted as 0 or 100. It is
 
 `.crashdummy/config.json`, or the `"crashdummy"` key of `package.json`. Plain JSON. An unknown key is an error, so a typo cannot quietly change the verdict.
 
-| Key                   | Meaning                                                      |
-| --------------------- | ------------------------------------------------------------ |
-| `minScore`            | A file below this fails. Integer 0 to 100, default 50.       |
-| `rules`               | `{ "<rule>": "off" }` or `{ "<rule>": { "penalty": 3 } }`.   |
-| `assertFunctionNames` | Custom assertion helpers. See [oracle rules](oracle.md).     |
-| `matchers`            | Matcher strengths. See [matchers](matchers.md).              |
-| `onParseError`        | `"warn"` or `"fail"` (default) for files with syntax errors. |
-| `testGlobs`           | Replaces the default test file globs.                        |
-| `maxDrop`             | Accepted now, used once there is a baseline.                 |
+| Key                   | Meaning                                                                        |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `minScore`            | A file below this fails. Integer 0 to 100, default 50.                         |
+| `rules`               | `"off"`, `"on"` or `{ "penalty": 3 }` per rule. See [precision](precision.md). |
+| `assertFunctionNames` | Custom assertion helpers. See [oracle rules](oracle.md).                       |
+| `matchers`            | Matcher strengths. See [matchers](matchers.md).                                |
+| `onParseError`        | `"warn"` or `"fail"` (default) for files with syntax errors.                   |
+| `testGlobs`           | Replaces the default test file globs.                                          |
+| `maxDrop`             | Accepted now, used once there is a baseline.                                   |
 
 ## Matchers the lattice does not know
 

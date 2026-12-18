@@ -42,6 +42,8 @@ jobs:
         run: node bench/docs.mjs
       - name: Mutant suite
         run: node corpus/tools/mutants.mjs --check
+      - name: Corpus results are current
+        run: node corpus/tools/measure.mjs --check
       # Production dependencies must stay at 5 or fewer.
       - run: pnpm check:deps
       # The published CLI targets Node 20+: run the built bundle there.

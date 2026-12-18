@@ -4,6 +4,7 @@
 //
 //   node corpus/tools/measure.mjs            # writes corpus/results.json and corpus/defaults.json
 //   node corpus/tools/measure.mjs --check    # exits 1 if either file is out of date
+//   node corpus/tools/measure.mjs --apply    # also copy the measured on/off into the engine
 //
 // Ground truth, in this order (see LABELING.md): a human yes/no is final; a human "unsure" goes to
 // the majority of the three models; with no human label, three unanimous models decide. Anything
@@ -230,6 +231,85 @@ export function measure(data, labels, fired) {
 }
 
 /** On or off by default, and why. */
+/** The file the engine reads: `{ "<rule>": "on" | "off" }`, without the reasons. */
+export function coreDefaults(defaults) {
+  return Object.fromEntries(Object.entries(defaults).map(([rule, d]) => [rule, d.default]));
+}
+
+/** The pool labels of each model: `{ opus: Map(item id -> label), ... }`; a missing file is skipped. */
+export function loadPoolLabels(dir) {
+  const out = {};
+  for (const m of MODELS) {
+    const file = join(dir, `labels.claude-${m}.json`);
+    if (!existsSync(file)) continue;
+    const raw = JSON.parse(readFileSync(file, 'utf8'));
+    out[m] = new Map(Object.entries(raw.items ?? {}).map(([id, v]) => [id, v.label]));
+  }
+  return out;
+}
+
+/**
+ * Evidence from the pool: findings and decoys the three models labelled blind. Only a unanimous
+ * yes or no counts; anything else is "disputed" and is left out of the numbers. Per rule:
+ * precision over the findings, and how often a decoy (a test crashdummy did not flag) was judged
+ * to have the problem, which says how many problems it misses among the unflagged.
+ */
+export function measurePool(items, labels) {
+  const out = {};
+  for (const item of items) {
+    const r = (out[item.rule] ??= {
+      findings: 0,
+      decided: 0,
+      truePositives: 0,
+      disputed: 0,
+      decoys: 0,
+      decoysDecided: 0,
+      decoyProblems: 0,
+    });
+    const votes = MODELS.map((m) => labels[m]?.get(item.id));
+    const verdict = votes.every((v) => v === 'yes')
+      ? 'yes'
+      : votes.every((v) => v === 'no')
+        ? 'no'
+        : null;
+    // an item counts as a finding when the engine reports it now. An old finding it no longer
+    // reports, or a decoy it now does, is judged by the engine as it is today.
+    const fired = item.fired ?? item.kind === 'finding';
+    if (fired) {
+      r.findings++;
+      if (verdict === null) r.disputed++;
+      else {
+        r.decided++;
+        if (verdict === 'yes') r.truePositives++;
+      }
+    } else {
+      r.decoys++;
+      if (verdict !== null) {
+        r.decoysDecided++;
+        if (verdict === 'yes') r.decoyProblems++;
+      }
+    }
+  }
+  for (const r of Object.values(out)) {
+    r.precision = r.decided ? r.truePositives / r.decided : null;
+    r.precisionInterval = r.decided ? wilson(r.truePositives, r.decided) : null;
+    r.decoyRate = r.decoysDecided ? r.decoyProblems / r.decoysDecided : null;
+  }
+  return out;
+}
+
+/** Corpus evidence and pool evidence added together, rule by rule. */
+export function combine(rules, pool) {
+  const out = {};
+  for (const [rule, r] of Object.entries(rules)) {
+    const p = pool?.[rule];
+    const labelled = r.labelled + (p?.decided ?? 0);
+    const tp = r.truePositives + (p?.truePositives ?? 0);
+    out[rule] = { labelled, truePositives: tp, precision: labelled ? tp / labelled : null };
+  }
+  return out;
+}
+
 export function defaultsFrom(rules) {
   const out = {};
   for (const [rule, r] of Object.entries(rules)) {
@@ -262,6 +342,14 @@ async function main(argv) {
   const human = loadLabels(data, join(labelsDir, 'labels.human.json'));
   const { keys, noTest, fileLevel } = findingKeys(core, data, join(root, 'corpus/cases'));
   const rules = measure(data, { human, models }, keys);
+  const poolFile = join(root, 'corpus/pool-items.json');
+  const pool = existsSync(poolFile)
+    ? measurePool(
+        JSON.parse(readFileSync(poolFile, 'utf8')).items,
+        loadPoolLabels(join(labelsDir, 'pool')),
+      )
+    : undefined;
+  const combined = combine(rules, pool);
   const results = {
     cases: data.cases.length,
     tests: data.cases.reduce((n, c) => n + c.tests.length + c.removed.length, 0),
@@ -269,12 +357,23 @@ async function main(argv) {
     findingsWithoutATest: noTest,
     fileLevel: measureFileLevel(fileLevel, human),
     rules,
+    ...(pool ? { pool, combined } : {}),
   };
-  const defaults = defaultsFrom(rules);
+  const defaults = defaultsFrom(combined);
   const files = {
     'corpus/results.json': `${JSON.stringify(results, null, 2)}\n`,
     'corpus/defaults.json': `${JSON.stringify(defaults, null, 2)}\n`,
   };
+  if (argv.includes('--apply')) {
+    // a maintainer's decision, not part of every update: copy the measured defaults to the file
+    // the engine reads
+    writeFileSync(
+      join(root, 'packages/core/src/rules/defaults.json'),
+      `${JSON.stringify(coreDefaults(defaults), null, 2)}\n`,
+    );
+    console.log('wrote packages/core/src/rules/defaults.json from the measured defaults');
+    return 0;
+  }
   if (argv.includes('--check')) {
     const stale = Object.entries(files).filter(([f, text]) => {
       const p = join(root, f);
