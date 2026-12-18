@@ -63,6 +63,38 @@
           "ref": "src/locking.ts",
           "verdict": "true-positive",
           "reason": "The file moved to src/engine/locking.ts; src/locking.ts is gone."
+        },
+        {
+          "file": ".cursor/rules/webapp.mdc",
+          "line": 20,
+          "rule": "stale/missing-path",
+          "ref": "mdc:apps/webapp/app/services/realtimeClient.server.ts",
+          "verdict": "true-positive",
+          "reason": "The rule's mdc: link names a file that is gone: the realtime client moved to apps/webapp/app/services/realtime/ (nativeRealtimeClient.server.ts, nativeRealtimeClientInstance.server.ts)."
+        },
+        {
+          "file": ".cursor/rules/webapp.mdc",
+          "line": 20,
+          "rule": "stale/missing-path",
+          "ref": "mdc:apps/webapp/app/services/realtimeClientGlobal.server.ts",
+          "verdict": "true-positive",
+          "reason": "The rule's mdc: link names a file that is gone: the realtime client moved to apps/webapp/app/services/realtime/ (nativeRealtimeClient.server.ts, nativeRealtimeClientInstance.server.ts)."
+        },
+        {
+          "file": ".cursor/rules/webapp.mdc",
+          "line": 35,
+          "rule": "stale/missing-path",
+          "ref": "mdc:apps/webapp/app/v3/eventRepository.server.ts",
+          "verdict": "true-positive",
+          "reason": "The rule's mdc: link names a file that is gone: the event repository moved into apps/webapp/app/v3/eventRepository/ (eventRepository/eventRepository.server.ts). The rule repeats this bullet on lines 35 and 39."
+        },
+        {
+          "file": ".cursor/rules/webapp.mdc",
+          "line": 39,
+          "rule": "stale/missing-path",
+          "ref": "mdc:apps/webapp/app/v3/eventRepository.server.ts",
+          "verdict": "true-positive",
+          "reason": "The rule's mdc: link names a file that is gone: the event repository moved into apps/webapp/app/v3/eventRepository/ (eventRepository/eventRepository.server.ts). The rule repeats this bullet on lines 35 and 39."
         }
       ]
     },
