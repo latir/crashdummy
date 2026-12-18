@@ -295,6 +295,24 @@ describe('stale/missing-path', () => {
     expect(findings.map((f) => f.ref)).toEqual(['.claude/old.json']);
   });
 
+  // Copilot round 2 on PR #44: an ordinary link, then gitignored, hid an mdc: link on its line.
+  test('an ordinary link and an mdc: link to one path are checked apart', async () => {
+    const dir = repo({
+      '.cursor/rules/a.mdc':
+        '---\nalwaysApply: true\n---\n[a](docs/gone.md) [b](mdc:docs/gone.md)\n',
+      '.gitignore': '.cursor/rules/docs/\n',
+      'docs/x.md': '# x',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.filter((f) => f.rule === 'stale/missing-path').map((f) => f.ref)).toEqual([
+      'mdc:docs/gone.md',
+    ]);
+  });
+
   test('a skill body is scanned but its dead tokens are 0 (only its description is always)', async () => {
     const r = await report(
       repo({

@@ -306,7 +306,8 @@ export const missingPath: Check = (ctx: CheckContext) => {
     const consider = (line: number, c: Candidate | null) => {
       if (!c) return;
       // Deduplicated among findings only: a span skipped as unanchored does not hide a link.
-      const key = `${line}\0${c.path}`;
+      // Root-only (`mdc:`) and ordinary candidates resolve differently, so they never share a key.
+      const key = `${line}\0${c.rootOnly ? 'root' : 'rel'}\0${c.path}`;
       if (seen.has(key)) return;
       const resolved = staleness(repo, file.path, c);
       if (!resolved) return;
