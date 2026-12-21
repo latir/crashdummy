@@ -558,7 +558,7 @@ export function exportedNames(text: string): string[] {
       if (close === -1) close = text.length;
     }
     if (close === text.length) continue; // unterminated: no list
-    out.push(...listNames(text.slice(open, close)));
+    for (const name of listNames(text.slice(open, close))) out.push(name);
   }
   return out;
 }

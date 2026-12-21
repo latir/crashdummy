@@ -9,8 +9,7 @@
       ],
       "load": "always",
       "bytes": 95,
-      "tokens": 24,
-      "provisional": true
+      "tokens": 24
     },
     {
       "path": "AGENTS.md",

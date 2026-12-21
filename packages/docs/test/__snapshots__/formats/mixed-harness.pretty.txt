@@ -9,13 +9,13 @@ crashdummy-docs: ~114 always-loaded tokens, score 100/100 (8 agent-facing files 
 
 Always loaded
   ~14 tokens         .claude/skills/release/SKILL.md (description)
-  ~27 tokens  107 B  .cursor/rules/always.mdc (provisional)
+  ~27 tokens  107 B  .cursor/rules/always.mdc
   ~17 tokens   65 B  .github/copilot-instructions.md
   ~37 tokens  145 B  AGENTS.md
   ~19 tokens   76 B  CLAUDE.md
 
 Conditional
-  ~27 tokens  105 B  .cursor/rules/ts-files.mdc (provisional)
+  ~27 tokens  105 B  .cursor/rules/ts-files.mdc
   ~27 tokens  107 B  packages/api/AGENTS.md
 
 On demand

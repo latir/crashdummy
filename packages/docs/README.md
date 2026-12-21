@@ -19,7 +19,7 @@ It only reports. It never edits or deletes anything.
 - **Stale instructions mislead agents.** A path that moved or a script that was renamed sends the agent looking for something that is gone.
 - **Duplicates cost twice and drift.** The same rule in two files is paid for twice, and sooner or later the copies disagree.
 - **One number to track.** The score is the share of always-loaded text that is still live. Watch it next to the always-loaded token count.
-- **Deterministic and offline.** No network, no LLM. The same files give the same report. It takes about 100 ms on a normal repo ([benchmarks](#benchmarks)).
+- **Deterministic and offline.** No network, no LLM. The same files give the same report. It takes under 100 ms on a normal repo ([benchmarks](#benchmarks)).
 
 ## Install
 
@@ -132,10 +132,10 @@ All numbers below come from [dogfood-results.md](../../docs/crashdummy-docs/dogf
 
 Median of 11 runs of the built bin, Node startup included:
 
-| Target                     | Time       |
-| -------------------------- | ---------- |
-| A repo with 10 agent files | **118 ms** |
-| This repo                  | **102 ms** |
+| Target                     | Time      |
+| -------------------------- | --------- |
+| A repo with 10 agent files | **76 ms** |
+| This repo                  | **76 ms** |
 
 The budget is 300 ms on these two cases. CI runs the bench and fails at 300 ms.
 
@@ -143,16 +143,16 @@ Large monorepos are a known limit. Walking the tree and reading every JS/TS file
 
 | Repo              | JS/TS files | Time     |
 | ----------------- | ----------- | -------- |
-| typescript-sdk    | 802         | 161 ms   |
-| sentry-javascript | 9,946       | 423 ms   |
-| ai                | 8,549       | 435 ms   |
-| trigger.dev       | 7,223       | 750 ms   |
-| twenty            | 43,706      | 1,536 ms |
-| mastra            | 23,301      | 2,585 ms |
+| typescript-sdk    | 802         | 130 ms   |
+| sentry-javascript | 9,946       | 580 ms   |
+| ai                | 8,549       | 514 ms   |
+| trigger.dev       | 7,223       | 563 ms   |
+| twenty            | 43,706      | 1,118 ms |
+| mastra            | 23,301      | 1,922 ms |
 
-The 300 ms budget does not cover repos of this size yet. These times predate following symlinked skill folders: sentry-javascript and ai now audit 54 and 28 more skill files, and take about 1.7 times as long ([dogfood-results.md](../../docs/crashdummy-docs/dogfood-results.md#speed)).
+The 300 ms budget does not cover repos of this size yet.
 
-To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root. Extra paths are timed without the budget. Times depend on the machine: a run on a different machine for this README gave 77 ms and 69 ms for the two budget cases.
+To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root, with the [dogfood checkouts](../../docs/crashdummy-docs/dogfood-results.md#precision-test-and-how-to-re-run) as extra paths. Extra paths are timed without the budget. Times depend on the machine: these were measured on a 4-core machine, and the same bench on a busier one gave 118 ms and 102 ms for the two budget cases.
 
 ### Precision
 
@@ -160,13 +160,13 @@ crashdummy docs was run on this repo and six open-source repos with agent files:
 
 | Rule                   | Findings | True positives |
 | ---------------------- | -------- | -------------- |
-| `stale/missing-path`   | 5        | 5              |
+| `stale/missing-path`   | 9        | 9              |
 | `stale/missing-script` | 0        | n/a            |
 | `stale/missing-symbol` | 1        | 1              |
 | `duplicate/section`    | 74       | 74             |
-| **All**                | **80**   | **80**         |
+| **All**                | **84**   | **84**         |
 
-80 of 80 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script check found nothing and the symbol check found one, so their precision on real repos is barely shown yet.
+84 of 84 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script check found nothing and the symbol check found one, so their precision on real repos is barely shown yet.
 
 ## What it checks
 
@@ -185,9 +185,11 @@ Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/00
 
 - **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills (`.claude/skills/`), unless the skill sets `disable-model-invocation: true`.
 - **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested Claude skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
-- **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link, Cursor rules with only a `description`.
+- **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link or a Cursor `mdc:` link, Cursor rules with only a `description`.
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
+
+In Cursor rules, an `mdc:` link such as `[repo.md](mdc:ai/references/repo.md)` points at a repo path from the report root. A linked `.md` file is counted, and every target is checked for `stale/missing-path`.
 
 Symlinks are followed when their real path stays inside the report root, so a `.claude/skills` folder that links to `skills/` or `.agents/skills/` is counted. A link out of the root, or one that would loop, is not followed. Relative links in a file behind a symlinked folder resolve from its real path. A file reached through several paths (`CLAUDE.md` → `AGENTS.md`) is listed under each path but counted once in the totals.
 
@@ -195,8 +197,7 @@ Only always-loaded text moves the score. Conditional and on-demand tokens are re
 
 ## Limitations
 
-- **Cursor `mdc:` links are not followed.** A rule like `[repo.md](mdc:ai/references/repo.md)` reads as a URL, so the linked file is neither counted nor checked. This is not yet supported.
-- **Cursor and Windsurf entries are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`.
+- **Windsurf rules and `.cursorrules` are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`. Cursor's `.cursor/rules` files follow [Cursor's rules docs](https://docs.grok.com/build/agents-window/rules), including the on-demand load of files a rule links with `mdc:`: Cursor does not inline them, the agent reads them when it needs them.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
 - **Large monorepos are slow** (see [Speed](#speed)).
 
