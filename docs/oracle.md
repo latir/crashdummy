@@ -40,9 +40,11 @@ A test whose title says that nothing going wrong is the point (`does not throw`,
 
 The context is the first parameter of a `test(...)` callback and the second of a `test.for(table)(...)` callback. The parameters of a `test.each(table)(...)` callback are the table's data, not the context. If one named callback is registered in several forms, a parameter that is the context in any of them counts.
 
+A local wrapper that takes a test's title and body and declares the test itself (`function slowTest(name, fn) { return test(name, fn) }`) declares one test per call: `slowTest('adds', () => { ... })` is a test called `adds` whose body is the function passed in. When the wrapper picks between several declarations with the same title (`if (ci) return test.skip(name, fn); return test(name, fn)`), only one runs, so a call is one test: the plain one that runs the body it was given.
+
 ## What `oracle/weak-matcher` leaves alone
 
-It reports a test only when none of its assertions checks what a value is. Looking up one specific thing on a page (`screen.getByText('x')`, `wrapper.find('select')`, `el.querySelector('[data-x]')`, an attribute read) and asking whether it was found is the check, so that is not reported either. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
+It reports a test only when none of its assertions checks what a value is. Looking up one specific thing on a page (`screen.getByText('x')`, `wrapper.find('select')`, `el.querySelector('[data-x]')`, an attribute read) and asking whether it was found is the check, so that is not reported either. Only the lookup's own result counts: `expect(screen.getByTestId('total').textContent).toBeTruthy()` asks whether there is some text, not which, and is reported. One real check anywhere in the test, such as `toBe(3)`, makes the existence checks guards, so it stays quiet. It also stays quiet for a truthiness check on a value that is already a yes or no (`assert.ok(list.includes(x))`, `assert(result.success)`), and for `toHaveBeenCalledWith(expect.anything(), 'a', 'b')`, where the other arguments are pinned.
 
 ## What `oracle/interaction-only` leaves alone
 

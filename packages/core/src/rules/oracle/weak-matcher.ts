@@ -15,10 +15,11 @@ const BOOLEAN_PROP =
 /**
  * A query for one specific thing on a page: `screen.getByText('x')`, `wrapper.find('select')`,
  * `el.querySelector('[data-x]')`, an attribute read. The query already carries what is being
- * checked for, so asking whether it found something is the check.
+ * checked for, so asking whether it found something is the check. Only the query's own result
+ * counts: `getByTestId('value').textContent` asks whether some text exists, not which.
  */
-const PRESENCE_QUERY =
-  /\b(get|query|find)(All)?By\w+\(|\.(querySelector(All)?|find|locator|attributes|getAttribute)\(/;
+export const PRESENCE_QUERY =
+  /(\b(get|query|find)(All)?By\w+|\.(querySelector(All)?|find|locator|attributes|getAttribute))\([^]*\)$/;
 
 /**
  * The value is a yes or no, so asking whether it is truthy is the whole check:
@@ -87,7 +88,7 @@ export const weakMatcher: OracleRule = {
             (a) =>
               a.strength > 1 ||
               a.custom ||
-              (a.strength === 1 && PRESENCE_QUERY.test(a.subjectText ?? '')) ||
+              (a.strength === 1 && PRESENCE_QUERY.test((a.subjectText ?? '').trim())) ||
               (TRUTHY.has(a.matcher) && !a.negated && isBooleanValued(a.subject)),
           );
           if (checksAValue) continue;

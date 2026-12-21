@@ -839,6 +839,24 @@ describe('third review', () => {
       expect(s.tests.map((t) => t.id)).toEqual(['outer > inner > t']);
     });
 
+    test('a wrapper that takes the title and body declares one test per call, with both', () => {
+      const s = sum(`function wrapped(name, fn) {
+          if (ready) return test(name, fn);
+          return test.skip(name, fn);
+        }
+        wrapped('adds', () => { expect(add(1, 2)).toBe(3); expect(add(0, 0)).toBe(0); });
+        describe('s', () => { wrapped('subtracts', () => { expect(sub(2, 1)).toEqual(1); }); });`);
+      expect(shape(s)).toEqual({ adds: ['toBe:4', 'toBe:4'], 's > subtracts': ['toEqual:4'] });
+      expect(s.tests.map((t) => t.modifier)).toEqual([undefined, undefined]);
+    });
+
+    test('a wrapper given a named function runs that function as the body', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function body() { expect(1).toBe(1); }
+        wrapped('named', body);`);
+      expect(shape(s)).toEqual({ named: ['toBe:4'] });
+    });
+
     test('describe(name, namedFunction) puts its tests under that name', () => {
       const s = sum(`function register() { test('a', () => { expect(1).toBe(1); }); }
         describe('s', register);`);

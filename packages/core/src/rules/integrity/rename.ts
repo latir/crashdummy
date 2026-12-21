@@ -183,6 +183,31 @@ function sharesWord(x: string, y: string): boolean {
 }
 
 /**
+ * Suites that were renamed: a `describe` name that is gone after the change, whose tests that were
+ * matched now sit in one suite of the new file. Most of its matched tests must agree on where they
+ * went, so a suite split in two is not taken for a rename.
+ */
+function renamedSuites(pool: Pool, anchors: readonly Pair[]): Map<string, string> {
+  const now = new Set(pool.all.after.map(suiteOf));
+  const moves = new Map<string, Map<string, number>>();
+  for (const p of anchors) {
+    const from = suiteOf(p.before);
+    const to = suiteOf(p.after);
+    if (from === to || now.has(from)) continue;
+    const counts = moves.get(from) ?? new Map<string, number>();
+    counts.set(to, (counts.get(to) ?? 0) + 1);
+    moves.set(from, counts);
+  }
+  const out = new Map<string, string>();
+  for (const [from, counts] of moves) {
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const [to, n] = [...counts].sort((x, y) => y[1] - x[1])[0]!;
+    if (n * 2 > total) out.set(from, to);
+  }
+  return out;
+}
+
+/**
  * Step 4: the same place. A test that was renamed and rewritten has neither the same name nor the
  * same body, but it still sits between the same two tests that did not change. Within one suite,
  * the removed and added tests that sit in the same gap between matched tests are taken to be the
@@ -203,15 +228,16 @@ export function pairByPosition(pool: Pool): void {
     anchors.filter((p) => p.before.loc.line < t.loc.line).length;
   const gapAfter = (t: TestCase): number =>
     anchors.filter((p) => p.after.loc.line < t.loc.line).length;
-  const key = (t: TestCase, gap: number): string => `${suiteOf(t)}\u0000${gap}`;
+  const renamed = renamedSuites(pool, anchors);
+  const key = (suite: string, gap: number): string => `${suite}\u0000${gap}`;
   const removed = new Map<string, TestCase[]>();
   for (const t of pool.removed) {
-    const k = key(t, gapBefore(t));
+    const k = key(renamed.get(suiteOf(t)) ?? suiteOf(t), gapBefore(t));
     removed.set(k, [...(removed.get(k) ?? []), t]);
   }
   const added = new Map<string, TestCase[]>();
   for (const t of pool.added) {
-    const k = key(t, gapAfter(t));
+    const k = key(suiteOf(t), gapAfter(t));
     added.set(k, [...(added.get(k) ?? []), t]);
   }
   for (const [k, gone] of removed) {

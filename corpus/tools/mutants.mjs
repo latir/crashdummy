@@ -70,6 +70,15 @@ const BOOLEAN_SUBJECT =
 /** Whether source text reads as a yes/no value. */
 export const looksBoolean = (text) => BOOLEAN_SUBJECT.test(text.trim());
 
+/**
+ * A page query, whose result is the check: `screen.getByText('x')`. `oracle/weak-matcher` leaves
+ * `toBeTruthy()` on one alone, so weakening a check on one to it is not a defect the rule should
+ * report. The same pattern as the rule's `PRESENCE_QUERY`.
+ */
+const PRESENCE_QUERY =
+  /(\b(get|query|find)(All)?By\w+|\.(querySelector(All)?|find|locator|attributes|getAttribute))\([^]*\)$/;
+export const looksLikeQuery = (text) => PRESENCE_QUERY.test(text.trim());
+
 /** The assertions of a test that are plain `expect(...).matcher(...)` chains written in the test. */
 function expectChains(f) {
   return f.assertions.filter(
@@ -179,6 +188,7 @@ export function candidates(analysis, source) {
           !a.negated &&
           a.node.callee.property &&
           !looksBoolean(a.subjectText ?? '') &&
+          !looksLikeQuery(a.subjectText ?? '') &&
           !(
             a.node.arguments?.[0]?.type === 'Literal' &&
             typeof a.node.arguments[0].value === 'boolean'
