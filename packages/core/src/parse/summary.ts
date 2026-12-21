@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 8;
+export const SUMMARY_VERSION = 9;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -224,7 +224,13 @@ const TYPE_SELECTORS = new Set([
 ]);
 /** `expectTypeOf(fn).parameter(0)`: the same, taking an argument. */
 const TYPE_SELECTOR_CALLS = new Set(['parameter']);
-const EXPECT_ROOTS = new Set(['expect', 'expect.soft', 'expect.poll', 'expectTypeOf']);
+const EXPECT_ROOTS = new Set([
+  'expect',
+  'expect.soft',
+  'expect.poll',
+  'expect.element',
+  'expectTypeOf',
+]);
 
 interface Assertion {
   ref: MatcherRef;
@@ -279,7 +285,126 @@ const STRICT_METHODS: Record<string, string> = {
 
 /** A function named like a check: `expectNoViolations`, `assertValid`. Not `expected` or `assertion`. */
 const HELPER_NAME = /^(expect|assert)[A-Z_]/;
+const SKIP_CALLS = new Set([
+  'expect',
+  'assert',
+  'describe',
+  'it',
+  'test',
+  'beforeEach',
+  'afterEach',
+]);
+
+/** The names a body calls, sorted and without the framework's own, for telling tests apart. */
+function calledNames(body: AstNode): string[] {
+  const names = new Set<string>();
+  const visit = (node: AstNode): void => {
+    if (node.type === 'CallExpression') {
+      const callee = child(node, 'callee');
+      const c = callee ? unwrap(callee) : undefined;
+      const name =
+        c?.type === 'Identifier'
+          ? str(c, 'name')
+          : c?.type === 'MemberExpression' && c['computed'] !== true
+            ? str(child(c, 'property') ?? c, 'name')
+            : undefined;
+      if (name && !SKIP_CALLS.has(name) && !/^(to[A-Z]|not$|resolves$|rejects$)/.test(name)) {
+        names.add(name);
+      }
+    }
+    for (const value of Object.values(node)) {
+      const kids = Array.isArray(value) ? value : [value];
+      for (const k of kids) if (isNode(k)) visit(k);
+    }
+  };
+  visit(body);
+  return [...names].sort().slice(0, 60);
+}
+
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
+
+/** Assertions a test runner puts on the test's own argument (ava, tap): `t.is`, `t.true`, ... */
+const CONTEXT_ASSERTIONS = new Set([
+  'is',
+  'not',
+  'true',
+  'false',
+  'truthy',
+  'falsy',
+  'deepEqual',
+  'notDeepEqual',
+  'like',
+  'throws',
+  'throwsAsync',
+  'notThrows',
+  'notThrowsAsync',
+  'regex',
+  'notRegex',
+  'snapshot',
+  'assert',
+  'pass',
+  'fail',
+  'equal',
+  'notEqual',
+  'same',
+  'ok',
+  'notOk',
+  'match',
+  'rejects',
+  'resolves',
+]);
+
+const HTTP_STEPS = new Set([
+  'get',
+  'post',
+  'put',
+  'patch',
+  'delete',
+  'del',
+  'head',
+  'options',
+  'send',
+  'set',
+  'query',
+  'field',
+  'attach',
+  'auth',
+  'type',
+  'accept',
+]);
+
+/**
+ * `.expect(status)` on a request chain (supertest): the call that checks the response. A chain
+ * that starts from `expect(...)` is not one, and a bare `.expect(...)` needs an HTTP step before it.
+ */
+function isSupertestExpect(member: AstNode, args: AstNode[]): boolean {
+  if (member['computed'] === true || args.length === 0) return false;
+  const prop = child(member, 'property');
+  if (!prop || str(prop, 'name') !== 'expect') return false;
+  let n: AstNode | undefined = child(member, 'object');
+  let step = false;
+  for (let guard = 0; n && guard < 30; guard++) {
+    n = unwrap(n);
+    if (n.type === 'CallExpression') {
+      const callee = child(n, 'callee');
+      const inner = callee ? unwrap(callee) : undefined;
+      if (inner?.type === 'MemberExpression') {
+        const p = child(inner, 'property');
+        if (p && HTTP_STEPS.has(str(p, 'name') ?? '')) step = true;
+        n = child(inner, 'object');
+      } else {
+        n = inner;
+      }
+    } else if (n.type === 'MemberExpression') {
+      n = child(n, 'object');
+    } else if (n.type === 'AwaitExpression') {
+      n = child(n, 'argument');
+    } else {
+      return step && n.type === 'Identifier' && str(n, 'name') !== 'expect';
+    }
+  }
+  return false;
+}
 
 const ASSERT_MODULES = new Set(['assert', 'node:assert']);
 const ASSERT_STRICT_MODULES = new Set(['assert/strict', 'node:assert/strict']);
@@ -323,6 +448,10 @@ class AssertionFinder {
     if (c.type === 'MemberExpression') {
       const chain = this.expectChain(c, args);
       if (chain) return chain;
+      // supertest: `request(app).post('/x').send(body).expect(400)`
+      if (isSupertestExpect(c, args)) {
+        return { ref: { name: 'supertest.expect' }, subject: undefined, custom: true };
+      }
     }
 
     // The path as written: `helpers.expectOk(...)` is a local name, so it must not go through
@@ -331,6 +460,19 @@ class AssertionFinder {
     if (!path) return undefined;
     const asserted = this.assertCall(path, args);
     if (asserted) return asserted;
+
+    // ava and tap hand each test its assertions: `t.is(a, b)`, `t.deepEqual(a, b)`
+    if (
+      path.length === 2 &&
+      CONTEXT_ASSERTIONS.has(path[1] ?? '') &&
+      this.isContextObject(path[0] ?? '')
+    ) {
+      return { ref: { name: path.join('.') }, subject: args[0], custom: true };
+    }
+    // sinon's own assertions: `sinon.assert.calledOnce(stub)`
+    if (path.length === 3 && path[0] === 'sinon' && path[1] === 'assert') {
+      return { ref: { name: path.join('.') }, subject: args[0], custom: true };
+    }
 
     if (path[0] !== 'expect' && this.custom.some((re) => re.test(path.join('.')))) {
       return { ref: { name: path.join('.') }, subject: args[0], custom: true };
@@ -430,6 +572,12 @@ class AssertionFinder {
       subject: root === 'expect.poll' ? undefined : subject,
       ...(typeLevel ? { typeLevel: true as const } : {}),
     };
+  }
+
+  /** Whether a name is the whole test context: `t` in `test('x', (t) => ...)`. */
+  private isContextObject(name: string): boolean {
+    const b = this.lookup(name);
+    return b?.testContext === true && b.contextObject === true;
   }
 
   /**
@@ -1925,6 +2073,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         t.bodyHash ?? hashNode(callback ? child(callback.node, 'body') : t.fnRef?.node);
 
       const tc: TestCase = { id, title: t.name, loc: t.loc, matchers: out.uses, bodyHash };
+      if (t.body) tc.calls = calledNames(t.body);
       const inheritedFrom = [...t.ancestors].reverse().find((f) => f.modifier);
       const modifier = t.modifier ?? inheritedFrom?.modifier;
       if (modifier) tc.modifier = modifier;

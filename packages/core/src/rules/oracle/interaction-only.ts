@@ -24,12 +24,44 @@ function chainRoot(node: AstNode): AstNode | undefined {
   return undefined;
 }
 
+/** The names a binding pattern introduces: `r`, `{ a, b: c }`, `[x, ...rest]`. */
+function namesOf(pattern: AstNode | undefined, out: string[] = []): string[] {
+  if (!pattern) return out;
+  if (pattern.type === 'Identifier') {
+    const name = str(pattern, 'name');
+    if (name) out.push(name);
+  } else if (pattern.type === 'AssignmentPattern') namesOf(child(pattern, 'left'), out);
+  else if (pattern.type === 'RestElement') namesOf(child(pattern, 'argument'), out);
+  else if (pattern.type === 'ArrayPattern') {
+    for (const el of children(pattern, 'elements')) namesOf(el, out);
+  } else if (pattern.type === 'ObjectPattern') {
+    for (const prop of children(pattern, 'properties')) {
+      namesOf(prop.type === 'Property' ? child(prop, 'value') : prop, out);
+    }
+  }
+  return out;
+}
+
+/** Whether any of `names` is read anywhere under `node`, apart from the declaration `skip`. */
+function isRead(node: AstNode, names: ReadonlySet<string>, skip: AstNode | undefined): boolean {
+  if (node === skip) return false;
+  if (node.type === 'Identifier' && names.has(str(node, 'name') ?? '')) return true;
+  for (const value of Object.values(node)) {
+    const kids = Array.isArray(value) ? value : [value];
+    for (const k of kids) if (isNode(k) && isRead(k, names, skip)) return true;
+  }
+  return false;
+}
+
 /**
- * A call whose result is stored or awaited: `const r = f()`, `const r = await f()`. Functions
+ * A call whose result is stored and never used: `const r = f()` where `r` is not read again. A
+ * result that is used (`const user = userEvent.setup(); await user.click(...)`) is the code under
+ * test being driven, so a test that then checks only a call is checking how it behaved. Functions
  * inside the test are not looked into: nothing says they run. `mocks` are the names the mocking
- * library goes by (`vi`, `jest`, or what it was imported as).
+ * library goes by (`vi`, `jest`, or what it was imported as); `body` is the test body, where a
+ * later read of the name would be.
  */
-function capturesResult(node: AstNode, mocks: ReadonlySet<string>): boolean {
+function capturesResult(node: AstNode, mocks: ReadonlySet<string>, body: AstNode): boolean {
   if (node.type === 'VariableDeclarator') {
     const init = child(node, 'init');
     const value = init ? unwrap(init) : undefined;
@@ -39,13 +71,16 @@ function capturesResult(node: AstNode, mocks: ReadonlySet<string>): boolean {
       // creating or configuring a mock is not calling the code under test: follow the whole
       // chain (`vi.fn().mockResolvedValue(x)`) back to what it starts from
       const root = chainRoot(inner);
-      return !(root?.type === 'Identifier' && mocks.has(str(root, 'name') ?? ''));
+      if (root?.type === 'Identifier' && mocks.has(str(root, 'name') ?? '')) return false;
+      const id = child(node, 'id');
+      const names = new Set(namesOf(id));
+      return names.size > 0 && !isRead(body, names, id);
     }
   }
   for (const value of Object.values(node)) {
     const kids = Array.isArray(value) ? value : [value];
     for (const k of kids) {
-      if (isNode(k) && !isFunction(k) && capturesResult(k, mocks)) return true;
+      if (isNode(k) && !isFunction(k) && capturesResult(k, mocks, body)) return true;
     }
   }
   return false;
@@ -90,7 +125,7 @@ export const interactionOnly: OracleRule = {
           // `not.toHaveBeenCalled()` says nothing was sent: the absence is the behaviour. Counts
           // and arguments are different: `not.toHaveBeenCalledTimes(2)` passes when calls happened.
           if (test.assertions.some((a) => a.negated && NO_CALL.test(a.matcher))) continue;
-          if (!test.body || !capturesResult(test.body, mocks)) continue;
+          if (!test.body || !capturesResult(test.body, mocks, test.body)) continue;
           findings.push(
             oracleFinding(interactionOnly, ctx.file, {
               test: test.id,

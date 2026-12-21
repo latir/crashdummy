@@ -194,7 +194,7 @@
    "testId": "`${名}画面で薄い文字が地の上で読める`",
    "title": "`${名}画面で薄い文字が地の上で読める`",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p028ec19a9",
@@ -415,7 +415,7 @@
    "testId": "Server > POST /voice > returns 400 when neither audio nor text is provided",
    "title": "returns 400 when neither audio nor text is provided",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p64545b72f",
@@ -532,7 +532,7 @@
    "testId": "createMainAction > extracted helper functions > buildCleanupFn tears down only once across repeated calls",
    "title": "buildCleanupFn tears down only once across repeated calls",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4f456de50",
@@ -545,7 +545,7 @@
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > mostra \"Trocar pasta\" quando já há uma pasta vinculada",
    "title": "mostra \"Trocar pasta\" quando já há uma pasta vinculada",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pae9eaa3d2",
@@ -558,7 +558,7 @@
    "testId": "deleteWorker is idempotent > re-running after a real delete is still a no-op",
    "title": "re-running after a real delete is still a no-op",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p77b1a6ccb",
@@ -597,7 +597,7 @@
    "testId": "established overlay auto rebase > selects related tests for a non-conflicting module edited by the fixer",
    "title": "selects related tests for a non-conflicting module edited by the fixer",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p1a803dcb3",
@@ -610,7 +610,7 @@
    "testId": "SynStep validation and interaction > calls onClick when Space key is pressed",
    "title": "calls onClick when Space key is pressed",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pdc837be8a",
@@ -688,7 +688,7 @@
    "testId": "code actions: infer return type > refuses when the written type would collide with one the body declares",
    "title": "refuses when the written type would collide with one the body declares",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa9dd52669",
@@ -701,7 +701,7 @@
    "testId": "SessionTurnChanges > falls back to request stats when another chat becomes most recent",
    "title": "falls back to request stats when another chat becomes most recent",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pf93a3da33",
@@ -714,7 +714,7 @@
    "testId": "`snapshot branch guard rejects ${refType} ${branch}`",
    "title": "`snapshot branch guard rejects ${refType} ${branch}`",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd8bea3d2b",
@@ -740,7 +740,7 @@
    "testId": "repository governance > release tags are immutable and constrained to the version namespace",
    "title": "release tags are immutable and constrained to the version namespace",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p8a469a540",
@@ -779,7 +779,7 @@
    "testId": "ActivityFeedHandler > should process persona messages for mentions and notifications",
    "title": "should process persona messages for mentions and notifications",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p50d36d32b",
@@ -844,7 +844,7 @@
    "testId": "PR 5890 settlement provenance and visible dedupe > %s without a visible result still alerts",
    "title": "%s without a visible result still alerts",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p3b8feffa3",
@@ -870,7 +870,7 @@
    "testId": "epic sidebar selection mode > renders loading chat and artifact panels before the epic session handle exists",
    "title": "renders loading chat and artifact panels before the epic session handle exists",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p7920237d3",
@@ -935,7 +935,7 @@
    "testId": "useApiClient > logs out and shows an error when a request is forbidden",
    "title": "logs out and shows an error when a request is forbidden",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa2cf9cafa",
@@ -948,7 +948,7 @@
    "testId": "createMainAction > performCleanup with containers started > stops containers and cleans host iptables when both flags are set",
    "title": "stops containers and cleans host iptables when both flags are set",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa74437f27",
@@ -1013,7 +1013,7 @@
    "testId": "Launch settings > says a scheduled one follows the setting saved when it starts",
    "title": "says a scheduled one follows the setting saved when it starts",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p551911854",
@@ -1130,7 +1130,7 @@
    "testId": "the Prompter panel: what each state shows (07-ux 2.4) > offers Set up… to anyone when there is no key, which opens the wizard (WP13.6)",
    "title": "offers Set up… to anyone when there is no key, which opens the wizard (WP13.6)",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p166562d9a",
@@ -1169,7 +1169,7 @@
    "testId": "code actions: infer return type > still offers the return type when parameter types are missing too",
    "title": "still offers the return type when parameter types are missing too",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pdf6279b54",
@@ -1299,7 +1299,7 @@
    "testId": "cat-select readonly > still disables when disabled",
    "title": "still disables when disabled",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p1598315b1",
@@ -1377,7 +1377,7 @@
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > chama pickFolder ao pressionar \"Vincular pasta\"",
    "title": "chama pickFolder ao pressionar \"Vincular pasta\"",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p0ad52cc0a",
@@ -1390,7 +1390,7 @@
    "testId": "useSharedFiles hook > pickAndShareFiles > permite uma nova chamada após o picker anterior finalizar",
    "title": "permite uma nova chamada após o picker anterior finalizar",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pc7e72134a",
@@ -1494,7 +1494,7 @@
    "testId": "Clear Script Environment Cache Command Tests > delegates coordinated inline cache and project cleanup",
    "title": "delegates coordinated inline cache and project cleanup",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p697a0b00f",
@@ -1546,7 +1546,7 @@
    "testId": "ng Dialog > closes on a backdrop press unless dirty",
    "title": "closes on a backdrop press unless dirty",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4c4f03322",
@@ -1559,7 +1559,7 @@
    "testId": "Events > should not open the editor on double click if onCellDoubleClick prevents default",
    "title": "should not open the editor on double click if onCellDoubleClick prevents default",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p1b3133777",
@@ -1572,7 +1572,7 @@
    "testId": "AgentService pi-runtime prompt assembly (#12) > P0-①：status=rebuilt 时打 warn（上下文已丢，需可观测）",
    "title": "P0-①：status=rebuilt 时打 warn（上下文已丢，需可观测）",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pcca156bb0",
@@ -1598,7 +1598,7 @@
    "testId": "CompareView > formats a negative multi-second delta with magnitude then sign",
    "title": "formats a negative multi-second delta with magnitude then sign",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p37d780d21",
@@ -1637,7 +1637,7 @@
    "testId": "<MonitorATMServicesView> > User interactions and tracking > Should track view all traces",
    "title": "Should track view all traces",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9d7a91a9b",
@@ -1650,7 +1650,7 @@
    "testId": "invalidates inherited sessions when a fresh check finds external defaults changes",
    "title": "invalidates inherited sessions when a fresh check finds external defaults changes",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9e932f003",
@@ -1676,7 +1676,7 @@
    "testId": "codexStateDatabaseDiagnostic > reports state_5.sqlite presence without creating it",
    "title": "reports state_5.sqlite presence without creating it",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pca805c742",
@@ -1702,7 +1702,7 @@
    "testId": "the learner's own in a plan (spec 04, section 6.9): building > no new loop by calling > refuses a procedure calling itself",
    "title": "refuses a procedure calling itself",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pf2df1f5b6",
@@ -1793,7 +1793,7 @@
    "testId": "createActorSource (REQ-008) > returns null for ewds until WS4 adapter is wired",
    "title": "returns null for ewds until WS4 adapter is wired",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pb1984e257",
@@ -1819,7 +1819,7 @@
    "testId": "loopback API > mints a delegate, registers its capability, and lists it",
    "title": "mints a delegate, registers its capability, and lists it",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pb6221fa95",
@@ -1832,7 +1832,7 @@
    "testId": "`snapshot branch guard accepts ${branch}`",
    "title": "`snapshot branch guard accepts ${branch}`",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa60f1d17a",
@@ -1884,7 +1884,7 @@
    "testId": "<MonitorATMServicesView> > ComponentWillUnmount remove listener",
    "title": "ComponentWillUnmount remove listener",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9877ed33e",
@@ -1975,7 +1975,7 @@
    "testId": "Carousel – autoPlay > cleans up the interval timer on unmount",
    "title": "cleans up the interval timer on unmount",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p2f7493c21",
@@ -1988,7 +1988,7 @@
    "testId": "Base > switching organizations > reloads the page after picking a different organization",
    "title": "reloads the page after picking a different organization",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd025b55fb",
@@ -2053,7 +2053,7 @@
    "testId": "user-preferences > setUserPreferences > upserts preferences",
    "title": "upserts preferences",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p75d450e4d",
@@ -2144,7 +2144,7 @@
    "testId": "Clear Script Environment Cache Command Tests > cancels without clearing the cache or touching project settings",
    "title": "cancels without clearing the cache or touching project settings",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p627f8a48f",
@@ -2170,7 +2170,7 @@
    "testId": "established overlay auto rebase > selects related tests for a non-conflicting module edited by the fixer",
    "title": "selects related tests for a non-conflicting module edited by the fixer",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p0b2593d8e",
@@ -2248,7 +2248,7 @@
    "testId": "marca acromática — o accent do produto permanece > o accent que permanece é cromático e separável do neutro do mesmo grau",
    "title": "o accent que permanece é cromático e separável do neutro do mesmo grau",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p582f8e44e",
@@ -2339,7 +2339,7 @@
    "testId": "the desktop app adds hotkeys, the app section and the microphone mode",
    "title": "the desktop app adds hotkeys, the app section and the microphone mode",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9e6e84114",
@@ -2378,7 +2378,7 @@
    "testId": "useActiveFileWatch > does not leave a watcher active after unmounting during async setup",
    "title": "does not leave a watcher active after unmounting during async setup",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd5c1f33d1",
@@ -2404,7 +2404,7 @@
    "testId": "Grok Bot brainbeat webhook > dispatches every matching POST at once instead of one after another",
    "title": "dispatches every matching POST at once instead of one after another",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pfc760d1d5",
@@ -2443,7 +2443,7 @@
    "testId": "useSharedFiles hook > pasta vinculada (T-701 — compartilhar por pasta sem duplicar) > loadLinkedFolder > marca isFolderFileEnabled(uri) true quando já existe entrada linked com o mesmo localUri",
    "title": "marca isFolderFileEnabled(uri) true quando já existe entrada linked com o mesmo localUri",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9411ae92b",
@@ -2482,7 +2482,7 @@
    "testId": "eslint.config.mjs: the dated exemption covers exactly the seeded shell, and only the complexity block",
    "title": "eslint.config.mjs: the dated exemption covers exactly the seeded shell, and only the complexity block",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p28ae95098",
@@ -2495,7 +2495,7 @@
    "testId": "POST /inbox/trust/* — operator-tunable trust policy (B2) > rejects the global sentinel and an invalid level",
    "title": "rejects the global sentinel and an invalid level",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p7e89655bc",
@@ -2573,7 +2573,7 @@
    "testId": "NodeIcon > falls back when type kind is missing",
    "title": "falls back when type kind is missing",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p8c6feaff5",
@@ -2586,7 +2586,7 @@
    "testId": "StatusDeck (slice 461) > inference status badge tone follows AI state tier",
    "title": "inference status badge tone follows AI state tier",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pf6b92ed65",
@@ -2664,7 +2664,7 @@
    "testId": "Server > should reject air purifier fan control for non-admin",
    "title": "should reject air purifier fan control for non-admin",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p5dee2e64d",
@@ -2690,7 +2690,7 @@
    "testId": "SynStep validation and interaction > calls onClick when Enter key is pressed",
    "title": "calls onClick when Enter key is pressed",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pfadaf4f92",
@@ -2729,7 +2729,7 @@
    "testId": "Events > should be able to open the editor on single click using onCellClick",
    "title": "should be able to open the editor on single click using onCellClick",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p1348fe4ec",
@@ -2755,7 +2755,7 @@
    "testId": "PythonEnvironmentManagers getLastKnownEnvironment > passes same-manager batch unsets to the manager atomically",
    "title": "passes same-manager batch unsets to the manager atomically",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa7c0ca9e3",
@@ -2794,7 +2794,7 @@
    "testId": "the now-playing card > says something is playing that it cannot identify, and names nothing",
    "title": "says something is playing that it cannot identify, and names nothing",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pb6fcbff8e",
@@ -2820,7 +2820,7 @@
    "testId": "zero-config app port flow > prompts again when only the checkout revision changed",
    "title": "prompts again when only the checkout revision changed",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pc1fb1d752",
@@ -2898,7 +2898,7 @@
    "testId": "SharedFilesScreen handlers (T-302) > pasta vinculada (T-801 — compartilhar por pasta sem duplicar) > gate de servidor (T-801 — isServerRunning prop) > deve mostrar card de aviso quando servidor não está rodando e pasta vinculada existe",
    "title": "deve mostrar card de aviso quando servidor não está rodando e pasta vinculada existe",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pf2f71e4d0",
@@ -2924,7 +2924,7 @@
    "testId": "SharedFilesScreen handlers (T-302) > handleSharePress > chama pickAndShareFiles ao pressionar \"Compartilhar arquivos\"",
    "title": "chama pickAndShareFiles ao pressionar \"Compartilhar arquivos\"",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "padcddf56d",
@@ -2937,7 +2937,7 @@
    "testId": "Clear Script Environment Cache Command Tests > clears cache before inline settings cleanup and unloads removed projects",
    "title": "clears cache before inline settings cleanup and unloads removed projects",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pcbeb5408c",

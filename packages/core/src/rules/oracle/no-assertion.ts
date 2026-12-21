@@ -2,6 +2,16 @@ import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 
 /**
+ * A title that says the point is that nothing goes wrong: "does not throw", "doesn't crash",
+ * "without error", "gracefully", "is safe", "is a no-op". Such a test is a smoke test on purpose,
+ * and failing it means the call threw, so it is not a test that checks nothing.
+ */
+const SMOKE_TITLE =
+  /\b(does|do|should|must|will)?\s*(not|never|n't)\s+(throw|crash|error|blow up|fail|reject)|\bdoesn't\s+(throw|crash|error|fail)|\bwithout\s+(throwing|crashing|errors?|failing|rejecting)|\bgraceful(ly)?\b|\b(is|are)\s+safe\b|\b(is|are)\s+(a\s+)?no-?ops?\b/i;
+
+const titleOf = (id: string): string => id.slice(id.lastIndexOf(' > ') + 3);
+
+/**
  * A test that runs code but checks nothing passes whatever the code does. Assertions inside local
  * helpers the test calls count, one level deep. A helper imported from another file cannot be
  * followed: it counts when it is named `expectX` or `assertX`, and otherwise its name has to be
@@ -23,7 +33,12 @@ export const noAssertion: OracleRule = {
       finish: () =>
         ctx
           .facts()
-          .filter((t) => !isDisabled(t.modifier) && t.assertions.length === 0)
+          .filter(
+            (t) =>
+              !isDisabled(t.modifier) &&
+              t.assertions.length === 0 &&
+              !SMOKE_TITLE.test(titleOf(t.id)),
+          )
           .map((t) =>
             oracleFinding(noAssertion, ctx.file, {
               test: t.id,
