@@ -1,4 +1,5 @@
 import { integrityRules } from '../rules/integrity/index.js';
+import { ruleDefaults } from '../rules/defaults.js';
 import { oracleRules } from '../rules/oracle/index.js';
 import type { UnknownMatcher } from '../types.js';
 
@@ -142,6 +143,13 @@ export function explainRule(id: string): string | undefined {
     '',
     `Why: ${doc.principle}`,
     `Evidence${meta ? ` (${meta.evidence})` : ''}: ${doc.evidence}`,
+    ...(ruleDefaults[id] === 'off'
+      ? [
+          '',
+          'Off by default: its precision is not yet measured well enough (docs/precision.md).',
+          `Turn it on with { "rules": { "${id}": "on" } } in .crashdummy/config.json.`,
+        ]
+      : []),
     '',
     'Instead of:',
     indent(doc.bad),

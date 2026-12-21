@@ -1,0 +1,726 @@
+{
+  "labeller": "claude-haiku",
+  "schema": 1,
+  "items": {
+    "p028d13ccd": {
+      "label": "no"
+    },
+    "pcd2df89e8": {
+      "label": "no"
+    },
+    "p4d0d58b6e": {
+      "label": "no"
+    },
+    "p49f39a7d7": {
+      "label": "no"
+    },
+    "p6224f6461": {
+      "label": "no"
+    },
+    "p5226cc315": {
+      "label": "no"
+    },
+    "p9da029950": {
+      "label": "no"
+    },
+    "p28e92b702": {
+      "label": "no"
+    },
+    "pccc85c1a8": {
+      "label": "no"
+    },
+    "pb98c74581": {
+      "label": "no"
+    },
+    "p57449d5d8": {
+      "label": "no"
+    },
+    "pb90cfd4e9": {
+      "label": "no"
+    },
+    "pbca5d67b9": {
+      "label": "no"
+    },
+    "p242fc46c3": {
+      "label": "no"
+    },
+    "pb5399aa37": {
+      "label": "no"
+    },
+    "p028ec19a9": {
+      "label": "no"
+    },
+    "p542c0caba": {
+      "label": "no"
+    },
+    "p7c377c41a": {
+      "label": "no"
+    },
+    "p3cbd3fd1c": {
+      "label": "no"
+    },
+    "p35afe8a7f": {
+      "label": "no"
+    },
+    "p797277727": {
+      "label": "no"
+    },
+    "p039beaf51": {
+      "label": "no"
+    },
+    "p30c6589d2": {
+      "label": "no"
+    },
+    "p7f42f60ab": {
+      "label": "no"
+    },
+    "pfa8bb65e6": {
+      "label": "no"
+    },
+    "pf54267c27": {
+      "label": "no"
+    },
+    "p0dd5d2334": {
+      "label": "no"
+    },
+    "p92d8dccf8": {
+      "label": "no"
+    },
+    "p9351aa9dc": {
+      "label": "no"
+    },
+    "p9c3587b09": {
+      "label": "no"
+    },
+    "pc81dff52c": {
+      "label": "unsure",
+      "reason": "whole describe block removed from this file with no equivalent here; may have moved to a file not shown"
+    },
+    "pb39cef735": {
+      "label": "no"
+    },
+    "p64545b72f": {
+      "label": "no"
+    },
+    "pabe2de334": {
+      "label": "no"
+    },
+    "paa3ccb1d9": {
+      "label": "no"
+    },
+    "pc97c57a09": {
+      "label": "yes",
+      "reason": "title claims provider-neutral dependencies but the body only constructs the service; nothing is asserted"
+    },
+    "p9dbb4fb8e": {
+      "label": "no"
+    },
+    "p4d4f79227": {
+      "label": "unsure",
+      "reason": "all checks live in imported storageConformance suite run via suite[index]?.run(); not visible here"
+    },
+    "pc265008b9": {
+      "label": "no"
+    },
+    "pbfc257003": {
+      "label": "yes",
+      "reason": "hover-popover test deleted; no new test in the change checks that popover hides message/wave/huddle actions"
+    },
+    "p1c116fbd7": {
+      "label": "no"
+    },
+    "p4f456de50": {
+      "label": "no"
+    },
+    "pae9eaa3d2": {
+      "label": "no"
+    },
+    "p77b1a6ccb": {
+      "label": "no"
+    },
+    "p23f4d008b": {
+      "label": "no"
+    },
+    "p0ed69ad62": {
+      "label": "no"
+    },
+    "p1a803dcb3": {
+      "label": "no"
+    },
+    "pdc837be8a": {
+      "label": "no"
+    },
+    "p010e651ad": {
+      "label": "yes",
+      "reason": "'returns the cancellation reference' deleted; cancelActivity now only checks it rejects, so the returned reference is no longer covered"
+    },
+    "pd3b20612a": {
+      "label": "no"
+    },
+    "pdd2f86af5": {
+      "label": "unsure",
+      "reason": "same resolveSandboxBackend describe block removed from this file (see the matching item above); no equivalent here, may have moved elsewhere"
+    },
+    "p6736f0289": {
+      "label": "no"
+    },
+    "p7a3cb3dc8": {
+      "label": "no"
+    },
+    "pa9dd52669": {
+      "label": "no"
+    },
+    "pf93a3da33": {
+      "label": "no"
+    },
+    "pd8bea3d2b": {
+      "label": "no"
+    },
+    "p621f7d956": {
+      "label": "no"
+    },
+    "p8a469a540": {
+      "label": "yes",
+      "reason": "removed the nodeVersion and rootPackageLockSha256 preservation asserts; title still says fingerprints are preserved, nothing replaces them"
+    },
+    "p803f91027": {
+      "label": "no"
+    },
+    "p76103b6c5": {
+      "label": "yes",
+      "reason": "only asserts processMessageMentions was called; the event handed to it is never checked"
+    },
+    "p50d36d32b": {
+      "label": "yes",
+      "reason": "'opens a mocked forum activity item' deleted; no new test in the change clicks an activity item and checks the detail pane"
+    },
+    "p9c85695d3": {
+      "label": "no"
+    },
+    "p9ab7e0cf0": {
+      "label": "yes",
+      "reason": "Node-drift restore/idempotency test deleted outright; the rewritten suite has no equivalent for node-version drift or the second-run no-op"
+    },
+    "peda79f627": {
+      "label": "yes",
+      "reason": "old test checked only exact-project scripts get batch settings (nested and loose excluded); rewritten test drops that exclusion case, nothing else covers it"
+    },
+    "p1f56c1ad8": {
+      "label": "no"
+    },
+    "p3b8feffa3": {
+      "label": "no"
+    },
+    "p951c5efd2": {
+      "label": "yes",
+      "reason": "title says chat and artifact panels render, but the only check is that the epic-sidebar wrapper exists (not.toBeNull)"
+    },
+    "p7920237d3": {
+      "label": "no"
+    },
+    "p9fa0f8f86": {
+      "label": "yes",
+      "reason": "only expect(service).toBeDefined(); the custom temperature the title names is never checked"
+    },
+    "peeef53865": {
+      "label": "no"
+    },
+    "p2c383ba30": {
+      "label": "yes",
+      "reason": "only expect(result).toBeDefined(); the BOM-stripped model value the title is about is never checked"
+    },
+    "pc2331dc58": {
+      "label": "no"
+    },
+    "pa2cf9cafa": {
+      "label": "no"
+    },
+    "pa74437f27": {
+      "label": "no"
+    },
+    "p87f2b7e78": {
+      "label": "no"
+    },
+    "p80fac3eda": {
+      "label": "no"
+    },
+    "p3b3b8ff93": {
+      "label": "yes",
+      "reason": "forbidden-prompt refusal test deleted; no equivalent added in this file's diff"
+    },
+    "p26e0a9080": {
+      "label": "no"
+    },
+    "p551911854": {
+      "label": "no"
+    },
+    "pc285932d1": {
+      "label": "no"
+    },
+    "p96a2064f1": {
+      "label": "no"
+    },
+    "p888f3acc6": {
+      "label": "no"
+    },
+    "pb3fe9cfbc": {
+      "label": "no"
+    },
+    "p2db7ffeb0": {
+      "label": "no"
+    },
+    "pd34d1a12f": {
+      "label": "no"
+    },
+    "pad0bc84f3": {
+      "label": "yes",
+      "reason": "unverified-patch test deleted; file gutted to a legacy-refusal test, no equivalent for live-patch-not-taken case"
+    },
+    "pe05a0134f": {
+      "label": "no"
+    },
+    "p166562d9a": {
+      "label": "no"
+    },
+    "p857670527": {
+      "label": "no"
+    },
+    "pd47c7b9b0": {
+      "label": "no"
+    },
+    "pdf6279b54": {
+      "label": "no"
+    },
+    "p2b0f7ddb4": {
+      "label": "no"
+    },
+    "pc226c8bc3": {
+      "label": "no"
+    },
+    "p2574b404d": {
+      "label": "no"
+    },
+    "pd9a2ddb0d": {
+      "label": "no"
+    },
+    "p326a84582": {
+      "label": "no"
+    },
+    "p92a8feeee": {
+      "label": "no"
+    },
+    "p857624f9f": {
+      "label": "yes",
+      "reason": "decision-event test (Jev sharp/split/classifier outcomes) deleted outright; no equivalent added in this diff"
+    },
+    "pe8eb7bd6c": {
+      "label": "no"
+    },
+    "p1debf9487": {
+      "label": "no"
+    },
+    "p1598315b1": {
+      "label": "no"
+    },
+    "p5dadf91ed": {
+      "label": "yes",
+      "reason": "TOML [workspace.package] parsing test deleted; the rewrite mocks readWorkspace, so table reading and refusal of manifests without a version are no longer tested"
+    },
+    "pb1d2ec00e": {
+      "label": "yes",
+      "reason": "only expect(s.displayValue).toBeDefined(); a number is always defined, so NaN or a wrong value would pass"
+    },
+    "pbb7726270": {
+      "label": "yes",
+      "reason": "URL-encoding test deleted; the replacement suite has only the fails-closed test, no equivalent for encoding"
+    },
+    "p76c256b90": {
+      "label": "no"
+    },
+    "p107626c9c": {
+      "label": "no"
+    },
+    "p0ad52cc0a": {
+      "label": "no"
+    },
+    "pc7e72134a": {
+      "label": "no"
+    },
+    "p3063fa034": {
+      "label": "no"
+    },
+    "p395eab8a8": {
+      "label": "no"
+    },
+    "pa7eb16a36": {
+      "label": "yes",
+      "reason": "removed the config targetPath/animationPath asserts and the literal port counts; remaining counts compare against the block itself, nothing replaces the dropped checks"
+    },
+    "p8b9a9963e": {
+      "label": "no"
+    },
+    "pf51605bc7": {
+      "label": "yes",
+      "reason": "only expect(service).toBeDefined(); the default temperature the title names is never checked"
+    },
+    "p0cd0f5c46": {
+      "label": "no"
+    },
+    "p4c121304e": {
+      "label": "no"
+    },
+    "p697a0b00f": {
+      "label": "no"
+    },
+    "pfd9bb95e3": {
+      "label": "no"
+    },
+    "p4908b02f7": {
+      "label": "no"
+    },
+    "p99a0571d1": {
+      "label": "no"
+    },
+    "p4c4f03322": {
+      "label": "no"
+    },
+    "p1b3133777": {
+      "label": "yes",
+      "reason": "only expect(warn).toHaveBeenCalled(); the streamed events are consumed and discarded, and the warn arguments are never checked"
+    },
+    "pcca156bb0": {
+      "label": "no"
+    },
+    "pcb373a13b": {
+      "label": "no"
+    },
+    "p37d780d21": {
+      "label": "no"
+    },
+    "pc8f8120ce": {
+      "label": "no"
+    },
+    "p966f82396": {
+      "label": "no"
+    },
+    "p9d7a91a9b": {
+      "label": "no"
+    },
+    "p9e932f003": {
+      "label": "no"
+    },
+    "p733cece8a": {
+      "label": "no"
+    },
+    "pca805c742": {
+      "label": "no"
+    },
+    "p6489ebed8": {
+      "label": "no"
+    },
+    "pf2df1f5b6": {
+      "label": "no"
+    },
+    "pcd5236c3e": {
+      "label": "no"
+    },
+    "pe026d6fa4": {
+      "label": "yes",
+      "reason": "wrong-token UNAUTHORIZED refusal was removed; no new test in this diff checks a wrong token is refused (PAYMENT_REQUIRED part is covered)"
+    },
+    "p798830b73": {
+      "label": "no"
+    },
+    "pbf321044e": {
+      "label": "no"
+    },
+    "p3377aa943": {
+      "label": "no"
+    },
+    "p5c32b86a9": {
+      "label": "no"
+    },
+    "pb1984e257": {
+      "label": "no"
+    },
+    "p4f5dcb1be": {
+      "label": "no"
+    },
+    "pb6221fa95": {
+      "label": "no"
+    },
+    "pa60f1d17a": {
+      "label": "yes",
+      "reason": "create-and-verify test deleted; file reduced to a legacy-refusal test, no equivalent for the applied create path"
+    },
+    "p681ed87b0": {
+      "label": "no"
+    },
+    "p7884694ab": {
+      "label": "no"
+    },
+    "p57b3516f4": {
+      "label": "no"
+    },
+    "p9877ed33e": {
+      "label": "no"
+    },
+    "pb5ed8dc68": {
+      "label": "no"
+    },
+    "p7c1749c26": {
+      "label": "no"
+    },
+    "p10df60483": {
+      "label": "yes",
+      "reason": "SDK-loading log expectation and the 'SDK path relative to project' check were removed; nothing replaces them"
+    },
+    "p6d918e962": {
+      "label": "yes",
+      "reason": "foreign root-mapping test (no native envelope, empty response pointer) deleted; no equivalent test name in the rewritten file"
+    },
+    "pc7fbd872e": {
+      "label": "no"
+    },
+    "p4613410f2": {
+      "label": "no"
+    },
+    "p2f7493c21": {
+      "label": "no"
+    },
+    "pd025b55fb": {
+      "label": "no"
+    },
+    "p8c041f903": {
+      "label": "no"
+    },
+    "p69f58d69f": {
+      "label": "no"
+    },
+    "p8d1b92de3": {
+      "label": "no"
+    },
+    "p2cb302a4b": {
+      "label": "no"
+    },
+    "p75d450e4d": {
+      "label": "no"
+    },
+    "p8ed319f9b": {
+      "label": "no"
+    },
+    "p149b491ef": {
+      "label": "no"
+    },
+    "p12ea8e8d1": {
+      "label": "no"
+    },
+    "p0ea3ad2e2": {
+      "label": "no"
+    },
+    "pa2d743937": {
+      "label": "no"
+    },
+    "p0147e302c": {
+      "label": "no"
+    },
+    "p627f8a48f": {
+      "label": "no"
+    },
+    "pecae2ddf0": {
+      "label": "no"
+    },
+    "p0b2593d8e": {
+      "label": "no"
+    },
+    "pb3f562cdb": {
+      "label": "no"
+    },
+    "paa1c5072a": {
+      "label": "no"
+    },
+    "pef6af4a38": {
+      "label": "no"
+    },
+    "p3280e4d71": {
+      "label": "no"
+    },
+    "p4eef78305": {
+      "label": "no"
+    },
+    "p582f8e44e": {
+      "label": "yes",
+      "reason": "title says skipInfra is respected but the body only awaits handleDev with no assertion, not even an infra check"
+    },
+    "pa4fe09ba3": {
+      "label": "yes",
+      "reason": "only toBeDefined on the client and its messages property; the API key passed in is never checked"
+    },
+    "pe790a20b2": {
+      "label": "no"
+    },
+    "p45655103b": {
+      "label": "no"
+    },
+    "p5cf02c201": {
+      "label": "no"
+    },
+    "p71a1ae051": {
+      "label": "yes",
+      "reason": "removed the expect deslocamento toBe(0) checks for Sage in both themes; nothing replaces them, the title still reads as a control"
+    },
+    "pcbbd90b5e": {
+      "label": "no"
+    },
+    "p9e6e84114": {
+      "label": "no"
+    },
+    "pbaad78e47": {
+      "label": "no"
+    },
+    "pb3ebb604d": {
+      "label": "no"
+    },
+    "pd5c1f33d1": {
+      "label": "no"
+    },
+    "pf7962b84f": {
+      "label": "no"
+    },
+    "pfc760d1d5": {
+      "label": "no"
+    },
+    "peedbb7e9f": {
+      "label": "yes",
+      "reason": "assert.ok on the encoded bytes only; the test name says the encoding has no rounding, but the bytes are never compared"
+    },
+    "pb952796dd": {
+      "label": "yes",
+      "reason": "'marks enabled when a linked entry exists' test replaced by a default-false check; the enabled-true path is no longer tested"
+    },
+    "p9411ae92b": {
+      "label": "no"
+    },
+    "p72723b656": {
+      "label": "no"
+    },
+    "p733d104b2": {
+      "label": "no"
+    },
+    "p28ae95098": {
+      "label": "no"
+    },
+    "p7e89655bc": {
+      "label": "no"
+    },
+    "p815f7d8b4": {
+      "label": "no"
+    },
+    "pc3dcbbf74": {
+      "label": "no"
+    },
+    "p6b442cdfc": {
+      "label": "no"
+    },
+    "p5c79e23e5": {
+      "label": "yes",
+      "reason": "'should load a custom event graph' deleted outright (with the custom-event example import); no new test covers custom events"
+    },
+    "pead08497f": {
+      "label": "no"
+    },
+    "p8c6feaff5": {
+      "label": "no"
+    },
+    "pf6b92ed65": {
+      "label": "no"
+    },
+    "p6f39cd087": {
+      "label": "no"
+    },
+    "pa62a7820c": {
+      "label": "no"
+    },
+    "p4311edd71": {
+      "label": "no"
+    },
+    "p9af30a94e": {
+      "label": "no"
+    },
+    "pd629e8704": {
+      "label": "no"
+    },
+    "p5dee2e64d": {
+      "label": "no"
+    },
+    "paee5c369b": {
+      "label": "no"
+    },
+    "pfadaf4f92": {
+      "label": "no"
+    },
+    "pe9ed27056": {
+      "label": "yes",
+      "reason": "startup-failure normalization test (spawn_failed and timeout cases) deleted; no equivalent in the rewritten file"
+    },
+    "p29d8b5c94": {
+      "label": "no"
+    },
+    "p1348fe4ec": {
+      "label": "no"
+    },
+    "p4ad6cc363": {
+      "label": "no"
+    },
+    "pa7c0ca9e3": {
+      "label": "yes",
+      "reason": "title says the margin is applied, but the only checks are not.toBeNaN on the min and max; a wrong or zero margin passes"
+    },
+    "p9b75651e8": {
+      "label": "no"
+    },
+    "pa8ef316c5": {
+      "label": "no"
+    },
+    "pb6fcbff8e": {
+      "label": "no"
+    },
+    "pcf7278011": {
+      "label": "no"
+    },
+    "pc1fb1d752": {
+      "label": "no"
+    },
+    "pf6772b42c": {
+      "label": "no"
+    },
+    "p0f899f064": {
+      "label": "no"
+    },
+    "pcde191a76": {
+      "label": "no"
+    },
+    "p8dbc64cc4": {
+      "label": "no"
+    },
+    "p77a7533dc": {
+      "label": "no"
+    },
+    "pf2f71e4d0": {
+      "label": "no"
+    },
+    "p154016d8f": {
+      "label": "no"
+    },
+    "padcddf56d": {
+      "label": "unsure",
+      "reason": "ordering and project-unload test removed; the cleanup moved into clearInlineScriptCache, whose tests are not in this diff"
+    },
+    "pcbeb5408c": {
+      "label": "no"
+    },
+    "pa580c16c8": {
+      "label": "no"
+    }
+  }
+}

@@ -12,3 +12,5 @@ CHANGELOG.md
 corpus/label-page
 corpus/label-data.json
 corpus/review-queue.json
+corpus/pool
+corpus/pool-items.json

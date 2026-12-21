@@ -4,7 +4,13 @@
 //
 //   node corpus/tools/review-queue.mjs
 //
-// What goes in, in this order (the first six are "required", the last two are audits):
+// By default only what the three AI labellers did not settle, plus a small spot check:
+//   file-level   a finding that names no test (one item per case and rule)
+//   disagreement the models did not all give the same answer
+//   flipped      the model majority changed between the two labelling rounds
+//   calibration  the models all say no problem and crashdummy reports one (a few, to check the models)
+// With --full, the longer list: what goes in, in this order (the first six are "required", the
+// last two are audits):
 //   integrity   every integrity finding: they are gates, so a false positive costs the most
 //   file-level  every finding that names no test (one item per case and rule, `test` is null)
 //   contested   an oracle finding the models did not all agree on
@@ -41,6 +47,14 @@ export const ORDER = [
 ];
 export const REQUIRED = ['integrity', 'file-level', 'contested', 'disputed', 'missed', 'flipped'];
 
+/**
+ * The short queue: only what the AI labellers did not settle among themselves, plus a small
+ * spot check. Everything the three models agree on is taken as labelled.
+ */
+export const SHORT_ORDER = ['file-level', 'disagreement', 'flipped', 'calibration'];
+export const CALIBRATION_INTEGRITY = 8;
+export const CALIBRATION_ORACLE = 4;
+
 const isIntegrity = (rule) => rule.startsWith('integrity/');
 const keyOf = (c, t, r) => `${c}|${t}|${r}`;
 /** Key of a file-level finding: the case and rule, no test. */
@@ -67,7 +81,11 @@ export function buildQueue({
   round2,
   reasons = {},
   seed = SEED,
+  mode = 'full',
 }) {
+  const short = mode === 'disagreements';
+  const order = short ? SHORT_ORDER : ORDER;
+  const required = short ? SHORT_ORDER : REQUIRED;
   const picked = new Map(); // key -> { why: Set, ... }
   const all = [];
   for (const c of data.cases) {
@@ -87,7 +105,31 @@ export function buildQueue({
   };
 
   const disputed = new Map();
-  for (const item of all) {
+  if (short) {
+    for (const item of all) {
+      const { v1, v2 } = item;
+      // a model saw a problem and another did not; "no" against "unsure" alone is not a dispute
+      if (new Set(v2).size > 1 && v2.includes('yes')) add(item, 'disagreement');
+      if (majority(v1) !== majority(v2)) add(item, 'flipped');
+    }
+    // spot check: the models agree there is no problem, and crashdummy says there is one
+    const random = seededRandom(seed);
+    const agreed = all.filter(
+      (i) => i.engine !== undefined && i.v2.every((x) => x === 'no') && !picked.has(i.key),
+    );
+    const take = (list, n) => {
+      for (const item of shuffle(list, random).slice(0, n)) add(item, 'calibration');
+    };
+    take(
+      agreed.filter((i) => isIntegrity(i.r)),
+      CALIBRATION_INTEGRITY,
+    );
+    take(
+      agreed.filter((i) => !isIntegrity(i.r)),
+      CALIBRATION_ORACLE,
+    );
+  }
+  for (const item of short ? [] : all) {
     const { r, engine, v1, v2 } = item;
     const split = yesCount(v2) > 0 && yesCount(v2) < 3;
     const anyUnsure = v2.includes('unsure');
@@ -101,17 +143,18 @@ export function buildQueue({
   }
 
   const random = seededRandom(seed);
-  for (const rule of [...disputed.keys()].sort()) {
-    for (const item of shuffle(disputed.get(rule), random).slice(0, DISPUTED_PER_RULE)) {
-      add(item, 'disputed');
+  if (!short)
+    for (const rule of [...disputed.keys()].sort()) {
+      for (const item of shuffle(disputed.get(rule), random).slice(0, DISPUTED_PER_RULE)) {
+        add(item, 'disputed');
+      }
     }
-  }
   const taken = (item) => picked.has(item.key);
-  const hits = all.filter(
+  const hits = (short ? [] : all).filter(
     (i) => i.engine !== undefined && !isIntegrity(i.r) && yesCount(i.v2) === 3 && !taken(i),
   );
   for (const item of shuffle(hits, random).slice(0, AUDIT_HITS)) add(item, 'audit-hit');
-  const clears = all.filter(
+  const clears = (short ? [] : all).filter(
     (i) =>
       i.engine === undefined &&
       i.v2.every((x) => x === 'no') &&
@@ -120,7 +163,7 @@ export function buildQueue({
   );
   for (const item of shuffle(clears, random).slice(0, AUDIT_CLEARS)) add(item, 'audit-clear');
 
-  const rank = (why) => Math.min(...why.map((w) => ORDER.indexOf(w)));
+  const rank = (why) => Math.min(...why.map((w) => order.indexOf(w)));
   const items = [...picked.values()]
     .sort(
       (a, b) =>
@@ -135,7 +178,7 @@ export function buildQueue({
       title: item.t.title,
       rule: item.r,
       why,
-      required: why.some((w) => REQUIRED.includes(w)),
+      required: why.some((w) => required.includes(w)),
       engine: item.engine ?? null,
       votes: Object.fromEntries(
         MODELS.map((m, i) => [m, { r2: item.v2[i] ?? null, r1: item.v1[i] ?? null }]),
@@ -160,7 +203,7 @@ export function buildQueue({
     reasons: {},
   }));
   // file-level items rank after the integrity ones and before everything else
-  const at = items.findIndex((i) => ORDER.indexOf(i.why[0]) > ORDER.indexOf('file-level'));
+  const at = items.findIndex((i) => order.indexOf(i.why[0]) > order.indexOf('file-level'));
   const sorted = fileItems.sort(
     (a, b) => a.rule.localeCompare(b.rule) || a.case.localeCompare(b.case),
   );
@@ -206,7 +249,8 @@ function engineFindings(core, data, casesDir) {
   return { fired, fileLevel: [...fileLevel.values()] };
 }
 
-async function main() {
+async function main(argv = []) {
+  const full = argv.includes('--full');
   const data = loadData();
   const core = await import(pathToFileURL(join(root, 'packages/core/dist/index.js')).href);
   const labelsDir = join(root, 'corpus/labels');
@@ -225,6 +269,7 @@ async function main() {
     round1: load(join(labelsDir, 'round1')),
     round2: load(labelsDir),
     reasons,
+    mode: full ? 'full' : 'disagreements',
   });
   writeFileSync(
     join(root, 'corpus/review-queue.json'),
@@ -233,10 +278,10 @@ async function main() {
   const count = (why) => items.filter((i) => i.why.includes(why)).length;
   console.log(
     `${items.length} items, ${items.filter((i) => i.required).length} required:`,
-    Object.fromEntries(ORDER.map((w) => [w, count(w)])),
+    Object.fromEntries((full ? ORDER : SHORT_ORDER).map((w) => [w, count(w)])),
   );
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await main();
+  await main(process.argv.slice(2));
 }
