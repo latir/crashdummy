@@ -87,7 +87,7 @@ describe('a repo with agent files', () => {
     const dir = materialize('mixed-harness');
     const json = JSON.parse((await exec(['--format', 'json'], dir)).out) as DocsReport;
     expect(json.files).toHaveLength(8);
-    expect(json.score).toBeNull();
+    expect(json.score).toBe(100);
     const { alwaysLoadedTokens, conditionalTokens, onDemandTokens, deadTokens } = json.totals;
     expect(alwaysLoadedTokens).toBeGreaterThan(0);
     expect(conditionalTokens).toBeGreaterThan(0);
@@ -96,14 +96,14 @@ describe('a repo with agent files', () => {
 
     const pretty = (await exec([], dir)).out;
     expect(pretty).toContain('8 agent-facing files');
-    expect(pretty).toContain(`always loaded  ${alwaysLoadedTokens} tokens`);
-    expect(pretty).toContain(`conditional    ${conditionalTokens} tokens`);
-    expect(pretty).toContain(`on demand      ${onDemandTokens} tokens`);
-    expect(pretty).toContain('dead           0 tokens');
+    expect(pretty).toContain(`always loaded  ~${alwaysLoadedTokens} tokens`);
+    expect(pretty).toContain(`conditional    ~${conditionalTokens} tokens`);
+    expect(pretty).toContain(`on demand      ~${onDemandTokens} tokens`);
+    expect(pretty).toContain('dead           ~0 tokens');
 
     const agent = (await exec(['--format', 'agent'], dir)).out;
     expect(agent.trim().split('\n')).toHaveLength(1);
-    expect(agent).toContain(`${alwaysLoadedTokens} always-loaded tokens`);
-    expect(agent).toContain(`${conditionalTokens} conditional`);
+    expect(agent).toContain(`~${alwaysLoadedTokens} always-loaded tokens`);
+    expect(agent).toContain(`~${conditionalTokens} conditional`);
   });
 });

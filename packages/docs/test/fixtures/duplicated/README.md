@@ -4,6 +4,8 @@ The same "Testing" rules appear in `CLAUDE.md` and in an always-applied cursor r
 
 One finding per file involved, so two findings. Each points at the start of the duplicated section.
 
+Neither copy is dead text: Cursor reads the rule and Claude Code reads `CLAUDE.md`, and no one agent tool loads both (spec §7), so the score is 100.
+
 ## Expected
 
 ```json
@@ -16,6 +18,6 @@ One finding per file involved, so two findings. Each points at the start of the 
     { "rule": "duplicate/section", "file": ".cursor/rules/testing.mdc", "line": 6, "text": "## Testing" },
     { "rule": "duplicate/section", "file": "CLAUDE.md", "line": 3, "text": "## Testing" }
   ],
-  "score": "below-100"
+  "score": 100
 }
 ```

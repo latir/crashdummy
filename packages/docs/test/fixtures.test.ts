@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { run } from '../src/main.js';
@@ -13,11 +13,19 @@ import {
   readExpected,
 } from './helpers/fixtures.js';
 
-const NAMES = ['clean', 'duplicated', 'empty', 'mixed-harness', 'stale'];
+const NAMES = [
+  'clean',
+  'duplicated',
+  'duplicated-same-tool',
+  'empty',
+  'mixed-harness',
+  'stale',
+  'symlinked-skills',
+];
 
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
-  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules|SKILL\.md)$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules)$|(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
 
 // Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
 // on-demand). Their targets are agent files too, so the completeness check must see them.
@@ -35,7 +43,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the five fixtures from CD-27 exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool (CD-32) and symlinked-skills (CD-36), exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 
@@ -89,8 +97,25 @@ describe.each(NAMES)('fixture %s', (name) => {
     expect(code).toBe(0);
     const report = JSON.parse(out) as DocsReport;
     expect(report.version).toBe(1);
-    expect(report.files.map((f) => ({ path: f.path, load: f.load }))).toEqual(expected.files);
-    // TODO(CD-30, CD-31, CD-32, CD-33): assert findings and score once those checks exist.
+    // Paths and load types always; sizes and skill description fields when the block gives them.
+    expect(
+      report.files.map((f, i) => {
+        const want = expected.files[i] ?? { path: '', load: 'always' };
+        const keys = Object.keys(want) as (keyof typeof want)[];
+        return Object.fromEntries(keys.map((k) => [k, f[k]]));
+      }),
+    ).toEqual(expected.files);
+    if (expected.totals) {
+      const { alwaysLoadedTokens, conditionalTokens, onDemandTokens } = report.totals;
+      expect({ alwaysLoadedTokens, conditionalTokens, onDemandTokens }).toEqual(expected.totals);
+    }
+    // Every finding of every rule, and nothing else (spec §11 row 1). `text` is a substring of
+    // the finding's line, checked above against the fixture.
+    expect(report.findings.map((f) => ({ rule: f.rule, file: f.file, line: f.line }))).toEqual(
+      expected.findings.map((f) => ({ rule: f.rule, file: f.file, line: f.line })),
+    );
+    // The exact score (spec §8): every block gives a number or null.
+    expect(report.score).toBe(expected.score);
   });
 });
 
@@ -98,6 +123,14 @@ test('expected blocks agree with the fixtures they describe', () => {
   expect(readExpected('empty')).toEqual({ files: [], findings: [], score: null });
   expect(readExpected('clean').findings).toEqual([]);
   expect(readExpected('mixed-harness').findings).toEqual([]);
+  // The inventory fixture (CD-29): every file has a size, and the totals are given.
+  const mixed = readExpected('mixed-harness');
+  expect(mixed.files.every((f) => f.bytes !== undefined && f.tokens !== undefined)).toBe(true);
+  expect(mixed.totals).toEqual({
+    alwaysLoadedTokens: 114,
+    conditionalTokens: 54,
+    onDemandTokens: 47,
+  });
   expect(
     readExpected('mixed-harness')
       .files.filter((f) => f.load === 'conditional')
@@ -109,6 +142,20 @@ test('expected blocks agree with the fixtures they describe', () => {
       .sort(),
   ).toEqual(['stale/missing-path', 'stale/missing-script', 'stale/missing-symbol']);
   expect(readExpected('duplicated').findings).toHaveLength(2);
+  expect(readExpected('duplicated').score).toBe(100);
+  const sameTool = readExpected('duplicated-same-tool');
+  expect(sameTool.files.every((f) => f.load === 'always')).toBe(true);
+  expect(sameTool.findings.map((f) => [f.rule, f.file])).toEqual([
+    ['duplicate/section', 'CLAUDE.md'],
+    ['duplicate/section', 'docs/agent-rules.md'],
+  ]);
+  expect(sameTool.score).toBe(64);
+  // No provisional scores are left: every block gives the exact number (CD-33).
+  for (const name of NAMES) {
+    const score = readExpected(name).score;
+    expect(score === null || Number.isInteger(score), name).toBe(true);
+  }
+  expect(readExpected('stale').score).toBe(64);
 });
 
 test('linked markdown targets are found, so dropping one from a README fails', () => {
@@ -117,4 +164,17 @@ test('linked markdown targets are found, so dropping one from a README fails', (
     '.claude/skills/release/reference/checklist.md',
   ]);
   expect(linkedMarkdown(materialize('stale'), 'AGENTS.md')).toEqual(['docs/architecture.md']);
+});
+
+test('symlinked-skills commits no symlink: materialize makes .claude/skills a link to skills/', () => {
+  expect(readdirSync(join(FIXTURES, 'symlinked-skills', '.claude'))).toEqual([
+    'skills.symlink.fixture',
+  ]);
+  const dir = materialize('symlinked-skills');
+  expect(lstatSync(join(dir, '.claude/skills')).isSymbolicLink()).toBe(true);
+  expect(readlinkSync(join(dir, '.claude/skills'))).toBe('../skills');
+  expect(readExpected('symlinked-skills').files[0]).toMatchObject({
+    path: '.claude/skills/lint/SKILL.md',
+    descriptionLoad: 'always',
+  });
 });

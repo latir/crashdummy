@@ -1,3 +1,5 @@
+import { scoreOf, totalDeadTokens } from './score.js';
+
 /**
  * The report every docs check adds to (spec §2, docs/crashdummy-docs/spec.md). Kept in its own
  * module: later tickets extend these types (new finding kinds, new totals) without touching the
@@ -31,9 +33,9 @@ export interface AgentFile {
   load: LoadType;
   /** Size on disk. */
   bytes: number;
-  /** Estimated tokens of the whole file (an estimate, never an exact count). */
+  /** Estimated tokens of the whole file: `ceil(characters / 4)` (spec §5), never an exact count. */
   tokens: number;
-  /** Skills only: estimated tokens of the frontmatter description. */
+  /** Skills only: estimated tokens of the frontmatter description (same estimate). */
   descriptionTokens?: number;
   /** Skills only: when the description is loaded; absent when it is never loaded. */
   descriptionLoad?: 'always' | 'conditional';
@@ -49,6 +51,8 @@ export interface Finding {
   file: string;
   /** 1-based line, when the finding points at one. */
   line?: number;
+  /** Last line (1-based, inclusive) when the finding spans several: a duplicate section. */
+  endLine?: number;
   message: string;
   /** The reference text, for example `src/loader.ts`. */
   ref?: string;
@@ -56,6 +60,15 @@ export interface Finding {
   related?: { file: string; line: number };
   /** Dead tokens of this finding's own text alone (spec §8); may overlap other findings. */
   deadTokens?: number;
+}
+
+/**
+ * A finding as a check returns it. `deadLines` (1-based, inclusive) is the text the finding makes
+ * dead where it is always loaded (spec §8): a stale finding's own line, a dead duplicate copy's
+ * section. Internal: `buildReport` reads it for the dead-token totals and drops it.
+ */
+export interface CheckFinding extends Finding {
+  deadLines?: readonly [number, number];
 }
 
 export interface DocsReport {
@@ -69,8 +82,9 @@ export interface DocsReport {
   findings: Finding[];
   /** Share of always-loaded tokens that are live, out of 100, or null when nothing is always loaded. */
   score: number | null;
+  /** Token totals by load type. Every token number in the report is an estimate (spec §5). */
   totals: {
-    /** Includes skill descriptions whose `descriptionLoad` is `always`. */
+    /** The headline number (spec §5). Includes skill descriptions whose `descriptionLoad` is `always`. */
     alwaysLoadedTokens: number;
     /** Includes skill descriptions whose `descriptionLoad` is `conditional`. */
     conditionalTokens: number;
@@ -92,36 +106,126 @@ export function emptyReport(root: string): DocsReport {
   };
 }
 
+/** One load-typed share of a file's tokens (spec §4). */
+export interface TokenPart {
+  /** `file`: the whole file. A skill whose description loads apart: `description` and `body`. */
+  part: 'file' | 'description' | 'body';
+  load: LoadType;
+  /** Estimated tokens (spec §5). */
+  tokens: number;
+}
+
 /**
- * Totals as far as discovery knows them (spec §2, §4). A file's tokens count by its `load`.
- * A skill's description counts separately, by `descriptionLoad`, only when that is more
- * expensive than the file's `load`; the file then adds only the rest (the body). Otherwise the
- * description is already in the file's tokens. Dead tokens stay 0 until the stale and
- * duplicate checks exist.
+ * What a file counts as, by load type (spec §4). A skill counts twice: its description by
+ * `descriptionLoad`, but only when that is more expensive than the file's `load`, and the rest
+ * (the body) by `load`. Otherwise the description is already in the file's tokens and the file
+ * is one part. The parts always sum to the file's `tokens`. Totals and the pretty inventory both
+ * read this, so they cannot disagree.
  */
-export function totalsOf(files: readonly AgentFile[]): DocsReport['totals'] {
+export function tokenParts(file: AgentFile): TokenPart[] {
+  const { descriptionLoad, descriptionTokens } = file;
+  if (
+    descriptionLoad === undefined ||
+    descriptionTokens === undefined ||
+    moreExpensive(descriptionLoad, file.load) === file.load
+  ) {
+    return [{ part: 'file', load: file.load, tokens: file.tokens }];
+  }
+  const description = Math.min(descriptionTokens, file.tokens);
+  return [
+    { part: 'description', load: descriptionLoad, tokens: description },
+    { part: 'body', load: file.load, tokens: file.tokens - description },
+  ];
+}
+
+/**
+ * Load-type totals (spec §2, §4, §5): the sum of every file's `tokenParts`. Each real file counts
+ * once: `aliases` (`aliasesOf`) groups the paths of one real file, and a group counts as one file
+ * with the most expensive load and description load of its paths. Dead tokens are filled by
+ * `buildReport` (spec §8).
+ */
+export function totalsOf(
+  files: readonly AgentFile[],
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): DocsReport['totals'] {
   const totals = { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 };
-  const add = (load: LoadType, tokens: number) => {
+  for (const { load, tokens } of realFiles(files, aliases).flatMap(tokenParts)) {
     if (load === 'always') totals.alwaysLoadedTokens += tokens;
     else if (load === 'conditional') totals.conditionalTokens += tokens;
     else totals.onDemandTokens += tokens;
-  };
-  for (const file of files) {
-    const separate =
-      file.descriptionLoad !== undefined &&
-      file.descriptionTokens !== undefined &&
-      moreExpensive(file.descriptionLoad, file.load) !== file.load;
-    if (separate) {
-      const description = Math.min(file.descriptionTokens!, file.tokens);
-      add(file.descriptionLoad!, description);
-      add(file.load, file.tokens - description);
-    } else add(file.load, file.tokens);
   }
   return totals;
 }
 
-/** The report for a set of discovered files. Score stays null until CD-33. */
-export function buildReport(root: string, files: readonly AgentFile[]): DocsReport {
-  const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { ...emptyReport(root), files: sorted, totals: totalsOf(sorted) };
+/** One file per alias group: the first path by `files` order, merged with its aliases. */
+function realFiles(
+  files: readonly AgentFile[],
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): AgentFile[] {
+  if (!aliases) return [...files];
+  const merged = new Map<readonly string[] | string, AgentFile>();
+  for (const file of files) {
+    const group = aliases.get(file.path) ?? file.path;
+    const seen = merged.get(group);
+    if (!seen) {
+      merged.set(group, { ...file });
+      continue;
+    }
+    seen.load = moreExpensive(seen.load, file.load);
+    if (file.descriptionLoad) {
+      seen.descriptionLoad = seen.descriptionLoad
+        ? (moreExpensive(seen.descriptionLoad, file.descriptionLoad) as 'always' | 'conditional')
+        : file.descriptionLoad;
+    }
+    if (file.descriptionTokens !== undefined) {
+      seen.descriptionTokens = Math.max(seen.descriptionTokens ?? 0, file.descriptionTokens);
+    }
+  }
+  return [...merged.values()];
+}
+
+const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/** Findings sorted by file, line, rule (spec §2); a finding without a line sorts first. */
+export function sortFindings(findings: readonly Finding[]): Finding[] {
+  return [...findings].sort(
+    (a, b) => byString(a.file, b.file) || (a.line ?? 0) - (b.line ?? 0) || byString(a.rule, b.rule),
+  );
+}
+
+/** A report finding: the internal `deadLines` dropped. */
+function withoutDeadLines(finding: CheckFinding): Finding {
+  const out = { ...finding };
+  delete out.deadLines;
+  return out;
+}
+
+/**
+ * The report for a set of discovered files and their findings, with the score and dead tokens
+ * (spec §8). `read` gives a file's text by report path; it is needed only when a finding has
+ * `deadLines`. `aliases` groups paths of the same real file (`aliasesOf`), so dead lines found
+ * through one path count where that text is always loaded.
+ */
+export function buildReport(
+  root: string,
+  files: readonly AgentFile[],
+  findings: readonly CheckFinding[] = [],
+  read: (path: string) => string = (path) => {
+    throw new Error(`buildReport: no reader for ${path}`);
+  },
+  aliases?: ReadonlyMap<string, readonly string[]>,
+): DocsReport {
+  const sorted = [...files].sort((a, b) => byString(a.path, b.path));
+  const totals = totalsOf(sorted, aliases);
+  totals.deadTokens = Math.min(
+    totals.alwaysLoadedTokens,
+    totalDeadTokens(sorted, findings, read, aliases),
+  );
+  return {
+    ...emptyReport(root),
+    files: sorted,
+    findings: sortFindings(findings.map(withoutDeadLines)),
+    score: scoreOf(totals.alwaysLoadedTokens, totals.deadTokens),
+    totals,
+  };
 }

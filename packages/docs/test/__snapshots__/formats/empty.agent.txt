@@ -1,0 +1,1 @@
+crashdummy-docs (token counts are estimates): ~0 always-loaded tokens, score n/a; no agent-facing files found.

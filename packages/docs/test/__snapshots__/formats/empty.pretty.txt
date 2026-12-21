@@ -1,0 +1,10 @@
+crashdummy-docs: ~0 always-loaded tokens, score n/a (no agent-facing files found in .)
+
+  always loaded  ~0 tokens
+  conditional    ~0 tokens
+  on demand      ~0 tokens
+  dead           ~0 tokens
+  findings       0
+  score          n/a
+
+Token counts are estimates (~): characters / 4.

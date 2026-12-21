@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/crashdummy-mark-dark.svg">
+    <img src="assets/crashdummy-mark.svg" alt="crashdummy logo: a waving crash test dummy" width="160">
+  </picture>
+</p>
+
 # crashdummy
 
 **Crashes your code on purpose and checks whether your tests notice.**
@@ -43,6 +50,10 @@ A crash test dummy is crashed on purpose to see whether the safety systems work.
 | M2–M5     | Baselines and ratcheting, agent hooks and adapters, coverage (tier 1), mutation testing (tier 2)                                      |
 
 See the full design in [docs/technical-plan.md](docs/technical-plan.md).
+
+## crashdummy docs
+
+This repo also holds **crashdummy docs** (`@crashdummy/docs`, command `crashdummy-docs`), a separate tool for the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude, Cursor and Windsurf rules, skills and Copilot instructions. It reports stale references, duplicated rules and what each file costs in context, as a score out of 100. It only reports, never edits. See [packages/docs/README.md](packages/docs/README.md).
 
 ## Contributing
 

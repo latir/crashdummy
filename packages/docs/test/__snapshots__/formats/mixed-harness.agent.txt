@@ -1,0 +1,1 @@
+crashdummy-docs (token counts are estimates): ~114 always-loaded tokens, score 100/100; ~54 conditional, ~47 on demand, ~0 dead; 8 files, 0 findings.

@@ -1,0 +1,10 @@
+---
+name: lint
+description: Lint the repo and fix every problem the linter reports before you commit.
+---
+
+# Lint
+
+1. Run `pnpm run lint`.
+2. Work through [the checklist](references/checklist.md).
+3. Follow the [style guide](../../docs/style.md). Its rules win over `../../docs/style.md` defaults in your editor.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><clipPath id="c"><rect width="100" height="100" rx="22"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="#16161a"/><g transform="translate(0 4)"><rect x="22" y="70" width="56" height="40" rx="18" fill="#f5c400" stroke="#16161a" stroke-width="2.6" stroke-linejoin="round"/><circle cx="50" cy="88" r="7" fill="#f5c400" stroke="#16161a" stroke-width="2.6"/><path d="M50 88V81A7 7 0 0 1 57 88Z M50 88V95A7 7 0 0 1 43 88Z" fill="#16161a"/>
+<rect x="44" y="58" width="12" height="14" rx="2" fill="#f5c400" stroke="#16161a" stroke-width="2.6" stroke-linejoin="round"/><path d="M44 63h12M44 67h12" stroke="#16161a" stroke-width="1.8"/>
+<circle cx="50" cy="35" r="25" fill="#f5c400" stroke="#16161a" stroke-width="2.6" stroke-linejoin="round"/>
+<circle cx="40" cy="36" r="3.6" fill="#16161a"/><circle cx="60" cy="36" r="3.6" fill="#16161a"/>
+<circle cx="70" cy="18" r="8.5" fill="#f5c400" stroke="#16161a" stroke-width="2.6"/><path d="M70 18V9.5A8.5 8.5 0 0 1 78.5 18Z M70 18V26.5A8.5 8.5 0 0 1 61.5 18Z" fill="#16161a"/></g></g></svg>

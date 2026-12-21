@@ -1,0 +1,13 @@
+# Project notes
+
+@docs/agent-rules.md
+
+## Testing
+
+Write a failing test first. Run the whole suite before you commit.
+Never skip a test to get a build green; fix the cause instead.
+Keep tests small and name them after the behaviour they check.
+
+## Style
+
+Prefer named exports over default exports.
