@@ -8,6 +8,11 @@
 // item. See docs/precision.md.
 //
 //   node corpus/tools/pool-items.mjs --out /tmp/pool-data
+//   node corpus/tools/pool-items.mjs --add 2 --out /tmp/pool-data-2
+//
+// `--add <batch>` draws a further batch after the pool has grown: only from files no earlier item
+// came from, with its own seed, and appends it to `corpus/pool-items.json` without touching the
+// items (and labels) already there. `<out>/data.json` then holds only the new items.
 //
 // writes `<out>/data.json` (every item with the test, its context and the diff: for labellers),
 // `<out>/licenses/` (the licence texts of the repositories involved) and `corpus/pool-items.json`
@@ -244,10 +249,14 @@ async function main(argv) {
     return 0;
   }
   const out = argv[argv.indexOf('--out') + 1];
-  if (!out || out.startsWith('--')) {
-    console.error('usage: pool-items.mjs --out <dir>');
+  const batch = argv.includes('--add') ? Number(argv[argv.indexOf('--add') + 1]) : 1;
+  if (!out || out.startsWith('--') || !Number.isInteger(batch) || batch < 1) {
+    console.error('usage: pool-items.mjs [--add <batch>] --out <dir>');
     return 2;
   }
+  const itemsFile = join(root, 'corpus/pool-items.json');
+  const earlier = batch > 1 ? JSON.parse(readFileSync(itemsFile, 'utf8')) : undefined;
+  const seed = batch > 1 ? `crashdummy-pool-${batch}` : SEED;
   const core = await import(pathToFileURL(join(root, 'packages/core/dist/index.js')).href);
   const poolDir = join(root, 'corpus/.pool');
   const selection = JSON.parse(readFileSync(join(root, 'corpus/selection.json'), 'utf8'));
@@ -257,13 +266,15 @@ async function main(argv) {
       (c) => c.split('-').pop(),
     ),
   );
-  const { findings, decoys } = gather({ core, poolDir, exclude: used });
+  // a further batch only draws from files no earlier item came from
+  for (const i of earlier?.items ?? []) used.add(i.poolId);
+  const { findings, decoys } = gather({ core, poolDir, exclude: used, seed });
 
   // a licence check on what is drawn, and a redraw without any candidate that fails it
   const failed = new Set();
   let items;
   for (let round = 0; round < 4; round++) {
-    items = selectItems({ findings, decoys, skip: failed });
+    items = selectItems({ findings, decoys, seed, skip: failed });
     let again = false;
     for (const c of new Map(items.map((i) => [i.cand.id, i.cand])).values()) {
       if (failed.has(c.id)) continue;
@@ -289,14 +300,14 @@ async function main(argv) {
     const described = describeItem(core, poolDir, item);
     if (!described) continue;
     full.push(described);
-    meta.push(metaOf(item, described));
+    meta.push({ ...metaOf(item, described), ...(batch > 1 ? { batch } : {}) });
   }
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, 'data.json'), `${JSON.stringify({ seed: SEED, items: full })}\n`);
-  writeFileSync(
-    join(root, 'corpus/pool-items.json'),
-    `${JSON.stringify({ seed: SEED, items: meta }, null, 1)}\n`,
-  );
+  writeFileSync(join(out, 'data.json'), `${JSON.stringify({ seed, items: full })}\n`);
+  const doc = earlier
+    ? { ...earlier, items: [...earlier.items.filter((i) => i.batch !== batch), ...meta] }
+    : { seed: SEED, items: meta };
+  writeFileSync(itemsFile, `${JSON.stringify(doc, null, 1)}\n`);
   const repos = new Map(items.map((i) => [`${i.cand.repo}@${i.cand.sha}`, i.cand]));
   await copyLicenseFiles(
     defaultIo,
