@@ -226,15 +226,32 @@ describe('buildReport fills the score and dead totals', () => {
     expect(r.score).toBe(0);
   });
 
-  test('deadLines is internal: never in the report', () => {
+  test('deadLines that are just the finding span stay out of the report', () => {
     const text = 'x\n';
     const r = reportOf(
       { 'AGENTS.md': text },
       [agentFile('AGENTS.md', text)],
-      [stale('AGENTS.md', 1)],
+      [{ ...stale('AGENTS.md', 1), deadTokens: 1 }],
     );
     expect(r.findings[0]).not.toHaveProperty('deadLines');
     expect(JSON.stringify(r)).not.toContain('deadLines');
+  });
+
+  // Copilot round 2 on PR #52: a whole copied file's dead sections are not its span, so the
+  // formatter needs them to tell which findings share dead lines.
+  test('dead ranges other than the span are kept, but only with dead tokens', () => {
+    const text = 'a\nb\nc\nd\n';
+    const whole = (deadTokens: number): CheckFinding => ({
+      ...stale('AGENTS.md', 1),
+      rule: 'duplicate/section',
+      endLine: 4,
+      deadTokens,
+      deadLines: [[3, 4]],
+    });
+    const kept = reportOf({ 'AGENTS.md': text }, [agentFile('AGENTS.md', text)], [whole(2)]);
+    expect(kept.findings[0]!.deadLines).toEqual([[3, 4]]);
+    const none = reportOf({ 'AGENTS.md': text }, [agentFile('AGENTS.md', text)], [whole(0)]);
+    expect(none.findings[0]).not.toHaveProperty('deadLines');
   });
 
   test('without a reader, findings without dead lines still build (no score input)', () => {

@@ -60,17 +60,27 @@ export interface Finding {
   related?: { file: string; line: number };
   /** Dead tokens of this finding's own text alone (spec §8); may overlap other findings. */
   deadTokens?: number;
+  /**
+   * The line ranges (1-based, inclusive) of this finding's dead text, when it has dead tokens
+   * and that text is not its whole `line`–`endLine` span: a whole copied file with dead sections
+   * (spec §7, §8), whose span also holds live sections and the text between them.
+   */
+  deadLines?: readonly (readonly [number, number])[];
+  /**
+   * A whole copied file (spec §7) whose every compared section is dead for every agent tool that
+   * loads it: deleting the file loses none of its compared sections. Absent otherwise.
+   */
+  removable?: true;
 }
 
 /**
  * A finding as a check returns it. `deadLines` lists the line ranges (1-based, inclusive) the
  * finding makes dead where they are always loaded (spec §8): a stale finding's own line, a dead
- * duplicate copy's section, or each dead section of a whole copied file. Internal: `buildReport`
- * reads it for the dead-token totals and drops it.
+ * duplicate copy's section, or each dead section of a whole copied file. `buildReport` reads it
+ * for the dead-token totals and keeps it in the report only when the finding has dead tokens and
+ * the ranges are not just its own span.
  */
-export interface CheckFinding extends Finding {
-  deadLines?: readonly (readonly [number, number])[];
-}
+export type CheckFinding = Finding;
 
 export interface DocsReport {
   /** Bumped on a breaking change to this shape, once published. */
@@ -194,10 +204,19 @@ export function sortFindings(findings: readonly Finding[]): Finding[] {
   );
 }
 
-/** A report finding: the internal `deadLines` dropped. */
+/**
+ * A report finding: `deadLines` dropped when the finding has no dead tokens or the ranges are
+ * just its own `line`–`endLine` span, which the finding already says.
+ */
 function withoutDeadLines(finding: CheckFinding): Finding {
   const out = { ...finding };
-  delete out.deadLines;
+  const ranges = out.deadLines;
+  const own =
+    ranges?.length === 1 &&
+    ranges[0]![0] === out.line &&
+    ranges[0]![1] === (out.endLine ?? out.line);
+  if (!ranges || !out.deadTokens || own) delete out.deadLines;
+  else out.deadLines = ranges.map(([a, b]) => [a, b] as const);
   return out;
 }
 

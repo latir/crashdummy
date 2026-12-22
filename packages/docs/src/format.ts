@@ -48,29 +48,64 @@ function countAtMost(sorted: readonly number[], x: number, work?: Work): number 
 }
 
 /**
- * Per finding with dead tokens, how many others with dead tokens in its file share a line with
- * it (spec §9). Their per-finding numbers overlap: the dead total counts those lines once.
- * O(n log n) per file: the findings that overlap `[s, e]` are those starting at or before `e`,
- * less those ending before `s` (which all start before `s` too), less itself.
+ * A finding's dead text as line ranges: its `deadLines` when the report gives them (a whole
+ * copied file, whose span also holds live sections), else its span.
+ */
+const deadRanges = (f: Finding): readonly (readonly [number, number])[] => {
+  if (f.deadLines && f.deadLines.length > 0) return f.deadLines;
+  const s = span(f);
+  return s ? [s] : [];
+};
+
+/**
+ * Per finding with dead tokens, how many others with dead tokens in its file share a dead line
+ * with it (spec §9). Their per-finding numbers overlap: the dead total counts those lines once.
+ * A finding's dead lines are its `deadLines`, else its span (Copilot round 2 on PR #52: a whole
+ * copied file's span holds live text). When each finding in a file has one range, O(n log n):
+ * the findings that overlap `[s, e]` are those starting at or before `e`, less those ending
+ * before `s` (which all start before `s` too), less itself. Otherwise a sweep over every range,
+ * whose work grows with the ranges and the overlapping pairs.
  */
 export function sharedCounts(findings: readonly Finding[], work?: Work): Map<Finding, number> {
-  const byFile = new Map<string, { f: Finding; s: readonly [number, number] }[]>();
+  const byFile = new Map<string, { f: Finding; r: readonly (readonly [number, number])[] }[]>();
   for (const f of findings) {
-    const s = span(f);
-    if (!f.deadTokens || !s) continue;
+    const r = deadRanges(f);
+    if (!f.deadTokens || r.length === 0) continue;
     let list = byFile.get(f.file);
     if (!list) byFile.set(f.file, (list = []));
-    list.push({ f, s });
+    list.push({ f, r });
   }
   const out = new Map<Finding, number>();
   for (const list of byFile.values()) {
     if (list.length < 2) continue;
-    const starts = list.map(({ s }) => s[0]).sort((a, b) => a - b);
-    const ends = list.map(({ s }) => s[1]).sort((a, b) => a - b);
-    for (const { f, s } of list) {
-      const n = countAtMost(starts, s[1], work) - countAtMost(ends, s[0] - 1, work) - 1;
-      if (n > 0) out.set(f, n);
+    if (list.every(({ r }) => r.length === 1)) {
+      const starts = list.map(({ r }) => r[0]![0]).sort((a, b) => a - b);
+      const ends = list.map(({ r }) => r[0]![1]).sort((a, b) => a - b);
+      for (const { f, r } of list) {
+        const [s, e] = r[0]!;
+        const n = countAtMost(starts, e, work) - countAtMost(ends, s - 1, work) - 1;
+        if (n > 0) out.set(f, n);
+      }
+      continue;
     }
+    // Several ranges per finding: sweep the ranges by start, pairing each with the active ones.
+    const ranges = list.flatMap(({ r }, i) => r.map(([s, e]) => ({ i, s, e })));
+    ranges.sort((a, b) => a.s - b.s || a.e - b.e);
+    const others = list.map(() => new Set<number>());
+    let active: { i: number; s: number; e: number }[] = [];
+    for (const x of ranges) {
+      active = active.filter((y) => y.e >= x.s);
+      for (const y of active) {
+        if (work) work.steps++;
+        if (y.i === x.i) continue;
+        others[x.i]!.add(y.i);
+        others[y.i]!.add(x.i);
+      }
+      active.push(x);
+    }
+    list.forEach(({ f }, i) => {
+      if (others[i]!.size > 0) out.set(f, others[i]!.size);
+    });
   }
   return out;
 }
@@ -169,10 +204,18 @@ function formatPretty(report: DocsReport, p: Painter): string {
 const DUPLICATE = 'duplicate/section';
 
 /** The message of a whole copied file's finding (`wholeFileMessage` in the duplicate check). */
-const WHOLE_FILE = /^This file repeats .*, section for section \(\d+ sections\)\.$/;
+const WHOLE_FILE = /^This file repeats .*, section for section \((\d+) sections\)\.$/;
 
-/** A dead duplicate copy: its agent line says to remove its whole section (spec §9). */
-const removesSection = (f: Finding) => f.rule === DUPLICATE && !!f.related && !!f.deadTokens;
+/**
+ * A dead duplicate copy: its agent line says to remove its whole section (spec §9). A whole
+ * copied file only when it is `removable`: a file with a live section is never removed, so
+ * findings in it are not folded into a removal (Copilot round 2 on PR #52).
+ */
+const removesSection = (f: Finding) =>
+  f.rule === DUPLICATE &&
+  !!f.related &&
+  !!f.deadTokens &&
+  (f.removable === true || !WHOLE_FILE.test(f.message));
 
 /**
  * One finding as a fix for a coding agent (spec §9). `shared`: other shown findings that share
@@ -185,13 +228,21 @@ function asFix(f: Finding, shared: number, clears: number): string {
   if (f.rule === DUPLICATE && f.related) {
     const whole = WHOLE_FILE.exec(f.message);
     if (whole) {
-      // A whole copied file (spec §7): the fix is about the file, not one section.
+      // A whole copied file (spec §7): the fix is about the file, not one section. Deleting it
+      // is advised only when every compared section is dead for every tool that loads it
+      // (`removable`); with any live section, the copy is kept and linked instead.
       const of = `${f.related.file} section for section`;
-      if (f.deadTokens) {
+      if (f.deadTokens && f.removable) {
         const also = clears === 0 ? '' : ` That also fixes ${plural(clears, 'finding')} inside it.`;
         return `Remove the duplicate file ${f.file}${dead}; it repeats ${of}.${also}`;
       }
-      return `${f.file} repeats ${of}; keep one copy and symlink or reference it from the other path.`;
+      const some =
+        f.deadTokens && f.deadLines
+          ? `${deadNote(f)} in ${f.deadLines.length} of ${whole[1]} sections`
+          : deadNote(f);
+      const partNotes = [some, sharedNote(shared)].filter(Boolean).join(', ');
+      const partDead = partNotes ? ` (${partNotes})` : '';
+      return `${f.file} repeats ${of}${partDead}; keep one copy and symlink or reference it from the other path.`;
     }
     const heading = /^The "(.*)" section /.exec(f.message)?.[1];
     const name = heading === undefined ? 'section' : `"${heading}" section`;

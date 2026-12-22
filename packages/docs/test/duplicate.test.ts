@@ -637,6 +637,63 @@ describe('duplicate/section check', () => {
     expect(whole.score).toBeLessThan(100);
   });
 
+  /** The agent format's finding lines for a tree. */
+  async function agentLines(dir: string): Promise<string[]> {
+    let out = '';
+    await run(['--format', 'agent'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    return out.trimEnd().split('\n').slice(1);
+  }
+
+  // Copilot round 2 on PR #52: a whole copy with some dead tokens was advised for deletion, even
+  // when only some of its sections were dead.
+  test('a whole copy with only some sections dead: never advise deleting the file', async () => {
+    const dir = tree({
+      'AGENTS.md': TESTING_A + RELEASE,
+      'CLAUDE.md': TESTING_B + RELEASE,
+      '.claude/rules/testing.md': TESTING_A,
+    });
+    const r = await report(dir);
+    // Claude Code loads .claude/rules/testing.md first: only Testing in CLAUDE.md is dead.
+    const claude = r.findings.find((f) => f.file === 'CLAUDE.md')!;
+    expect(claude.message).toMatch(/section for section/);
+    expect(claude.deadTokens).toBeGreaterThan(0);
+    expect(claude.removable).toBeUndefined();
+    const lines = await agentLines(dir);
+    expect(lines.join('\n')).not.toMatch(/Remove the duplicate file/);
+    expect(lines).toContain(
+      `CLAUDE.md repeats AGENTS.md section for section (~${claude.deadTokens} dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.`,
+    );
+  });
+
+  test('a whole copy dead for one of its tools but live for another is not removable', async () => {
+    // AGENTS.md is read by AGENTS.md readers and, through the import, by Claude Code, which also
+    // loads .claude/CLAUDE.md first: dead for Claude Code only. Deleting it loses the others' text.
+    const dir = tree({
+      '.claude/CLAUDE.md': TESTING_A + RELEASE,
+      'AGENTS.md': TESTING_B + RELEASE,
+      'CLAUDE.md': '@AGENTS.md\n',
+    });
+    const r = await report(dir);
+    const agents = r.findings.find((f) => f.file === 'AGENTS.md')!;
+    expect(agents.deadTokens).toBeGreaterThan(0);
+    expect(agents.removable).toBeUndefined();
+    expect((await agentLines(dir)).join('\n')).not.toMatch(/Remove the duplicate file/);
+  });
+
+  test('a whole copy dead in every section for every tool that loads it: remove the file', async () => {
+    const dir = tree({
+      '.claude/CLAUDE.md': TESTING_A + RELEASE,
+      'CLAUDE.md': TESTING_B + RELEASE,
+    });
+    const r = await report(dir);
+    expect(r.findings.find((f) => f.file === 'CLAUDE.md')!.removable).toBe(true);
+    expect(await agentLines(dir)).toEqual([
+      expect.stringMatching(
+        /^Remove the duplicate file CLAUDE\.md \(~\d+ dead tokens\); it repeats \.claude\/CLAUDE\.md section for section\.$/,
+      ),
+    ]);
+  });
+
   test('short sections are never compared, and unrelated sections never match', () => {
     const short = '## Commits\n\nUse conventional commit messages.\n';
     expect(sentences(short).flat().length).toBeLessThan(MIN_SECTION_WORDS);

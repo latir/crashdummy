@@ -272,6 +272,8 @@ interface Finding {
   ref?: string; // the reference text, e.g. 'src/loader.ts'
   related?: { file: string; line: number }; // duplicates: the other copy
   deadTokens?: number; // dead tokens of this finding's own lines; findings may overlap, so do not sum them
+  deadLines?: [number, number][]; // with dead tokens, when its dead text is not its whole line..endLine span: a whole copied file's dead sections
+  removable?: true; // a whole copied file every tool that loads it already reads elsewhere, section by section: safe to delete
 }
 ```
 

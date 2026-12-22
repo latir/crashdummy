@@ -540,16 +540,24 @@ export const duplicateSection: Check = (ctx) => {
 
   // Dead copies: a copy is dead when one agent tool loads it always and also loads an earlier
   // copy of its group always (path, then line). Copies read by different tools are not dead.
+  // `deadForAll`: every tool that loads the copy loads an earlier one, so removing it loses
+  // nothing; a copy dead for one tool can still be the only copy another tool reads.
   const firstByTool = new Map<string, number>();
   const dead = new Set<number>();
+  const deadForAll = new Set<number>();
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const file = sections[id]!.file;
     if (file.load !== 'always') continue;
-    for (const tool of toolsOf(file.harnesses)) {
+    const tools = toolsOf(file.harnesses);
+    let all = tools.length > 0;
+    for (const tool of tools) {
       const key = `${find(id)}\0${tool}`;
-      if (!firstByTool.has(key)) firstByTool.set(key, id);
-      else dead.add(id);
+      if (!firstByTool.has(key)) {
+        firstByTool.set(key, id);
+        all = false;
+      } else dead.add(id);
     }
+    if (all) deadForAll.add(id);
   }
 
   // Per section, its per-section dead lines and dead tokens (spec §8).
@@ -571,7 +579,9 @@ export const duplicateSection: Check = (ctx) => {
       // A whole copied file: one finding, at its first compared section, carrying the dead
       // lines and dead tokens its sections would have had (spec §7, §8). Its first section may
       // have no found pair (see wholeCopies), so `s` can be a later one: start at `own[0]`, the
-      // line the other side's `related` names, or the agent format says the pair twice.
+      // line the other side's `related` names, or the agent format says the pair twice. It is
+      // `removable` only when every compared section is dead for every tool that loads it: the
+      // agent format then advises deleting the file, and never otherwise (Copilot round 2).
       if (reported.has(s.fileIndex)) continue;
       reported.add(s.fileIndex);
       const own = byFile.get(s.fileIndex)!;
@@ -588,6 +598,7 @@ export const duplicateSection: Check = (ctx) => {
         related: { file: other.file.path, line: other.line },
         deadTokens: parts.reduce((sum, p) => sum + p.deadTokens, 0),
         ...(deadLines.length > 0 && { deadLines }),
+        ...(own.every((t) => deadForAll.has(t.id)) && { removable: true as const }),
       });
       continue;
     }
