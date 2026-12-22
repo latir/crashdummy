@@ -33,6 +33,8 @@ Helpers in the same file are followed one level deep without any configuration, 
 Besides `expect(...)`, `assert.*` and `t.assert.*`:
 
 - `expect` taken from the test context, as in vitest's `it('x', ({ expect }) => { ... })`.
+- Chai: `expect(x).to.equal(1)`, `expect(x).to.deep.equal([1])`, `x.should.have.lengthOf(2)`, and the assertions that are a property, not a call: `expect(x).to.be.true`, `.to.be.null`, `.to.exist`, sinon-chai's `.to.have.been.calledOnce`, chai-as-promised's `.to.be.rejected` and `.to.eventually.equal(3)`. Chai's matchers are scored like their Jest counterparts (`to.equal(1)` is `toBe(1)`, `to.deep.equal` is `toEqual`, `to.exist` is `toBeDefined`), so moving from one to the other is not a weakening.
+- The AWS CDK's template assertions (`template.hasResourceProperties(...)`, `resourceCountIs`, `hasResource`, `hasOutput`, ...) in a file that imports `aws-cdk-lib/assertions`. They count as assertions without being scored for strength.
 - `expectTypeOf(...)` type assertions (`toEqualTypeOf`, `toMatchTypeOf` and the rest).
 - `expect.element(...)` (vitest browser mode), `sinon.assert.*`, supertest's `.expect(status)` on a request chain, and the assertions a runner puts on the test's own argument (`t.is`, `t.deepEqual`, `t.true` in ava and tap). They count as assertions without being scored for strength.
 

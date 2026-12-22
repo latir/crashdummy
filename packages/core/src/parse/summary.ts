@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 12;
+export const SUMMARY_VERSION = 13;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -232,6 +232,67 @@ const TYPE_SELECTORS = new Set([
 ]);
 /** `expectTypeOf(fn).parameter(0)`: the same, taking an argument. */
 const TYPE_SELECTOR_CALLS = new Set(['parameter']);
+/**
+ * Chai's language chains and flags: `expect(x).to.be.equal(1)`, `.to.not.have.been.called`. They
+ * read as English and change nothing, except `deep`, which compares by value, and `not`.
+ */
+const CHAI_WORDS = new Set([
+  'to',
+  'be',
+  'been',
+  'is',
+  'that',
+  'which',
+  'and',
+  'has',
+  'have',
+  'with',
+  'at',
+  'of',
+  'same',
+  'but',
+  'does',
+  'still',
+  'also',
+  'deep',
+  'nested',
+  'own',
+  'ordered',
+  'any',
+  'all',
+  'itself',
+]);
+/**
+ * Chai assertions that are a property, not a call: `expect(x).to.be.true`,
+ * `expect(spy).to.have.been.calledOnce` (sinon-chai), `await expect(p).to.be.rejected`
+ * (chai-as-promised), `.to.be.reverted` (hardhat).
+ */
+export const CHAI_PROPERTY_ASSERTIONS = new Set([
+  'true',
+  'false',
+  'null',
+  'undefined',
+  'NaN',
+  'exist',
+  'empty',
+  'ok',
+  'finite',
+  'extensible',
+  'sealed',
+  'frozen',
+  'arguments',
+  'called',
+  'calledOnce',
+  'calledTwice',
+  'calledThrice',
+  'notCalled',
+  'calledWithNew',
+  'rejected',
+  'fulfilled',
+  'reverted',
+]);
+/** Chai names a matcher `chai.<name>` (`chai.deep.equal` under `deep`); the lattice places them. */
+const isJestStyle = (name: string): boolean => /^to[A-Z]/.test(name);
 const EXPECT_ROOTS = new Set([
   'expect',
   'expect.soft',
@@ -332,6 +393,25 @@ function calledNames(body: AstNode): string[] {
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
 
 /** Assertions a test runner puts on the test's own argument (ava, tap): `t.is`, `t.true`, ... */
+/** Methods of the AWS CDK's `Template` that fail the test when the template does not match. */
+const CDK_TEMPLATE_ASSERTIONS = new Set([
+  'hasResource',
+  'hasResourceProperties',
+  'resourceCountIs',
+  'resourcePropertiesCountIs',
+  'hasOutput',
+  'hasParameter',
+  'hasMapping',
+  'hasCondition',
+  'templateMatches',
+  'hasError',
+  'hasWarning',
+  'hasInfo',
+  'hasNoError',
+  'hasNoWarning',
+  'hasNoInfo',
+]);
+const CDK_ASSERTION_MODULES = ['aws-cdk-lib/assertions', '@aws-cdk/assertions'];
 const CONTEXT_ASSERTIONS = new Set([
   'is',
   'not',
@@ -445,6 +525,8 @@ class AssertionFinder {
     private readonly isNodeTest: () => boolean,
     /** Whether a call path names a function or method written in this file, which is followed. */
     private readonly localState: (path: string[]) => 'none' | 'local' | 'pending',
+    /** Whether the file imports a module (imports come first, so they are known by now). */
+    private readonly imports: (spec: string) => boolean = () => false,
   ) {}
 
   find(call: AstNode): Assertion | undefined {
@@ -476,6 +558,14 @@ class AssertionFinder {
       this.isContextObject(path[0] ?? '')
     ) {
       return { ref: { name: path.join('.') }, subject: args[0], custom: true };
+    }
+    // the AWS CDK's template assertions: `template.hasResourceProperties('AWS::S3::Bucket', {...})`
+    if (
+      path.length === 2 &&
+      CDK_TEMPLATE_ASSERTIONS.has(path[1] ?? '') &&
+      CDK_ASSERTION_MODULES.some((m) => this.imports(m))
+    ) {
+      return { ref: { name: `cdk.${path[1]}` }, subject: undefined, custom: true };
     }
     // sinon's own assertions: `sinon.assert.calledOnce(stub)`
     if (path.length === 3 && path[0] === 'sinon' && path[1] === 'assert') {
@@ -519,6 +609,18 @@ class AssertionFinder {
     return undefined;
   }
 
+  /** A chai assertion that is a property: `expect(x).to.be.true`. */
+  findProperty(member: AstNode): Assertion | undefined {
+    const prop = child(member, 'property');
+    if (
+      member['computed'] === true ||
+      !CHAI_PROPERTY_ASSERTIONS.has(str(prop ?? member, 'name') ?? '')
+    )
+      return undefined;
+    const found = this.expectChain(member, []);
+    return found?.ref.name.startsWith('chai.') ? found : undefined;
+  }
+
   private expectChain(member: AstNode, args: AstNode[]): Assertion | undefined {
     if (member['computed'] === true) return undefined;
     const prop = child(member, 'property');
@@ -530,15 +632,30 @@ class AssertionFinder {
     let negated = false;
     const modifiers: ResolveModifier[] = [];
     let selectors = false;
+    let deep = false;
+    let chai = false;
+    /** `value.should.equal(1)`: chai's `should` style, where the value is the object of `should`. */
+    let should: AstNode | undefined;
     for (;;) {
       if (obj.type === 'MemberExpression' && obj['computed'] !== true) {
         const p = child(obj, 'property');
         const name = p ? str(p, 'name') : undefined;
         const inner = child(obj, 'object');
         if (!name || !inner) break;
+        if (name === 'should' && !isJestStyle(matcher)) {
+          should = inner;
+          break;
+        }
         if (CHAIN_MODS.has(name)) {
           if (name === 'not') negated = !negated;
           else modifiers.push(name as ResolveModifier);
+        } else if (CHAI_WORDS.has(name) && !isJestStyle(matcher)) {
+          chai = true;
+          if (name === 'deep') deep = true;
+        } else if (name === 'eventually' && !isJestStyle(matcher)) {
+          // chai-as-promised: the assertion is on what the promise resolves to
+          chai = true;
+          modifiers.push('resolves');
         } else if (TYPE_SELECTORS.has(name)) {
           selectors = true;
         } else break;
@@ -555,6 +672,17 @@ class AssertionFinder {
         obj = unwrap(inner);
       } else break;
     }
+    if (should) {
+      return {
+        ref: {
+          name: `chai.${deep ? 'deep.' : ''}${matcher}`,
+          negated,
+          arg: this.matcherArg(matcher, args),
+          modifiers,
+        },
+        subject: should,
+      };
+    }
     if (obj.type !== 'CallExpression') return undefined;
     const expectCallee = child(obj, 'callee');
     const root = expectCallee ? this.norm(memberPath(expectCallee))?.join('.') : undefined;
@@ -568,10 +696,14 @@ class AssertionFinder {
     // selectors only mean something on `expectTypeOf`: `expect(x).returns.toBe(1)` is not one
     if (selectors && !typeLevel) return undefined;
 
+    // a chai matcher on `expect(...)`: `expect(x).equal(1)` is chai too, words or not
+    if (chai && typeLevel) return undefined;
+    const name =
+      !typeLevel && !isJestStyle(matcher) ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
     const subject = children(obj, 'arguments')[0];
     return {
       ref: {
-        name: matcher,
+        name,
         negated,
         arg: this.matcherArg(matcher, args),
         // `resolves` on a type is part of the type, not an await the test must make
@@ -1062,6 +1194,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         (path.length > 1 && binding.methods?.has(path[1] ?? '') === true);
       return local ? 'local' : 'none';
     },
+    (spec) => imports.includes(spec),
   );
 
   const imports: string[] = [];
@@ -1485,6 +1618,22 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     return { name, scope, frames: [...frames], pos, ...(def !== undefined ? { def } : {}) };
   };
 
+  const recordAssertion = (node: AstNode, found: Assertion, ctx: WalkContext): void => {
+    const signals = subjectSignals(found.subject, norm);
+    push({
+      pos: node.start,
+      ref: found.ref,
+      signals,
+      mock: signals.root ? mockStateOf(scope.lookup(signals.root)) : NOT_MOCK,
+      node,
+      loc: ctx.loc(node.start),
+      subject: found.subject,
+      custom: found.custom === true,
+      ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
+      typeLevel: found.typeLevel === true,
+    });
+  };
+
   const onCall = (node: AstNode, ctx: WalkContext): void => {
     const callee = child(node, 'callee');
     const calleePath = pathOf(callee);
@@ -1608,19 +1757,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     // assertions
     const found = finder.find(node);
     if (found) {
-      const signals = subjectSignals(found.subject, norm);
-      push({
-        pos: node.start,
-        ref: found.ref,
-        signals,
-        mock: signals.root ? mockStateOf(scope.lookup(signals.root)) : NOT_MOCK,
-        node,
-        loc: ctx.loc(node.start),
-        subject: found.subject,
-        custom: found.custom === true,
-        ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
-        typeLevel: found.typeLevel === true,
-      });
+      recordAssertion(node, found, ctx);
       // a name declared further down may turn out to be a helper that is followed instead
       if (!found.pendingCall) return;
     }
@@ -1860,6 +1997,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     },
 
     CallExpression: onCall,
+    // a chai assertion that is a property and not a call: `expect(x).to.be.true;`
+    MemberExpression(node, ctx) {
+      const parent = ctx.ancestors[ctx.ancestors.length - 1];
+      if (parent?.type === 'MemberExpression' && child(parent, 'object') === node) return;
+      if (parent?.type === 'CallExpression' && child(parent, 'callee') === node) return;
+      const found = finder.findProperty(node);
+      if (found) recordAssertion(node, found, ctx);
+    },
     'CallExpression:exit'(node) {
       if (node === currentTestNode) {
         currentTest = undefined;

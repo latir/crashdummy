@@ -3,7 +3,10 @@
   "version": 1,
   "defaultStrength": 2,
   "argOverrides": {
-    "anything": { "chain": "existence", "strength": 1 }
+    "anything": {
+      "chain": "existence",
+      "strength": 1
+    }
   },
   "negation": {
     "maxStrength": 2,
@@ -20,11 +23,112 @@
     "toReturnWith": "toHaveReturnedWith",
     "toThrowError": "toThrow",
     "assert": "assert.ok",
-    "assert.notEqual": { "name": "assert.equal", "negated": true },
-    "assert.notStrictEqual": { "name": "assert.strictEqual", "negated": true },
-    "assert.notDeepEqual": { "name": "assert.deepEqual", "negated": true },
-    "assert.notDeepStrictEqual": { "name": "assert.deepStrictEqual", "negated": true },
-    "assert.doesNotMatch": { "name": "assert.match", "negated": true }
+    "assert.notEqual": {
+      "name": "assert.equal",
+      "negated": true
+    },
+    "assert.notStrictEqual": {
+      "name": "assert.strictEqual",
+      "negated": true
+    },
+    "assert.notDeepEqual": {
+      "name": "assert.deepEqual",
+      "negated": true
+    },
+    "assert.notDeepStrictEqual": {
+      "name": "assert.deepStrictEqual",
+      "negated": true
+    },
+    "assert.doesNotMatch": {
+      "name": "assert.match",
+      "negated": true
+    },
+    "chai.equal": "toBe",
+    "chai.equals": "toBe",
+    "chai.eq": "toBe",
+    "chai.deep.equal": "toEqual",
+    "chai.deep.equals": "toEqual",
+    "chai.deep.eq": "toEqual",
+    "chai.eql": "toEqual",
+    "chai.eqls": "toEqual",
+    "chai.deep.eql": "toEqual",
+    "chai.include": "toContain",
+    "chai.includes": "toContain",
+    "chai.contain": "toContain",
+    "chai.contains": "toContain",
+    "chai.deep.include": "toContainEqual",
+    "chai.deep.includes": "toContainEqual",
+    "chai.deep.contain": "toContainEqual",
+    "chai.deep.contains": "toContainEqual",
+    "chai.deep.nested.include": "toMatchObject",
+    "chai.nested.include": "toMatchObject",
+    "chai.lengthOf": "toHaveLength",
+    "chai.length": "toHaveLength",
+    "chai.empty": "toHaveLength",
+    "chai.match": "toMatch",
+    "chai.matches": "toMatch",
+    "chai.string": "toMatch",
+    "chai.property": "toHaveProperty",
+    "chai.ownProperty": "toHaveProperty",
+    "chai.haveOwnProperty": "toHaveProperty",
+    "chai.deep.property": "toHaveProperty",
+    "chai.deep.own.property": "toHaveProperty",
+    "chai.nested.property": "toHaveProperty",
+    "chai.keys": "toHaveProperty",
+    "chai.key": "toHaveProperty",
+    "chai.all.keys": "toHaveProperty",
+    "chai.any.keys": "toHaveProperty",
+    "chai.instanceOf": "toBeInstanceOf",
+    "chai.instanceof": "toBeInstanceOf",
+    "chai.a": "toBeTypeOf",
+    "chai.an": "toBeTypeOf",
+    "chai.above": "toBeGreaterThan",
+    "chai.gt": "toBeGreaterThan",
+    "chai.greaterThan": "toBeGreaterThan",
+    "chai.least": "toBeGreaterThanOrEqual",
+    "chai.gte": "toBeGreaterThanOrEqual",
+    "chai.greaterThanOrEqual": "toBeGreaterThanOrEqual",
+    "chai.below": "toBeLessThan",
+    "chai.lt": "toBeLessThan",
+    "chai.lessThan": "toBeLessThan",
+    "chai.most": "toBeLessThanOrEqual",
+    "chai.lte": "toBeLessThanOrEqual",
+    "chai.lessThanOrEqual": "toBeLessThanOrEqual",
+    "chai.closeTo": "toBeCloseTo",
+    "chai.approximately": "toBeCloseTo",
+    "chai.throw": "toThrow",
+    "chai.throws": "toThrow",
+    "chai.Throw": "toThrow",
+    "chai.rejectedWith": "toThrow",
+    "chai.revertedWith": "toThrow",
+    "chai.revertedWithCustomError": "toThrow",
+    "chai.reverted": "toThrow",
+    "chai.rejected": "toThrow",
+    "chai.satisfy": "toSatisfy",
+    "chai.satisfies": "toSatisfy",
+    "chai.null": "toBeNull",
+    "chai.undefined": "toBeUndefined",
+    "chai.NaN": "toBeNaN",
+    "chai.exist": "toBeDefined",
+    "chai.ok": "toBeTruthy",
+    "chai.called": "toHaveBeenCalled",
+    "chai.notCalled": {
+      "name": "toHaveBeenCalled",
+      "negated": true
+    },
+    "chai.callCount": "toHaveBeenCalledTimes",
+    "chai.calledOnce": "toHaveBeenCalledTimes",
+    "chai.calledTwice": "toHaveBeenCalledTimes",
+    "chai.calledThrice": "toHaveBeenCalledTimes",
+    "chai.calledWith": "toHaveBeenCalledWith",
+    "chai.calledWithExactly": "toHaveBeenCalledWith",
+    "chai.calledOnceWith": "toHaveBeenCalledWith",
+    "chai.calledOnceWithExactly": "toHaveBeenCalledWith",
+    "chai.calledWithMatch": "toHaveBeenCalledWith",
+    "chai.neverCalledWith": {
+      "name": "toHaveBeenCalledWith",
+      "negated": true
+    }
   },
   "chains": [
     {
@@ -66,19 +170,43 @@
     {
       "id": "equality",
       "levels": [
-        { "strength": 4, "matchers": ["toStrictEqual"] },
-        { "strength": 4, "matchers": ["toEqual"] },
-        { "strength": 3, "matchers": ["toMatchObject"] },
-        { "strength": 3, "matchers": ["toHaveProperty"] },
-        { "strength": 1, "matchers": ["toBeDefined", "toBeTruthy"] }
+        {
+          "strength": 4,
+          "matchers": ["toStrictEqual"]
+        },
+        {
+          "strength": 4,
+          "matchers": ["toEqual"]
+        },
+        {
+          "strength": 3,
+          "matchers": ["toMatchObject"]
+        },
+        {
+          "strength": 3,
+          "matchers": ["toHaveProperty"]
+        },
+        {
+          "strength": 1,
+          "matchers": ["toBeDefined", "toBeTruthy"]
+        }
       ]
     },
     {
       "id": "scalar",
       "levels": [
-        { "strength": 4, "matchers": ["toBe@literal"] },
-        { "strength": 3, "matchers": ["toBe@other", "toBe"] },
-        { "strength": 3, "matchers": ["toBeCloseTo"] },
+        {
+          "strength": 4,
+          "matchers": ["toBe@literal", "chai.true", "chai.false"]
+        },
+        {
+          "strength": 3,
+          "matchers": ["toBe@other", "toBe"]
+        },
+        {
+          "strength": 3,
+          "matchers": ["toBeCloseTo"]
+        },
         {
           "strength": 2,
           "matchers": [
@@ -92,13 +220,24 @@
     },
     {
       "id": "singleton",
-      "levels": [{ "strength": 3, "matchers": ["toBeNull", "toBeUndefined", "toBeNaN"] }]
+      "levels": [
+        {
+          "strength": 3,
+          "matchers": ["toBeNull", "toBeUndefined", "toBeNaN"]
+        }
+      ]
     },
     {
       "id": "throws",
       "levels": [
-        { "strength": 3, "matchers": ["toThrow@literal", "toThrow@other"] },
-        { "strength": 2, "matchers": ["toThrow@none", "toThrow"] }
+        {
+          "strength": 3,
+          "matchers": ["toThrow@literal", "toThrow@other"]
+        },
+        {
+          "strength": 2,
+          "matchers": ["toThrow@none", "toThrow"]
+        }
       ]
     },
     {
@@ -113,8 +252,14 @@
     {
       "id": "collections",
       "levels": [
-        { "strength": 3, "matchers": ["toHaveLength", "toContain", "toContainEqual", "toMatch"] },
-        { "strength": 2, "matchers": ["toBeInstanceOf", "toBeTypeOf", "toSatisfy"] }
+        {
+          "strength": 3,
+          "matchers": ["toHaveLength", "toContain", "toContainEqual", "toMatch"]
+        },
+        {
+          "strength": 2,
+          "matchers": ["toBeInstanceOf", "toBeTypeOf", "toSatisfy"]
+        }
       ]
     },
     {
@@ -140,8 +285,14 @@
             "toHaveNthReturnedWith"
           ]
         },
-        { "strength": 2, "matchers": ["toHaveBeenCalledTimes", "toHaveReturnedTimes"] },
-        { "strength": 2, "matchers": ["toHaveBeenCalled", "toHaveReturned"] }
+        {
+          "strength": 2,
+          "matchers": ["toHaveBeenCalledTimes", "toHaveReturnedTimes"]
+        },
+        {
+          "strength": 2,
+          "matchers": ["toHaveBeenCalled", "toHaveReturned"]
+        }
       ]
     },
     {
@@ -151,8 +302,14 @@
           "strength": 4,
           "matchers": ["toHaveText@literal", "toHaveValue", "toHaveValues", "toHaveCount"]
         },
-        { "strength": 3, "matchers": ["toHaveText@other", "toHaveText", "toContainText"] },
-        { "strength": 2, "matchers": ["toBeVisible", "toBeAttached", "toBeInViewport"] }
+        {
+          "strength": 3,
+          "matchers": ["toHaveText@other", "toHaveText", "toContainText"]
+        },
+        {
+          "strength": 2,
+          "matchers": ["toBeVisible", "toBeAttached", "toBeInViewport"]
+        }
       ]
     },
     {
@@ -182,14 +339,28 @@
     },
     {
       "id": "ui-snapshot",
-      "levels": [{ "strength": 2, "matchers": ["toHaveScreenshot", "toMatchAriaSnapshot"] }]
+      "levels": [
+        {
+          "strength": 2,
+          "matchers": ["toHaveScreenshot", "toMatchAriaSnapshot"]
+        }
+      ]
     },
     {
       "id": "assert-equality",
       "levels": [
-        { "strength": 4, "matchers": ["assert.deepStrictEqual", "assert.strictEqual"] },
-        { "strength": 3, "matchers": ["assert.deepEqual", "assert.equal"] },
-        { "strength": 1, "matchers": ["assert.ok"] }
+        {
+          "strength": 4,
+          "matchers": ["assert.deepStrictEqual", "assert.strictEqual"]
+        },
+        {
+          "strength": 3,
+          "matchers": ["assert.deepEqual", "assert.equal"]
+        },
+        {
+          "strength": 1,
+          "matchers": ["assert.ok"]
+        }
       ]
     },
     {
@@ -217,7 +388,12 @@
     },
     {
       "id": "assert-match",
-      "levels": [{ "strength": 2, "matchers": ["assert.match"] }]
+      "levels": [
+        {
+          "strength": 2,
+          "matchers": ["assert.match"]
+        }
+      ]
     }
   ]
 }
