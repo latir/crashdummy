@@ -9,7 +9,7 @@
 
 **Finds the stale, duplicated and costly text in your agent instruction files.**
 
-crashdummy docs audits the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude rules and skills, Cursor and Windsurf rules, and Copilot instructions. It reports references that no longer exist (paths, `package.json` scripts, code symbols), rules repeated across files, and what each file costs in context. It sums this up as a score out of 100.
+crashdummy docs audits the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude rules, skills and commands, Cursor rules and skills, Windsurf rules, and Copilot instructions. It reports references that no longer exist (paths, `package.json` scripts, code symbols), rules repeated across files, and what each file costs in context. It sums this up as a score out of 100.
 
 It only reports. It never edits or deletes anything.
 
@@ -164,17 +164,21 @@ To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root,
 
 ### Precision
 
-crashdummy docs was run on this repo and six open-source repos with agent files: vercel/ai, getsentry/sentry-javascript, modelcontextprotocol/typescript-sdk, triggerdotdev/trigger.dev, twentyhq/twenty and mastra-ai/mastra. Every finding got a manual verdict.
+crashdummy docs was run on this repo and 14 open-source repos with agent files, in two rounds. Every finding got a manual verdict.
 
-| Rule                   | Findings | True positives |
-| ---------------------- | -------- | -------------- |
-| `stale/missing-path`   | 9        | 9              |
-| `stale/missing-script` | 0        | n/a            |
-| `stale/missing-symbol` | 1        | 1              |
-| `duplicate/section`    | 74       | 74             |
-| **All**                | **84**   | **84**         |
+The first round was vercel/ai, getsentry/sentry-javascript, modelcontextprotocol/typescript-sdk, triggerdotdev/trigger.dev, twentyhq/twenty and mastra-ai/mastra: 84 of 84 findings were true positives.
 
-84 of 84 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script check found nothing and the symbol check found one, so their precision on real repos is barely shown yet.
+The second round added eight repos picked for formats the first lacked (nested AGENTS.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules, `.cursorrules`): PackmindHub/packmind, felipebarcelospro/igniter-js, Chia-Network/cadt, livestorejs/livestore, icflorescu/mantine-datatable, bamlab/flashlight, seontechnologies/playwright-utils and niklasramo/dragdoll. Their first run, before any fix:
+
+| Rule                   | Findings  | True positives |
+| ---------------------- | --------- | -------------- |
+| `stale/missing-path`   | 117       | 82             |
+| `stale/missing-script` | 1         | 1              |
+| `stale/missing-symbol` | 7         | 0              |
+| `duplicate/section`    | 2,059     | 2,059          |
+| **All**                | **2,184** | **2,142**      |
+
+The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report now gives 2,266 findings, every one a true positive. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
 
 ## What it checks
 
@@ -191,8 +195,8 @@ Precision comes before recall. When a reference might be valid, it is not report
 
 Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/0002-load-types.md)):
 
-- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root Claude skills (`.claude/skills/`), unless the skill sets `disable-model-invocation: true`.
-- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md` or `CLAUDE.md`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested Claude skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
+- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root skills (`.claude/skills/`, `.cursor/skills/`, `.agents/skills/`) and Claude commands (`.claude/commands/`), unless the skill sets `disable-model-invocation: true`.
+- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md`, `CLAUDE.md` or `.claude/rules/`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
 - **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link or a Cursor `mdc:` link, Cursor rules with only a `description`.
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.

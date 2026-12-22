@@ -172,6 +172,70 @@ describe('skills', () => {
   });
 });
 
+describe('formats missed on the CD-41 dogfood repos', () => {
+  // Chia-Network/cadt keeps its skills in `.cursor/skills/`, PackmindHub/packmind in
+  // `.agents/skills/` and `.cursor/skills/`. Cursor reads both, at any depth (its skills page).
+  test('Cursor skill folders: .cursor/skills and .agents/skills, root and nested', () => {
+    const dir = tree({
+      '.cursor/skills/test/SKILL.md': fm('name: test\ndescription: Run the tests.'),
+      '.cursor/skills/test/ref.md': '# ref',
+      '.agents/skills/ci/SKILL.md': fm('name: ci\ndescription: Debug CI.'),
+      'apps/web/.cursor/skills/deploy/SKILL.md': fm('name: deploy\ndescription: Deploy web.'),
+      '.cursor/skills/manual/SKILL.md': fm('description: x\ndisable-model-invocation: true'),
+      '.cursor/skills/notes/README.md': '# not a skill',
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null, f.harnesses])).toEqual([
+      ['.agents/skills/ci/SKILL.md', 'on-demand', 'always', ['cursor-skills']],
+      ['.cursor/skills/manual/SKILL.md', 'on-demand', null, ['cursor-skills']],
+      ['.cursor/skills/test/SKILL.md', 'on-demand', 'always', ['cursor-skills']],
+      ['.cursor/skills/test/ref.md', 'on-demand', null, ['cursor-skills']],
+      ['apps/web/.cursor/skills/deploy/SKILL.md', 'on-demand', 'conditional', ['cursor-skills']],
+    ]);
+  });
+
+  test('a skill named build is found in .agents/skills', () => {
+    const dir = tree({ '.agents/skills/build/SKILL.md': fm('description: Build it.') });
+    expect(loads(dir)).toEqual({ '.agents/skills/build/SKILL.md': 'on-demand' });
+  });
+
+  // PackmindHub/packmind keeps path rules in `apps/api/.claude/rules/`. Claude Code's memory
+  // page: "A subdirectory's .claude/rules/ files load on demand, like that subdirectory's
+  // CLAUDE.md."
+  test('a .claude/rules directory below the root is conditional, like a nested CLAUDE.md', () => {
+    const dir = tree({
+      '.claude/rules/a.md': '# always',
+      'apps/api/.claude/rules/packmind/b.md': '# nested',
+      'apps/api/.claude/rules/c.md': fm('paths: "src/**"'),
+    });
+    expect(loads(dir)).toEqual({
+      '.claude/rules/a.md': 'always',
+      'apps/api/.claude/rules/c.md': 'conditional',
+      'apps/api/.claude/rules/packmind/b.md': 'conditional',
+    });
+  });
+
+  // livestorejs/livestore keeps `.claude/commands/update-deps.md`. Claude Code's skills page:
+  // "Custom commands have been merged into skills ... Claude can invoke them".
+  test('a .claude/commands file is a skill: body on-demand, description always', () => {
+    const dir = tree({
+      '.claude/commands/update-deps.md': fm('description: Update the deps.', '# Update'),
+      '.claude/commands/frontend/component.md': '# Component\n\nMake a component.\n',
+      '.claude/commands/manual.md': fm('description: x\ndisable-model-invocation: true'),
+      // Nested command folders are not documented: not discovered.
+      'packages/.claude/commands/nested.md': fm('description: Nested.'),
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null, f.harnesses])).toEqual([
+      ['.claude/commands/frontend/component.md', 'on-demand', 'always', ['claude-commands']],
+      ['.claude/commands/manual.md', 'on-demand', null, ['claude-commands']],
+      ['.claude/commands/update-deps.md', 'on-demand', 'always', ['claude-commands']],
+    ]);
+    expect(files[0]!.descriptionTokens).toBe(estimateTokens('Make a component.'));
+    expect(files[2]!.descriptionTokens).toBe(estimateTokens('Update the deps.'));
+  });
+});
+
 describe('most expensive load wins across harnesses', () => {
   test('a nested AGENTS.md inside a skill folder is conditional, both harnesses listed', () => {
     const dir = tree({
@@ -591,7 +655,9 @@ describe('symlinks (spec §3)', () => {
     mkdirSync(join(dir, '.agents'));
     symlinkSync('../skills', join(dir, '.agents/skills'));
     const files = discover(dir, noGit);
+    // `.agents/skills` is Cursor's skill folder (CD-41): one real file, two paths (aliases).
     expect(files.map((f) => [f.path, f.load, f.descriptionLoad])).toEqual([
+      ['.agents/skills/lint/SKILL.md', 'on-demand', 'always'],
       ['.claude/skills/lint/SKILL.md', 'on-demand', 'always'],
       ['CLAUDE.md', 'always', undefined],
     ]);

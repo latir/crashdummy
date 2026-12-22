@@ -21,6 +21,8 @@ import { exportsOf } from '../exports.js';
 import type { AgentFile, CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
+import { intentReader } from './intent.js';
+import { codeSpans } from './markdown.js';
 import { symbolCandidates, type SymbolCandidate } from './symbols.js';
 
 export const MISSING_SYMBOL = 'stale/missing-symbol';
@@ -279,7 +281,22 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         const candidates = symbolCandidates(text);
         if (candidates.length === 0) return [];
         const lines = text.split(/\r?\n/);
-        return candidates.map((c) => ({ ...c, file, text: lines[c.line - 1] ?? '' }));
+        // A name to create ("register the new `productsController`") or an example after
+        // "e.g." is silent when every span that writes it on its line says so (CD-41).
+        const intent = intentReader(text);
+        const said = new Map<string, boolean>();
+        for (const s of codeSpans(text)) {
+          const name = /^([A-Za-z_$][\w$]*)(?:\([^()]*\))?$/.exec(s.text)?.[1];
+          // Only creation and examples: "`x` exists" is a claim the checks below test.
+          const spanIntent = intent(s);
+          const quiet = spanIntent === 'create' || spanIntent === 'example';
+          if (name === undefined) continue;
+          const key = `${s.line}\0${name}`;
+          said.set(key, (said.get(key) ?? true) && quiet);
+        }
+        return candidates
+          .filter((c) => said.get(`${c.line}\0${c.name}`) !== true)
+          .map((c) => ({ ...c, file, text: lines[c.line - 1] ?? '' }));
       });
     if (occurrences.length === 0) return [];
     const sources = options.paths.filter((p) => SOURCE.test(p));
