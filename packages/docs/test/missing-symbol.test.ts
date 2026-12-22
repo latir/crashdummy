@@ -327,6 +327,24 @@ describe('missing-symbol check', () => {
     ).toEqual([]);
   });
 
+  // CD-41 dogfood: igniter-js "Open `src/igniter.router.ts` and register the new
+  // `productsController`" (a generated example); packmind "`{Entity}Service` (e.g.,
+  // `StandardService`, `RuleService`)" (a naming example, near miss of `RulesService`).
+  test('a name to create, or an example after e.g., is silent', () => {
+    expect(
+      refs({
+        'AGENTS.md': [
+          'Open `src/router.ts` and register the new `productsController`.',
+          'Naming: `{Entity}Service` (e.g., `StandardService`, `RuleService`).',
+          'Open `src/router.ts` and register `usersController`.',
+          'Use `RuleService` here.',
+        ].join('\n'),
+        'src/router.ts': 'export const router = {};\n',
+        'src/rules.ts': 'export class RulesService {}\n',
+      }),
+    ).toEqual(['usersController', 'RuleService']);
+  });
+
   test('the near miss must be exported: a local function or a comment is not enough', () => {
     expect(
       refs({
