@@ -87,7 +87,13 @@ export function intentReader(text: string): (span: CodeSpan) => SpanIntent {
     const run = /^`+/.exec(line.slice(at, at + 64))?.[0].length ?? 1;
     const close = line.indexOf('`'.repeat(run), at + run);
     const end = close === -1 ? line.length : close + run;
-    const gap = line.slice(Math.max(prevEnd, at - 64), at);
+    let gap = line.slice(Math.max(prevEnd, at - 64), at);
+    // A span that starts its line continues the line before it, when that line is prose of the
+    // same paragraph: "There is intentionally no" + newline + "`x`" (CD-41).
+    if (prevEnd === 0 && gap.trim() === '' && span.line > 1) {
+      const before = (lines[span.line - 2] ?? '').slice(-64);
+      if (before.trim() !== '') gap = `${before.trimEnd()} ${gap}`;
+    }
     inExample =
       (inExample && prevEnd >= at - 64 && LIST_GAP.test(gap)) ||
       EXAMPLE_BEFORE.test(gap.slice(-24));
