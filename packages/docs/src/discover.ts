@@ -36,6 +36,7 @@ export const ALWAYS_SKIP_DIRS: ReadonlySet<string> = new Set(['.git', 'node_modu
  * skill named `build` is still found.
  */
 export const HARNESS_DIRS: ReadonlySet<string> = new Set([
+  '.agents',
   '.claude',
   '.cursor',
   '.github',

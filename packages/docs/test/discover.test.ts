@@ -655,7 +655,9 @@ describe('symlinks (spec §3)', () => {
     mkdirSync(join(dir, '.agents'));
     symlinkSync('../skills', join(dir, '.agents/skills'));
     const files = discover(dir, noGit);
+    // `.agents/skills` is Cursor's skill folder (CD-41): one real file, two paths (aliases).
     expect(files.map((f) => [f.path, f.load, f.descriptionLoad])).toEqual([
+      ['.agents/skills/lint/SKILL.md', 'on-demand', 'always'],
       ['.claude/skills/lint/SKILL.md', 'on-demand', 'always'],
       ['CLAUDE.md', 'always', undefined],
     ]);

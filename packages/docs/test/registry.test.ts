@@ -33,11 +33,13 @@ test('the registry has one entry per format from spec §3, with unique ids', () 
     'claude-md',
     'claude-rules',
     'claude-skills',
+    'claude-commands',
     'gemini-md',
     'copilot',
     'copilot-instructions',
     'cursor-legacy',
     'cursor-rules',
+    'cursor-skills',
     'windsurf-legacy',
     'windsurf-rules',
   ]);
@@ -90,6 +92,13 @@ describe('globs', () => {
     expect(matching('.claude/skills/release/scripts/run.sh')).toEqual(['claude-skills']);
     expect(matching('packages/api/.claude/skills/x/SKILL.md')).toEqual(['claude-skills']);
     expect(matching('.claude/skills/SKILL.md')).toEqual([]);
+    expect(matching('apps/api/.claude/rules/x/y.md')).toEqual(['claude-rules']);
+    expect(matching('.claude/commands/deploy.md')).toEqual(['claude-commands']);
+    expect(matching('.claude/commands/frontend/component.md')).toEqual(['claude-commands']);
+    expect(matching('packages/.claude/commands/deploy.md')).toEqual([]);
+    expect(matching('.cursor/skills/test/SKILL.md')).toEqual(['cursor-skills']);
+    expect(matching('apps/web/.agents/skills/ci/ref.md')).toEqual(['cursor-skills']);
+    expect(matching('.agents/skills/SKILL.md')).toEqual([]);
     expect(matching('GEMINI.md')).toEqual(['gemini-md']);
     expect(matching('.github/copilot-instructions.md')).toEqual(['copilot']);
     expect(matching('.github/instructions/ts.instructions.md')).toEqual(['copilot-instructions']);
@@ -227,6 +236,10 @@ describe('claude-skills', () => {
     expect(skillDir(skill)).toBe('.claude/skills/release');
     expect(skillDir('a/b/.claude/skills/x/ref/y.md')).toBe('a/b/.claude/skills/x');
     expect(skillDir('.claude/skills/SKILL.md')).toBeNull();
+    const cursor = ['.cursor/skills', '.agents/skills'];
+    expect(skillDir('a/.agents/skills/x/SKILL.md', cursor)).toBe('a/.agents/skills/x');
+    expect(skillDir('.cursor/skills/x/r/y.md', cursor)).toBe('.cursor/skills/x');
+    expect(skillDir('.claude/skills/x/SKILL.md', cursor)).toBeNull();
   });
 
   test('a root skill: body on-demand, description always', () => {
