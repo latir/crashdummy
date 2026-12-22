@@ -97,6 +97,12 @@ const RELEASE = `## Releases
 Bump the version in package.json, update the changelog and tag the commit.
 Publishing needs the owner's approval; never publish from a feature branch.
 `;
+// Four of its seven sentences have one content word: they match nothing, not even themselves,
+// so two copies of it are never a found pair.
+const TERSE = `## Checklist
+
+Rebase feature branches onto main before requesting review from maintainers. Squash fixup commits before merging upstream. Lint. Typecheck. Changeset. Docs.
+`;
 
 describe('fixtures', () => {
   test.each(fixtureNames())('%s: duplicate findings match the README', async (name) => {
@@ -479,11 +485,7 @@ describe('duplicate/section check', () => {
   });
 
   test('identical text that scores below the threshold still makes a whole copy', () => {
-    // Four of its seven sentences have one content word: they match nothing, not even themselves.
-    const terse = `## Checklist
-
-Rebase feature branches onto main before requesting review from maintainers. Squash fixup commits before merging upstream. Lint. Typecheck. Changeset. Docs.
-`;
+    const terse = TERSE;
     expect(sectionSimilarity(sentences(terse), sentences(terse))).toBeLessThan(SECTION_THRESHOLD);
     const findings = duplicateSection(
       context({
@@ -501,6 +503,32 @@ Rebase feature branches onto main before requesting review from maintainers. Squ
         'This file repeats .claude/skills/x/SKILL.md, section for section (3 sections).',
       ],
     ]);
+  });
+
+  test('a whole copy whose first section has no found pair starts there: one agent line per pair', async () => {
+    // Copilot round 1 on PR #52: the finding started at the first section with a found pair, so
+    // it no longer matched the other side's related line and the agent format said it twice.
+    const files = {
+      '.claude/skills/x/SKILL.md': TERSE + TESTING_A + RELEASE,
+      '.cursor/skills/x/SKILL.md': TERSE + TESTING_B + RELEASE,
+    };
+    const findings = duplicateSection(
+      context({
+        '.claude/skills/x/SKILL.md': ['on-demand', files['.claude/skills/x/SKILL.md']],
+        '.cursor/skills/x/SKILL.md': ['on-demand', files['.cursor/skills/x/SKILL.md']],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.line, f.related])).toEqual([
+      ['.claude/skills/x/SKILL.md', 1, { file: '.cursor/skills/x/SKILL.md', line: 1 }],
+      ['.cursor/skills/x/SKILL.md', 1, { file: '.claude/skills/x/SKILL.md', line: 1 }],
+    ]);
+    let out = '';
+    await run(['--format', 'agent'], {
+      cwd: tree(files),
+      stdout: (t) => (out += t),
+      stderr: () => {},
+    });
+    expect(out.split('\n').filter((l) => l.includes('section for section'))).toHaveLength(1);
   });
 
   test('a pair the candidate index missed is compared in full for the whole-file decision', () => {

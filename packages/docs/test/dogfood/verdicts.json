@@ -120,98 +120,98 @@
       "findings": [
         {
           "file": "packages/twenty-apps/public/call-recorder/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/CLAUDE.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/call-recorder/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/companion/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/companion/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/fathom/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/fathom/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/granola/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/granola/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/last-contact/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/last-contact/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/linkedin/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/linkedin/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/whatsapp/AGENTS.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/twenty-apps/public/whatsapp/CLAUDE.md",
-          "line": 40,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/twenty-apps/public/call-recorder/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -429,14 +429,14 @@
         },
         {
           "file": ".agents/skills/datadog-analysis/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/datadog-analysis/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".agents/skills/datadog-analysis/references/datadog_mcp.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/datadog-analysis/references/datadog_mcp.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -597,7 +597,7 @@
         },
         {
           "file": ".agents/skills/packmind-onboard/SKILL.md",
-          "line": 25,
+          "line": 7,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-onboard/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -646,7 +646,7 @@
         },
         {
           "file": ".agents/skills/packmind-onboard/references/ci-local-workflow-parity.md",
-          "line": 149,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-onboard/references/ci-local-workflow-parity.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -667,7 +667,7 @@
         },
         {
           "file": ".agents/skills/packmind-onboard/references/test-data-construction.md",
-          "line": 96,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-onboard/references/test-data-construction.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -681,14 +681,14 @@
         },
         {
           "file": ".agents/skills/packmind-update-playbook/SKILL.md",
-          "line": 33,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".agents/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -723,7 +723,7 @@
         },
         {
           "file": ".agents/skills/packmind-update-playbook/references/create-skill-procedure.md",
-          "line": 21,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/references/create-skill-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -737,21 +737,21 @@
         },
         {
           "file": ".agents/skills/packmind-update-playbook/steps/analyze-commands.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/steps/analyze-commands.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".agents/skills/packmind-update-playbook/steps/analyze-skills.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/steps/analyze-skills.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".agents/skills/packmind-update-playbook/steps/analyze-standards.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/packmind-update-playbook/steps/analyze-standards.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -800,7 +800,7 @@
         },
         {
           "file": ".agents/skills/qa-review/em_template.md",
-          "line": 31,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/qa-review/em_template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -814,7 +814,7 @@
         },
         {
           "file": ".agents/skills/release-proprietary/scripts/bump-versions.mjs",
-          "line": 7,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/release-proprietary/scripts/bump-versions.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -863,7 +863,7 @@
         },
         {
           "file": ".agents/skills/release-proprietary/scripts/tag-release.sh",
-          "line": 43,
+          "line": 20,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/release-proprietary/scripts/tag-release.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -877,7 +877,7 @@
         },
         {
           "file": ".agents/skills/upgrade-runtime-stack/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/upgrade-runtime-stack/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -933,7 +933,7 @@
         },
         {
           "file": ".agents/skills/working-with-pm-design-kit/references/component-catalog.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/working-with-pm-design-kit/references/component-catalog.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1027,14 +1027,14 @@
         },
         {
           "file": ".claude/skills/datadog-analysis/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".claude/skills/datadog-analysis/references/datadog_mcp.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/datadog_mcp.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1328,7 +1328,7 @@
         },
         {
           "file": ".claude/skills/packmind-onboard/SKILL.md",
-          "line": 25,
+          "line": 7,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1377,7 +1377,7 @@
         },
         {
           "file": ".claude/skills/packmind-onboard/references/ci-local-workflow-parity.md",
-          "line": 149,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/ci-local-workflow-parity.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1398,7 +1398,7 @@
         },
         {
           "file": ".claude/skills/packmind-onboard/references/test-data-construction.md",
-          "line": 96,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/test-data-construction.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1412,14 +1412,14 @@
         },
         {
           "file": ".claude/skills/packmind-update-playbook/SKILL.md",
-          "line": 33,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1518,7 +1518,7 @@
         },
         {
           "file": ".claude/skills/packmind-update-playbook/references/create-skill-procedure.md",
-          "line": 21,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-skill-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1540,21 +1540,21 @@
         },
         {
           "file": ".claude/skills/packmind-update-playbook/steps/analyze-commands.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-commands.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".claude/skills/packmind-update-playbook/steps/analyze-skills.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-skills.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".claude/skills/packmind-update-playbook/steps/analyze-standards.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-standards.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1667,7 +1667,7 @@
         },
         {
           "file": ".claude/skills/qa-review/em_template.md",
-          "line": 31,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/qa-review/em_template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1681,7 +1681,7 @@
         },
         {
           "file": ".claude/skills/release-proprietary/scripts/bump-versions.mjs",
-          "line": 7,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/bump-versions.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1730,7 +1730,7 @@
         },
         {
           "file": ".claude/skills/release-proprietary/scripts/tag-release.sh",
-          "line": 43,
+          "line": 20,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/tag-release.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1744,7 +1744,7 @@
         },
         {
           "file": ".claude/skills/upgrade-runtime-stack/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1808,7 +1808,7 @@
         },
         {
           "file": ".claude/skills/working-with-pm-design-kit/references/component-catalog.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/references/component-catalog.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -1894,14 +1894,14 @@
         },
         {
           "file": ".cursor/skills/datadog-analysis/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".cursor/skills/datadog-analysis/references/datadog_mcp.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/datadog_mcp.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2187,7 +2187,7 @@
         },
         {
           "file": ".cursor/skills/packmind-onboard/SKILL.md",
-          "line": 25,
+          "line": 7,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2236,7 +2236,7 @@
         },
         {
           "file": ".cursor/skills/packmind-onboard/references/ci-local-workflow-parity.md",
-          "line": 149,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/ci-local-workflow-parity.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2257,7 +2257,7 @@
         },
         {
           "file": ".cursor/skills/packmind-onboard/references/test-data-construction.md",
-          "line": 96,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/test-data-construction.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2271,14 +2271,14 @@
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/SKILL.md",
-          "line": 33,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2377,7 +2377,7 @@
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/references/create-skill-procedure.md",
-          "line": 21,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-skill-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2399,21 +2399,21 @@
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/steps/analyze-commands.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-commands.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/steps/analyze-skills.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-skills.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": ".cursor/skills/packmind-update-playbook/steps/analyze-standards.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-standards.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2526,7 +2526,7 @@
         },
         {
           "file": ".cursor/skills/qa-review/em_template.md",
-          "line": 31,
+          "line": 5,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/qa-review/em_template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2540,7 +2540,7 @@
         },
         {
           "file": ".cursor/skills/release-proprietary/scripts/bump-versions.mjs",
-          "line": 7,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/bump-versions.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2589,7 +2589,7 @@
         },
         {
           "file": ".cursor/skills/release-proprietary/scripts/tag-release.sh",
-          "line": 43,
+          "line": 20,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/tag-release.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2603,7 +2603,7 @@
         },
         {
           "file": ".cursor/skills/upgrade-runtime-stack/SKILL.md",
-          "line": 10,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -2667,7 +2667,7 @@
         },
         {
           "file": ".cursor/skills/working-with-pm-design-kit/references/component-catalog.md",
-          "line": 5,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/references/component-catalog.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3025,7 +3025,7 @@
         },
         {
           "file": "packages/.agents/skills/adding-ai-agent-rendering-system/SKILL.md",
-          "line": 8,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/adding-ai-agent-rendering-system/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3039,63 +3039,63 @@
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/adapter.md",
-          "line": 102,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/adapter.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/contract.md",
-          "line": 68,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/contract.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/event.md",
-          "line": 16,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/event.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/hexa-facade.md",
-          "line": 125,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/hexa-facade.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/listener.md",
-          "line": 69,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/listener.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/port.md",
-          "line": 29,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/port.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/repository.md",
-          "line": 108,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/repository.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/schema.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/service.md",
-          "line": 76,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/service.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3110,28 +3110,28 @@
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/components/usecase.md",
-          "line": 11,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/components/usecase.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/layers/application-layer.md",
-          "line": 26,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/layers/application-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/layers/domain-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/layers/domain-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.agents/skills/hexagonal-architecture/layers/infrastructure-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.claude/skills/hexagonal-architecture/layers/infrastructure-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3202,7 +3202,7 @@
         },
         {
           "file": "packages/.claude/skills/adding-ai-agent-rendering-system/SKILL.md",
-          "line": 8,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/adding-ai-agent-rendering-system/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3216,63 +3216,63 @@
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/adapter.md",
-          "line": 102,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/adapter.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/contract.md",
-          "line": 68,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/contract.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/event.md",
-          "line": 16,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/event.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/hexa-facade.md",
-          "line": 125,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/hexa-facade.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/listener.md",
-          "line": 69,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/listener.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/port.md",
-          "line": 29,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/port.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/repository.md",
-          "line": 108,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/repository.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/schema.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/service.md",
-          "line": 76,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/service.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3287,28 +3287,28 @@
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/components/usecase.md",
-          "line": 11,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/usecase.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/layers/application-layer.md",
-          "line": 26,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/application-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/layers/domain-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/domain-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.claude/skills/hexagonal-architecture/layers/infrastructure-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/infrastructure-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3322,7 +3322,7 @@
         },
         {
           "file": "packages/.cursor/skills/adding-ai-agent-rendering-system/SKILL.md",
-          "line": 8,
+          "line": 6,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/adding-ai-agent-rendering-system/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3336,63 +3336,63 @@
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/adapter.md",
-          "line": 102,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/adapter.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/contract.md",
-          "line": 68,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/contract.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/event.md",
-          "line": 16,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/event.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/hexa-facade.md",
-          "line": 125,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/hexa-facade.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/listener.md",
-          "line": 69,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/listener.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/port.md",
-          "line": 29,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/port.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/repository.md",
-          "line": 108,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/repository.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/schema.md",
-          "line": 56,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/service.md",
-          "line": 76,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/service.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -3407,28 +3407,28 @@
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/components/usecase.md",
-          "line": 11,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/usecase.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/layers/application-layer.md",
-          "line": 26,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/application-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/layers/domain-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/domain-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.cursor/skills/hexagonal-architecture/layers/infrastructure-layer.md",
-          "line": 20,
+          "line": 1,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/infrastructure-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
@@ -4897,14 +4897,14 @@
         },
         {
           "file": "apps/starter-nextjs/AGENTS.md",
-          "line": 11,
+          "line": 3,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as apps/starter-nextjs/CLAUDE.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "apps/starter-nextjs/CLAUDE.md",
-          "line": 11,
+          "line": 3,
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as apps/starter-nextjs/AGENTS.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."

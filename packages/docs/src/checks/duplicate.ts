@@ -493,8 +493,9 @@ export const duplicateSection: Check = (ctx) => {
     const partners = whole.get(s.fileIndex);
     if (partners) {
       // A whole copied file: one finding, at its first compared section, carrying the dead
-      // lines and dead tokens its sections would have had (spec §7, §8).
-      // Its first section may have no found pair (see wholeCopies): report at the first anyway.
+      // lines and dead tokens its sections would have had (spec §7, §8). Its first section may
+      // have no found pair (see wholeCopies), so `s` can be a later one: start at `own[0]`, the
+      // line the other side's `related` names, or the agent format says the pair twice.
       if (reported.has(s.fileIndex)) continue;
       reported.add(s.fileIndex);
       const own = byFile.get(s.fileIndex)!;
@@ -505,7 +506,7 @@ export const duplicateSection: Check = (ctx) => {
         rule: RULE,
         severity: 'warn',
         file: s.file.path,
-        line: s.line,
+        line: own[0]!.line,
         endLine: own.at(-1)!.endLine,
         message: wholeFileMessage(other.file.path, own.length),
         related: { file: other.file.path, line: other.line },
