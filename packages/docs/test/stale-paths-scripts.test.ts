@@ -1055,6 +1055,23 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     ).toEqual(['AGENTS.md:5 docs/old/']);
   });
 
+  // packmind: "Package `packages/linter` exists but …" is a hypothetical example in one skill;
+  // product-map lists `packages/linter` as a real package, and it is gone.
+  test('a path the text only says may not exist still counts elsewhere', async () => {
+    expect(
+      await refs(
+        {
+          'a.md':
+            'Package `src/linter` exists but has no page; `src/opt.ts` (if it exists); no `src/no.ts`.\n',
+          'AGENTS.md':
+            '- Linter: `src/linter`\n- Opt: `src/opt.ts`\n- No: `src/no.ts`\n\n[a](a.md)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/linter', 'AGENTS.md:2 src/opt.ts', 'AGENTS.md:3 src/no.ts']);
+  });
+
   test(
     'the intent checks are linear in the spans on a line',
     { timeout: GROWTH_TIMEOUT },
