@@ -156,17 +156,21 @@ To reproduce: `pnpm build && node bench/docs.mjs [path ...]` from the repo root,
 
 ### Precision
 
-crashdummy docs was run on this repo and six open-source repos with agent files: vercel/ai, getsentry/sentry-javascript, modelcontextprotocol/typescript-sdk, triggerdotdev/trigger.dev, twentyhq/twenty and mastra-ai/mastra. Every finding got a manual verdict.
+crashdummy docs was run on this repo and 14 open-source repos with agent files, in two rounds. Every finding got a manual verdict.
 
-| Rule                   | Findings | True positives |
-| ---------------------- | -------- | -------------- |
-| `stale/missing-path`   | 9        | 9              |
-| `stale/missing-script` | 0        | n/a            |
-| `stale/missing-symbol` | 1        | 1              |
-| `duplicate/section`    | 74       | 74             |
-| **All**                | **84**   | **84**         |
+The first round was vercel/ai, getsentry/sentry-javascript, modelcontextprotocol/typescript-sdk, triggerdotdev/trigger.dev, twentyhq/twenty and mastra-ai/mastra: 84 of 84 findings were true positives.
 
-84 of 84 findings were true positives. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json). `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script check found nothing and the symbol check found one, so their precision on real repos is barely shown yet.
+The second round added eight repos picked for formats the first lacked (nested AGENTS.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules, `.cursorrules`): PackmindHub/packmind, felipebarcelospro/igniter-js, Chia-Network/cadt, livestorejs/livestore, icflorescu/mantine-datatable, bamlab/flashlight, seontechnologies/playwright-utils and niklasramo/dragdoll. Their first run, before any fix:
+
+| Rule                   | Findings  | True positives |
+| ---------------------- | --------- | -------------- |
+| `stale/missing-path`   | 117       | 82             |
+| `stale/missing-script` | 1         | 1              |
+| `stale/missing-symbol` | 7         | 0              |
+| `duplicate/section`    | 2,059     | 2,059          |
+| **All**                | **2,184** | **2,142**      |
+
+The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report now gives 2,266 findings, every one a true positive. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
 
 ## What it checks
 

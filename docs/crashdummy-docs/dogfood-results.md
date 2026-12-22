@@ -1,6 +1,8 @@
-# Dogfood results: crashdummy docs v0 (CD-34)
+# Dogfood results: crashdummy docs v0 (CD-34, CD-41)
 
 crashdummy docs v0 was run on this repo and on six open-source repos that keep agent files: AGENTS.md, CLAUDE.md, Claude rules and skills, Cursor rules and Copilot instructions. Every finding got a manual verdict. Every one of the 84 findings was a true positive. The tool takes under 100 ms on a normal repo. It is still too slow on large monorepos.
+
+CD-41 added eight more repos, chosen for formats the first set lacked: nested AGENTS.md and CLAUDE.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules and `.cursorrules`. The first run on them found 3 missed formats and 42 false positives (precision 98.1% on 2,184 findings); all are fixed test-first, and the 15-repo set now has 2,266 findings, every one a true positive. See [Second round (CD-41)](#second-round-cd-41).
 
 CD-36 re-ran the set after discovery started following symlinked skill folders (gap 1 below, now fixed). CD-37 re-ran it after discovery started following Cursor `mdc:` links (gap 2, now fixed). The numbers in the tables are from the CD-37 run, measured on 2026-12-18 at commit `58011869926a` of the CD-37 branch (built bin, the six checkouts below).
 
@@ -20,7 +22,7 @@ The first runs used the built bin of CD-34 (CD-33 merged in); the tables show th
 | [twentyhq/twenty](https://github.com/twentyhq/twenty)                                         | `172ab48db6e1` | 21 (2 / 17 / 2)                                | ~1,909               | 100   | 44       |
 | [mastra-ai/mastra](https://github.com/mastra-ai/mastra)                                       | `8e5d9b89d55b` | 171 (2 / 42 / 127)                             | ~1,998               | 100   | 31       |
 
-Full commit SHAs are in `verdicts.json`.
+Full commit SHAs are in `verdicts.json`. CD-41 changed three of these rows (ai, sentry, mastra); the current numbers are in [Second round](#second-round-cd-41).
 
 What CD-36 changed in this table:
 
@@ -56,6 +58,103 @@ These are places where the tool counts too little, not too much. None of them is
 1. **Symlinked skill folders were not followed (fixed in CD-36).** vercel/ai links `.claude/skills` to `skills/`, and sentry-javascript links it to `.agents/skills/`. Discovery never followed a symlinked directory, so those skills were not seen, though their descriptions are loaded on every session. CD-36 follows a symlinked directory whose real path stays inside the root (never out of it, never into a loop), resolves relative links from the real path, and counts each real file once (spec §3, §5). Always-loaded tokens rose as predicted: ai from ~4,179 to ~4,979 (+19%), sentry from ~1,418 to ~2,203 (+55%).
    - The new files brought four new findings in sentry, all true (above). Two more would have been false: the vendored dotagents skill lists paths its tool writes, "Regenerate `.agents/.gitignore`" and a list under "MCP configs are written per-agent in the appropriate format:" (`.cursor/mcp.json`, `.vscode/mcp.json`, `.cursor/hooks.json`). `stale/missing-path` now reads `regenerate` and `written` as creation verbs, and a list item under a lead-in that ends with `:` and has a creation verb as a path to create (spec §6).
 2. **Cursor `mdc:` links were not followed (fixed in CD-37).** trigger.dev's always-applied Cursor rules are one-line pointers such as `[repo.md](mdc:ai/references/repo.md)`. The `mdc:` scheme read as a URL, so the linked files were neither counted nor checked. CD-37 reads an `mdc:` link in a Cursor rule as a repo path from the report root (spec §3): `.md` targets are on-demand agent files and every target is checked by `stale/missing-path`. trigger.dev's three linked guides are now counted (on demand) and four stale targets in `webapp.mdc` are reported, all true. Its `mdc:` link to `api.v1.tasks.$taskId.trigger.ts` (a Remix route name) is skipped, as `$` is a placeholder character in link targets; the file exists anyway.
+
+## Second round (CD-41)
+
+Measured on 2026-12-22 with the built bin of the CD-41 branch. Commits are each repo's default-branch HEAD that day. All eight repos have agent files the tool discovers and are mainly JS/TS (cadt, the one plain-JS repo, has 704 JS files out of 793), so none was dropped.
+
+### Repos
+
+| Repo                                                                                      | Commit         | Formats                                                         | Agent files (always / conditional / on demand) | Always-loaded tokens | Score | Findings |
+| ----------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- | ---------------------------------------------- | -------------------- | ----- | -------- |
+| [PackmindHub/packmind](https://github.com/PackmindHub/packmind)                           | `8047be6447b1` | nested AGENTS.md + CLAUDE.md, Claude/Cursor rules, 3 skill dirs | 406 (2 / 62 / 342)                             | ~9,286               | 97    | 1,881    |
+| [felipebarcelospro/igniter-js](https://github.com/felipebarcelospro/igniter-js)           | `712aa4c974d9` | GEMINI.md, nested AGENTS.md, Cursor rules, Copilot              | 21 (6 / 15 / 0)                                | ~40,911              | 99    | 259      |
+| [Chia-Network/cadt](https://github.com/Chia-Network/cadt)                                 | `607a7f29c47e` | Cursor `.mdc` rules, `.cursor/skills`                           | 5 (2 / 0 / 3)                                  | ~599                 | 100   | 0        |
+| [livestorejs/livestore](https://github.com/livestorejs/livestore)                         | `b7e3d4a77712` | Cursor `.mdc`, AGENTS.md, Claude command                        | 5 (2 / 0 / 3)                                  | ~1,850               | 100   | 2        |
+| [icflorescu/mantine-datatable](https://github.com/icflorescu/mantine-datatable)           | `f2442a32f22a` | `.github/copilot-instructions.md`, AGENTS.md                    | 2 (2 / 0 / 0)                                  | ~1,584               | 100   | 0        |
+| [bamlab/flashlight](https://github.com/bamlab/flashlight)                                 | `5eeee8a8a8f6` | `.claude/skills`, `.claude/rules`                               | 78 (5 / 0 / 73)                                | ~3,842               | 100   | 0        |
+| [seontechnologies/playwright-utils](https://github.com/seontechnologies/playwright-utils) | `fac6dda11a5b` | `.windsurf/rules`, AGENTS.md, CLAUDE.md                         | 3 (3 / 0 / 0)                                  | ~3,368               | 100   | 0        |
+| [niklasramo/dragdoll](https://github.com/niklasramo/dragdoll)                             | `7c108a170f07` | `.cursorrules`, AGENTS.md, CLAUDE.md                            | 9 (3 / 0 / 6)                                  | ~1,117               | 100   | 0        |
+
+The first seven repos, re-run with the CD-41 fixes:
+
+| Repo              | Agent files (always / conditional / on demand) | Always-loaded tokens | Score | Findings | Change                                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------- | -------------------- | ----- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| crashdummy        | 1 (1 / 0 / 0)                                  | ~974                 | 100   | 0        | none                                                                                                                                                                                    |
+| ai                | 55 (1 / 3 / 51)                                | ~4,979               | 100   | 0        | `.agents/skills` (a link to `skills/`, like `.claude/skills`) is now a Cursor skill folder: 22 more paths to the same files, counted once, so no token changes                          |
+| sentry-javascript | 108 (1 / 2 / 105)                              | ~2,203               | 100   | 6        | `.agents/skills`, the real folder `.claude/skills` links to, is now discovered: its stale path and symbol are reported on both paths, and the two duplicates move to the `.agents` path |
+| typescript-sdk    | 2 (1 / 1 / 0)                                  | ~320                 | 100   | 0        | none                                                                                                                                                                                    |
+| trigger.dev       | 41 (5 / 20 / 16)                               | ~4,626               | 100   | 5        | none                                                                                                                                                                                    |
+| twenty            | 21 (2 / 17 / 2)                                | ~1,909               | 100   | 44       | none                                                                                                                                                                                    |
+| mastra            | 193 (2 / 42 / 149)                             | ~2,644               | 100   | 69       | 14 `.claude/commands` (descriptions ~396 tokens) and 8 `.agents/skills` files (~250) are now discovered; 38 new duplicates, all true (commands repeating a skill, copied skills)        |
+
+### Findings and precision
+
+| Repo          | First run: findings | False positives | Precision | Now: findings (all true) |
+| ------------- | ------------------- | --------------- | --------- | ------------------------ |
+| packmind      | 1,906               | 25              | 98.7%     | 1,881                    |
+| igniter-js    | 268                 | 9               | 96.6%     | 259                      |
+| livestore     | 3                   | 1               | 66.7%     | 2                        |
+| flashlight    | 7                   | 7               | 0%        | 0                        |
+| other four    | 0                   | 0               | n/a       | 0                        |
+| **New eight** | **2,184**           | **42**          | **98.1%** | **2,142**                |
+
+"First run" is after the discovery fixes below, before the check fixes. The 42 false positives are recorded in `verdicts.json` with the verdict `false-positive`, so `pnpm test:dogfood` fails if one comes back. By rule, the 2,142 true positives are 2,059 `duplicate/section`, 82 `stale/missing-path` and 1 `stale/missing-script`; the false positives were 35 `stale/missing-path` and 7 `stale/missing-symbol`. Across all 15 repos: 2,266 findings, all true (2,171 duplicates, 92 stale paths, 2 stale symbols, 1 stale script).
+
+- **Duplicates (2,059, all true).** 1,964 of the 2,059 are word for word the same as their related copy once whitespace is collapsed (checked by script); the other 95 were checked by kind of pair, reading at least one of each kind side by side. packmind keeps each skill three times (`.claude/skills`, `.cursor/skills`, `.agents/skills`) and renders each coding standard into `.packmind/standards`, `.claude/rules`, `.cursor/rules`, `.github/instructions` and the AGENTS.md beside them. igniter-js copies one AGENTS.md template into six starters (and into GEMINI.md), and keeps its writing guide both as Cursor rules and as Copilot instructions. Dead text: igniter-js's two Copilot instruction files repeat a style section that Copilot loads twice, and so do its two always-applied Cursor rules (~188 tokens); with the stale lines in its always-loaded AGENTS.md and GEMINI.md that makes ~292 dead tokens, score 99. packmind's dead text is a stale path in an always-loaded skill description, in the `.claude` and `.cursor` copies (~312, score 97).
+- **Stale paths (82, all true).** packmind is the open-source mirror of a product with proprietary packages: its skills name `packages/amplitude`, `packages/linter`, `packages/recipes`, a `apps/mcp-server/` and workflows that are not in the repo, and versioned playbook files link `../references/x.md` one level short. igniter-js's starters link `igniter-js/packages/core/...` with the repo name in front (24 links that resolve nowhere), describe a `src/providers/igniter.provider.tsx` none of them has, and name a `.github/instructions/copilot.instructions.md` and an `mcp.adapter.ts` that are gone. livestore's context tree lists two folders as still to be absorbed that are already gone.
+- **Stale script (1, true).** igniter-js's GEMINI.md documents `npm run publish:packages`; the root `package.json` has no such script. It is the first script finding on any repo.
+
+### False positives fixed
+
+Each was fixed with a failing test first (`packages/docs/test/stale-paths-scripts.test.ts` and `missing-symbol.test.ts`, describe blocks named "CD-41"), spec [§6](spec.md#6-staleness-cd-30-cd-31).
+
+1. **The text says the path may not exist (8).** igniter-js "`src/types.ts` (if it exists)"; packmind "Read `.claude/skills/x/SKILL.md` (if it exists)", "no `apps/doc/concepts/workflow-management.mdx` exists" and "Package `packages/linter` exists but …" (hypothetical audit findings), and "There is intentionally no `apps/playground/CLAUDE.md`" (wrapped onto the line before). Tests: "a parenthetical right after the span that creates it or makes it optional", "a span the sentence says does not exist, or whose existence it tests", "\"no\" or \"e.g.\" at the end of the line before a span that starts its line".
+2. **A path to create (12).** igniter-js "`src/__tests__/factory.test.ts` (or create it)"; livestore "`.decisions/mapping.md` (created on first rename)"; flashlight's vendored ADR skill says "Create the `docs/adr/` directory lazily" and its other skills name `docs/adr/` as where ADRs live (7); igniter-js names one test file "(or create it if it doesn't exist)" and again later on its own. A path any agent file says to create is now not stale anywhere in the report. A path the text only says is optional stays local, so packmind's hypothetical `packages/linter` does not hide product-map's real reference to the gone package. Tests: "a path some agent file says to create is not stale anywhere in the report", "a path the text only says may not exist still counts elsewhere".
+3. **Examples (12 paths, 3 symbols).** packmind's generic playbook: "(e.g. `packages/api/.claude/rules/packmind/`, `apps/backend/.claude/commands/`)", "(e.g. `scripts/rotate_pdf.py`)", and the naming example "`{Entity}Service` (e.g., `StandardService`, `RuleService`)", which `stale/missing-symbol` read as a typo of `RulesService`. Tests: "spans in an e.g. list are examples", "a name to create, or an example after e.g., is silent".
+4. **A symbol to create (4).** igniter-js's starters: "Open `src/igniter.router.ts` and register the new `productsController`", a controller the generator in the step before creates. Test: "a name to create, or an example after e.g., is silent".
+5. **Directory-only ignores (3).** packmind's `apps/e2e-tests/test-results/` and `.claude/plans/` match `test-results/` and `.claude/plans/` in `.gitignore`, patterns that match only a directory; the check asked git without the trailing slash. Test: "a directory written with a trailing slash is checked against directory-only ignores".
+
+The two judgement calls left as true: igniter-js "Images go in `apps/www/public/blog/`" (no such folder, and no post uses one) and livestore's "Absorbs (over time)" column (the folders were absorbed and removed, the table not updated).
+
+### Discovery check
+
+Each repo's tracked files were compared with the report's files and load types, against the harness docs the registry cites. Three documented formats were missed; each was fixed test-first (`packages/docs/test/discover.test.ts`, describe "formats missed on the CD-41 dogfood repos"), spec [§3](spec.md#3-discovery-and-the-harness-registry-cd-28):
+
+- **Cursor skills** (cadt `.cursor/skills/`, packmind `.cursor/skills/` and `.agents/skills/`). Cursor's skills page (<https://docs.grok.com/build/agents-window/skills>, where cursor.com now redirects, read 2026-12-22) lists both folders, at any depth; descriptions are presented to the agent. New registry entry `cursor-skills`, loaded as Claude skills are. Test: "Cursor skill folders: .cursor/skills and .agents/skills, root and nested".
+- **Nested `.claude/rules`** (packmind `apps/*/.claude/rules/` and `packages/**/.claude/rules/`, 20 files). Claude Code's memory page: "A subdirectory's .claude/rules/ files load on demand, like that subdirectory's CLAUDE.md". Now conditional. Test: "a .claude/rules directory below the root is conditional, like a nested CLAUDE.md".
+- **Claude commands** (livestore `.claude/commands/update-deps.md`). Claude Code's skills page: commands are "merged into skills" and "Claude can invoke them", so the description is always loaded. New entry `claude-commands`. Test: "a .claude/commands file is a skill: body on-demand, description always".
+
+The rest matched: root and nested AGENTS.md, CLAUDE.md and GEMINI.md, `@AGENTS.md` imports (dragdoll, flashlight), Cursor rules by `alwaysApply`/`globs`/`description`, Copilot instructions by `applyTo`, skills with `disable-model-invocation` (15 of flashlight's 28), and links into `docs/` (dragdoll) and `context/` (livestore) as on demand. Files present but not discovered, left as gaps because no doc the registry cites defines them (each needs a registry decision):
+
+- **Subagents**: `.claude/agents/` (packmind; trigger.dev in the first set) and `.cursor/agents/` (cadt). Their descriptions are likely in context on every session.
+- **Nested Cursor rule folders**: igniter-js keeps 92 rules in six `apps/*/.cursor/rules/` folders, packmind rules in seven nested folders. Cursor's rules page names only `.cursor/rules`, not nested project folders.
+- **Other skill folders**: packmind's `.github/skills/`, `.gitlab/duo/skills/` and `.opencode/skills/`; `.cursor/commands/` (trigger.dev, mastra); nested `packages/.claude/commands/` (packmind), not documented for commands.
+- Correctly skipped: nested `.github/instructions/` (Copilot reads the root `.github` only), `.claude/settings.json`, hooks and `.cursor/mcp.json` (not agent text).
+
+### What the provisional entries showed
+
+- **Windsurf** (playwright-utils). Its one rule, `.windsurf/rules/playwright.md`, uses `trigger: always_on`, the key and value the `windsurf-rules` entry reads, so it is always loaded (~1,630 tokens). It links `CLAUDE.md`, which therefore also carries the `windsurf-rules` harness and the provisional flag, though Claude Code loads it always on its own. There is no `.windsurfrules`. The docs (docs.windsurf.com, now redirecting to docs.devin.ai) could still not be read: the network proxy refuses the host. Both Windsurf entries stay provisional.
+- **`.cursorrules`** (dragdoll). The file is one line, "CRITICAL: Always read @AGENTS.md before starting work!" (~14 tokens, always). Cursor's `.cursorrules` entry does not follow `@` imports, which is right here: the text asks the agent to read AGENTS.md, and AGENTS.md is always loaded anyway. Cursor's rules page still does not mention `.cursorrules`, so the entry stays provisional. Real repos now use it as a pointer to AGENTS.md, not as a rule file.
+
+### Speed
+
+Median of 5 runs of the built bin (`node bench/docs.mjs --runs 5 <checkouts>`), Node startup included, on a 4-core machine shared with other work (the two budget cases ran at 100 and 101 ms in the same session, against about 75 ms on a quiet machine).
+
+| Repo              | Files in repo | JS/TS files | Agent files | Time     |
+| ----------------- | ------------- | ----------- | ----------- | -------- |
+| playwright-utils  | 402           | 284         | 3           | 92 ms    |
+| mantine-datatable | 435           | 294         | 2           | 129 ms   |
+| dragdoll          | 556           | 322         | 9           | 159 ms   |
+| livestore         | 1,986         | 1,244       | 5           | 160 ms   |
+| cadt              | 793           | 704         | 5           | 164 ms   |
+| flashlight        | 504           | 194         | 78          | 341 ms   |
+| igniter-js        | 1,211         | 781         | 21          | 563 ms   |
+| packmind          | 5,275         | 3,938       | 406         | 1,826 ms |
+
+- The time follows agent text more than repo size: flashlight (194 JS/TS files, 78 agent files) is slower than livestore (1,244 and 5), and packmind reports 1,832 duplicates over ~465,000 tokens of agent text. On packmind the branch is slower than main (about 1.25 s, same session) because it now audits 406 agent files instead of 180.
+- The CD-41 check changes cost nothing measurable on the first seven repos (main against the branch, median of 5, same session, within ±10%); mastra and sentry audit more files, as above.
+- Large repos stay outside the 300 ms budget (spec §10, CD-35).
 
 ## Speed
 
