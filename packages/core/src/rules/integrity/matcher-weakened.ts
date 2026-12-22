@@ -65,15 +65,18 @@ export function weakenedAssertions(
   for (const b of before) {
     // identical means the same check on the same thing; otherwise `toBe(5)` on one value cancels
     // `toBe(6)` on another and hides the one that really changed
-    const i = rest.findIndex((a) => same(a, b) && a.subject === b.subject);
+    const i = rest.findIndex((a) => same(a, b) && a.subjectKey === b.subjectKey);
     if (i >= 0) rest.splice(i, 1);
     else leftover.push(b);
   }
   // Only assertions about the same thing are compared. Lining up what is left by position would
   // set `expect(count).toHaveCount(1)` against `expect(title).toHaveText('x')` and call it a change.
+  // An assertion with no recorded subject (`expect.poll(...)`) cannot be told apart, so it is
+  // not compared at all.
   const out: { from: MatcherUse; to: MatcherUse }[] = [];
   for (const b of leftover) {
-    const i = rest.findIndex((a) => a.subject === b.subject);
+    if (b.subjectKey === undefined) continue;
+    const i = rest.findIndex((a) => a.subjectKey === b.subjectKey);
     if (i < 0) continue;
     const [a] = rest.splice(i, 1);
     if (weaker(b, a!)) out.push({ from: b, to: a! });

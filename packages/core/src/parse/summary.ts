@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 11;
+export const SUMMARY_VERSION = 12;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -791,6 +791,8 @@ interface HelperDef {
   templates: RawTest[];
   /** How many describe frames were open where it was defined. */
   frameBase: number;
+  /** A test body handed to a wrapper that calls `test.skip()` or `test.fixme()` unconditionally. */
+  modifier?: TestModifier;
   /** The scope it was defined in. */
   outer: Scope;
 }
@@ -975,6 +977,8 @@ interface RawTest {
   nameParam?: number;
   /** Declared in a helper with a parameter as its body: which parameter. */
   fnParam?: number;
+  /** Returned by the helper (`return test(name, fn)`), so nothing after it runs. */
+  returned?: boolean;
 }
 
 /** A call to a function that may register tests, made where tests are declared. */
@@ -991,6 +995,8 @@ interface Invocation {
   pos: number;
   /** The call's arguments, for helpers that take a test's title or body as a parameter. */
   args?: AstNode[];
+  /** What each argument that is a name stood for at the call (see `Invocation.def`). */
+  argDefs?: (HelperDef | null | undefined)[];
   loc?: { line: number; col: number };
 }
 
@@ -1207,9 +1213,67 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     }
     return false;
   };
+  /**
+   * For a function that declares a test with one of its parameters as the body
+   * (`function wrapped(name, fn) { return test(name, fn) }`): which parameter, and which parameter
+   * of that body is the test context. Empty for any other function.
+   */
+  const wrapperSlots = new Map<AstNode, { fnParam: number; contextParam: number }[]>();
+  const slotsOf = (fn: AstNode): { fnParam: number; contextParam: number }[] => {
+    const known = wrapperSlots.get(fn);
+    if (known) return known;
+    const params = children(fn, 'params').map((p) =>
+      p.type === 'Identifier' ? (str(p, 'name') ?? '') : '',
+    );
+    const slots: { fnParam: number; contextParam: number }[] = [];
+    wrapperSlots.set(fn, slots);
+    const visit = (n: AstNode): void => {
+      if (n.type === 'CallExpression') {
+        const decl = parseDecl(n, norm, params);
+        const ref = decl?.kind === 'test' && decl.fnRef ? str(decl.fnRef, 'name') : undefined;
+        const i = ref !== undefined ? params.indexOf(ref) : -1;
+        if (decl && i >= 0) slots.push({ fnParam: i, contextParam: decl.contextParam });
+      }
+      for (const key in n) {
+        if (key === 'type' || key === 'start' || key === 'end') continue;
+        const value = n[key];
+        if (Array.isArray(value)) {
+          for (const item of value) if (isNode(item)) visit(item);
+        } else if (isNode(value)) visit(value);
+      }
+    };
+    const body = child(fn, 'body');
+    if (body) visit(body);
+    return slots;
+  };
+  /** Test bodies passed inline to a wrapper: `wrapped('x', () => { ... })`. */
+  const wrapperCallbacks = new Set<AstNode>();
+  const markCallback = (fn: AstNode, contextParam: number): void => {
+    const seen = testCallbackFns.get(fn) ?? new Set<number>();
+    seen.add(contextParam);
+    testCallbackFns.set(fn, seen);
+  };
   const collectTestCallbacks = (node: AstNode, ancestors: AstNode[]): void => {
     if (isTypeOnly(node)) return;
     if (node.type === 'CallExpression') {
+      // wrapped('x', () => { ... }) or wrapped('x', body): found before the walk, so a wrapper
+      // declared further down still gets its bodies read, with their context parameter
+      const callee = child(node, 'callee');
+      const c = callee ? unwrap(callee) : undefined;
+      const wrapper =
+        c?.type === 'Identifier' ? resolveFunction(str(c, 'name') ?? '', ancestors) : undefined;
+      const args = children(node, 'arguments');
+      for (const slot of wrapper ? slotsOf(wrapper) : []) {
+        const arg = args[slot.fnParam] ? unwrap(args[slot.fnParam]!) : undefined;
+        if (arg && isFunction(arg)) {
+          deferredFns.add(arg);
+          wrapperCallbacks.add(arg);
+          markCallback(arg, slot.contextParam);
+        } else if (arg?.type === 'Identifier') {
+          const target = resolveFunction(str(arg, 'name') ?? '', ancestors);
+          if (target) markCallback(target, slot.contextParam);
+        }
+      }
       const head = calleeHead(node);
       // `function f(test) { test('x', body) }`: `test` there is whatever was passed in
       const decl =
@@ -1340,7 +1404,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    * at run time. Anything conditional or nested in other control flow is not certain.
    */
   const runtimeSkip = (call: AstNode, joined: string, ctx: WalkContext): void => {
-    if (!currentTest || (joined !== 'test.skip' && joined !== 'test.fixme')) return;
+    if (joined !== 'test.skip' && joined !== 'test.fixme') return;
     const args = children(call, 'arguments');
     const first = args[0] ? unwrap(args[0]) : undefined;
     if (
@@ -1351,6 +1415,23 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     }
     const at = ctx.ancestors.length - 1;
     if (ctx.ancestors[at]?.type !== 'ExpressionStatement') return;
+    // a body handed to a wrapper: kept on the body, and given to the test the call registers
+    const top = targets[targets.length - 1];
+    if (!currentTest && top?.kind === 'helper' && top.def && wrapperCallbacks.has(top.def.node)) {
+      for (let i = at - 1; i >= 0; i--) {
+        const a = ctx.ancestors[i]!;
+        if (a === top.def.node) break;
+        if (a.type !== 'BlockStatement') return;
+      }
+      const mod = pickModifier(
+        [top.def.modifier, joined.slice(5) as TestModifier].filter(
+          (m): m is TestModifier => m !== undefined,
+        ),
+      );
+      if (mod) top.def.modifier = mod;
+      return;
+    }
+    if (!currentTest) return;
     // only plain blocks and functions between the test declaration and the call
     for (let i = at - 1; i >= 0; i--) {
       const a = ctx.ancestors[i]!;
@@ -1503,6 +1584,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             const fnParam = position(decl.fnRef);
             if (nameParam !== undefined) raw.nameParam = nameParam;
             if (fnParam !== undefined) raw.fnParam = fnParam;
+            const parent = ctx.ancestors[ctx.ancestors.length - 1];
+            if (
+              parent?.type === 'ReturnStatement' ||
+              parent?.type === 'ConditionalExpression' ||
+              (parent && isFunction(parent) && child(parent, 'body') === node)
+            ) {
+              raw.returned = true;
+            }
           }
           // a function that registers tests only does so where it is called
           if (helper?.def) helper.def.templates.push(raw);
@@ -1547,17 +1636,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         const args = children(node, 'arguments');
         call.args = args;
         call.loc = ctx.loc(node.start);
-        // wrapper('title', () => { ... }): the function passed in is the test body, so what it
-        // checks is collected, and its parameter is the test context
-        for (const template of call.def?.templates ?? []) {
-          const arg = template.fnParam !== undefined ? args[template.fnParam] : undefined;
-          const fn = arg ? unwrap(arg) : undefined;
-          if (!fn || !isFunction(fn)) continue;
-          deferredFns.add(fn);
-          const seen = testCallbackFns.get(fn) ?? new Set<number>();
-          seen.add(template.contextParam);
-          testCallbackFns.set(fn, seen);
-        }
+        // a body passed by name is the function the name holds now, not after later assignments
+        call.argDefs = args.map((a) => {
+          const u = unwrap(a);
+          return u.type === 'Identifier' ? defAt(str(u, 'name') ?? '') : undefined;
+        });
         invocations.push(call);
       } else if (c.type === 'MemberExpression' && c['computed'] !== true) {
         const property = child(c, 'property');
@@ -1997,10 +2080,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         negated: resolved.negated,
         subjectIsMock: e.signals.viaMock || isMock(e.mock),
       };
-      if (e.subject) {
-        const text = sourceText(source, unwrap(e.subject)).replace(/\s+/g, ' ').trim();
-        if (text) use.subject = text.slice(0, 80);
-      }
+      if (e.subject) use.subjectKey = hashNode(unwrap(e.subject)).slice(0, 16);
+      use.argsKey = hashNode({
+        type: 'Arguments',
+        start: 0,
+        end: 0,
+        arguments: children(e.node, 'arguments'),
+      } as AstNode).slice(0, 16);
       if (resolved.known && resolved.chain !== undefined && resolved.rank !== undefined) {
         use.chain = resolved.chain;
         use.rank = resolved.rank;
@@ -2066,18 +2152,28 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     // Tests that a function registers exist once per call, under the suite that calls it.
     const registered: RawTest[] = [];
     /**
-     * Declarations in a helper that take their title from the same parameter are alternatives
-     * (`if (ok) return test(name, fn); return test.skip(name, fn)`): one call registers one test.
-     * The one that runs the body it was given, unmodified, stands for them.
+     * Declarations in a helper that take their title from the same parameter, in the same suite,
+     * are alternatives when each but the last is returned
+     * (`if (ok) return test(name, fn); return test.skip(name, fn)`): one call registers one test,
+     * and the one that runs the body it was given, unmodified, stands for them. Declarations that
+     * all run (`test(name, fn); test.only(name, fn)`) each register a test.
      */
     const registeredBy = (templates: readonly RawTest[]): RawTest[] => {
-      const byTitle = new Map<number, RawTest[]>();
+      const byTitle = new Map<string, RawTest[]>();
       const out: RawTest[] = [];
       for (const t of templates) {
         if (t.nameParam === undefined) out.push(t);
-        else byTitle.set(t.nameParam, [...(byTitle.get(t.nameParam) ?? []), t]);
+        else {
+          const key = `${t.nameParam}\u0000${t.path.join('\u0000')}`;
+          byTitle.set(key, [...(byTitle.get(key) ?? []), t]);
+        }
       }
-      for (const group of byTitle.values()) {
+      for (const raw of byTitle.values()) {
+        const group = [...raw].sort((a, b) => a.order - b.order);
+        if (!group.slice(0, -1).every((t) => t.returned === true)) {
+          out.push(...group);
+          continue;
+        }
         out.push(
           group.find((t) => t.fnParam !== undefined && t.modifier === undefined) ??
             group.find((t) => t.fnParam !== undefined) ??
@@ -2103,9 +2199,16 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         out.fn = fn;
         out.body = body;
         out.bodyHash = hashNode(body);
-        out.fnRef = { node: fn, scope: call.scope, def: argDefs.get(fn) ?? null };
+        const def = argDefs.get(fn);
+        out.fnRef = { node: fn, scope: call.scope, def: def ?? null };
+        if (def?.modifier) {
+          out.modifier = pickModifier(
+            [template.modifier, def.modifier].filter((m): m is TestModifier => m !== undefined),
+          );
+        }
       } else if (fn?.type === 'Identifier') {
-        out.fnRef = { node: fn, scope: call.scope };
+        const def = template.fnParam !== undefined ? call.argDefs?.[template.fnParam] : undefined;
+        out.fnRef = { node: fn, scope: call.scope, ...(def !== undefined ? { def } : {}) };
         out.bodyHash = undefined;
       }
       return out;

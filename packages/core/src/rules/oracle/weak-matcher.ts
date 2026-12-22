@@ -13,14 +13,36 @@ const BOOLEAN_CALL =
 const BOOLEAN_PROP =
   /^(ok|success|succeeded|passed|valid|enabled|disabled|done|exists|connected|visible|hidden|checked|selected|empty)$|^(is|has|can|should|was)[A-Z]/;
 
+/** The query calls that look up one specific thing: `getByText`, `queryAllByRole`, `locator`, ... */
+const QUERY_NAME =
+  /^((get|query|find)(All)?By\w+|querySelector(All)?|find|locator|attributes|getAttribute)$/;
+
 /**
  * A query for one specific thing on a page: `screen.getByText('x')`, `wrapper.find('select')`,
  * `el.querySelector('[data-x]')`, an attribute read. The query already carries what is being
  * checked for, so asking whether it found something is the check. Only the query's own result
- * counts: `getByTestId('value').textContent` asks whether some text exists, not which.
+ * counts, read from the syntax: `getByTestId('total').textContent`, `.textContent.trim()` and
+ * `Number(getByTestId('total').textContent)` ask about something else.
  */
-export const PRESENCE_QUERY =
-  /(\b(get|query|find)(All)?By\w+|\.(querySelector(All)?|find|locator|attributes|getAttribute))\([^]*\)$/;
+export function isPresenceQuery(node: AstNode | undefined): boolean {
+  if (!node) return false;
+  let n = unwrap(node);
+  if (n.type === 'AwaitExpression') {
+    const arg = child(n, 'argument');
+    if (!arg) return false;
+    n = unwrap(arg);
+  }
+  if (n.type !== 'CallExpression') return false;
+  const callee = child(n, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  const name =
+    c?.type === 'Identifier'
+      ? str(c, 'name')
+      : c?.type === 'MemberExpression' && c['computed'] !== true
+        ? str(child(c, 'property') ?? c, 'name')
+        : undefined;
+  return QUERY_NAME.test(name ?? '');
+}
 
 /**
  * A title that says existence is the behaviour: "is defined on construction", "includes all
@@ -145,7 +167,7 @@ export const weakMatcher: OracleRule = {
             (a) =>
               a.strength > 1 ||
               a.custom ||
-              (a.strength === 1 && PRESENCE_QUERY.test((a.subjectText ?? '').trim())) ||
+              (a.strength === 1 && isPresenceQuery(a.subject)) ||
               (TRUTHY.has(a.matcher) && !a.negated && isBooleanValued(a.subject)) ||
               isLookupResult(a),
           );
