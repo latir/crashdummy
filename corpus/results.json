@@ -336,19 +336,19 @@
   },
   "pool": {
     "oracle/no-assertion": {
-      "findings": 29,
-      "decided": 22,
+      "findings": 25,
+      "decided": 20,
       "truePositives": 10,
-      "disputed": 7,
-      "decoys": 87,
-      "decoysDecided": 86,
+      "disputed": 5,
+      "decoys": 91,
+      "decoysDecided": 88,
       "decoyProblems": 1,
-      "precision": 0.45454545454545453,
+      "precision": 0.5,
       "precisionInterval": {
-        "low": 0.26920014432004846,
-        "high": 0.6534052671095845
+        "low": 0.2992949144298199,
+        "high": 0.7007050855701801
       },
-      "decoyRate": 0.011627906976744186
+      "decoyRate": 0.011363636363636364
     },
     "oracle/weak-matcher": {
       "findings": 56,
@@ -473,9 +473,9 @@
   },
   "combined": {
     "oracle/no-assertion": {
-      "labelled": 24,
+      "labelled": 22,
       "truePositives": 10,
-      "precision": 0.4166666666666667
+      "precision": 0.45454545454545453
     },
     "oracle/weak-matcher": {
       "labelled": 55,

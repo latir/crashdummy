@@ -1,7 +1,7 @@
 {
   "oracle/no-assertion": {
     "default": "off",
-    "reason": "precision 42% is below 90%"
+    "reason": "precision 45% is below 90%"
   },
   "oracle/weak-matcher": {
     "default": "off",

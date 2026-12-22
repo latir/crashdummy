@@ -393,6 +393,19 @@ function calledNames(body: AstNode): string[] {
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
 
 /** Assertions a test runner puts on the test's own argument (ava, tap): `t.is`, `t.true`, ... */
+/**
+ * Browser waits that name what they wait for and fail the test when it never comes:
+ * `page.waitForURL('**\/list')`, `page.waitForSelector('.row')`, `locator.waitFor()`. A fixed
+ * sleep (`waitForTimeout`) or a wait for any page to load (`waitForLoadState`) checks nothing.
+ */
+const TARGETED_WAITS = new Set([
+  'waitForURL',
+  'waitForSelector',
+  'waitForResponse',
+  'waitForRequest',
+  'waitForEvent',
+  'waitForFunction',
+]);
 /** Methods of the AWS CDK's `Template` that fail the test when the template does not match. */
 const CDK_TEMPLATE_ASSERTIONS = new Set([
   'hasResource',
@@ -538,6 +551,8 @@ class AssertionFinder {
     if (c.type === 'MemberExpression') {
       const chain = this.expectChain(c, args);
       if (chain) return chain;
+      const wait = this.targetedWait(c, args);
+      if (wait) return wait;
       // supertest: `request(app).post('/x').send(body).expect(400)`
       if (isSupertestExpect(c, args)) {
         return { ref: { name: 'supertest.expect' }, subject: undefined, custom: true };
@@ -605,6 +620,33 @@ class AssertionFinder {
             }
           : {}),
       };
+    }
+    return undefined;
+  }
+
+  /**
+   * `page.waitForURL(pattern)`, `page.locator('.row').waitFor()`: a wait for something named,
+   * which fails the test when it never comes. Counted without a strength, like `sinon.assert`.
+   */
+  private targetedWait(member: AstNode, args: AstNode[]): Assertion | undefined {
+    if (member['computed'] === true) return undefined;
+    const name = str(child(member, 'property') ?? member, 'name') ?? '';
+    // the target is the first argument: a wait for nothing in particular checks nothing
+    if (TARGETED_WAITS.has(name) && args.length > 0) {
+      return { ref: { name: `wait.${name}` }, subject: undefined, custom: true };
+    }
+    // `locator.waitFor()` or `locator.waitFor({ state: 'visible' })`: the locator is the target.
+    // Anything else named `waitFor` with other arguments is somebody's own method.
+    if (name === 'waitFor') {
+      const first = args[0] ? unwrap(args[0]) : undefined;
+      const options =
+        args.length === 0 ||
+        (args.length === 1 &&
+          first?.type === 'ObjectExpression' &&
+          children(first, 'properties').every((p) =>
+            ['state', 'timeout'].includes(str(child(p, 'key') ?? p, 'name') ?? ''),
+          ));
+      if (options) return { ref: { name: 'wait.waitFor' }, subject: undefined, custom: true };
     }
     return undefined;
   }
