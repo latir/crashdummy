@@ -121,6 +121,18 @@ describe('path candidates', () => {
     (s) => expect(linkCandidate(s)).toBeNull(),
   );
 
+  test('an mdc: link is a root-only candidate in a Cursor rule, a URL elsewhere', () => {
+    expect(linkCandidate('mdc:docs/a.md')).toBeNull();
+    expect(linkCandidate('mdc:docs/a.md#x', true)).toMatchObject({
+      ref: 'mdc:docs/a.md#x',
+      path: 'docs/a.md',
+      rootOnly: true,
+    });
+    expect(linkCandidate('mdc:/abs.md', true)).toBeNull();
+    expect(linkCandidate('mdc:docs/*.md', true)).toBeNull();
+    expect(linkCandidate('https://x.dev/a.md', true)).toBeNull();
+  });
+
   test('link destinations are decoded and lose anchor and query', () => {
     expect(linkCandidate('docs/a%2Db.md#x?y')?.path).toBe('docs/a-b.md');
     expect(linkCandidate('docs/my%20file.md')).toBeNull(); // spaces: outside the path pattern
@@ -130,6 +142,32 @@ describe('path candidates', () => {
 
 describe('stale/missing-path', () => {
   const rule = 'stale/missing-path';
+
+  test('Cursor mdc: targets are checked from the root only, in rule files only (CD-37)', async () => {
+    const rule = 'stale/missing-path';
+    const r = await report(
+      repo({
+        '.cursor/rules/a.mdc': [
+          '---',
+          'alwaysApply: true',
+          '---',
+          '[ok](mdc:src/index.ts) [dir](mdc:src/)',
+          '[next to the rule only](mdc:b.md)',
+          '[out](mdc:../out.md) [glob](mdc:src/*.ts) [gen](mdc:dist/x.js)',
+          '[gone](mdc:src/gone.ts)',
+        ].join('\n'),
+        '.cursor/rules/b.md': '# b',
+        'src/index.ts': 'export {};',
+        'AGENTS.md': '[url](mdc:src/gone.ts)',
+      }),
+    );
+    const found = r.findings.filter((f) => f.rule === rule);
+    expect(found.map((f) => `${f.file}:${f.line} ${f.ref}`)).toEqual([
+      '.cursor/rules/a.mdc:5 mdc:b.md',
+      '.cursor/rules/a.mdc:7 mdc:src/gone.ts',
+    ]);
+    expect(found[1]!.message).toBe('mdc:src/gone.ts does not exist relative to the report root.');
+  });
 
   test('flags a missing file next to existing ones, with ref, message and dead tokens', async () => {
     const r = await report(
@@ -255,6 +293,24 @@ describe('stale/missing-path', () => {
     await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
     const findings = (JSON.parse(out) as DocsReport).findings;
     expect(findings.map((f) => f.ref)).toEqual(['.claude/old.json']);
+  });
+
+  // Copilot round 2 on PR #44: an ordinary link, then gitignored, hid an mdc: link on its line.
+  test('an ordinary link and an mdc: link to one path are checked apart', async () => {
+    const dir = repo({
+      '.cursor/rules/a.mdc':
+        '---\nalwaysApply: true\n---\n[a](docs/gone.md) [b](mdc:docs/gone.md)\n',
+      '.gitignore': '.cursor/rules/docs/\n',
+      'docs/x.md': '# x',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.filter((f) => f.rule === 'stale/missing-path').map((f) => f.ref)).toEqual([
+      'mdc:docs/gone.md',
+    ]);
   });
 
   test('a skill body is scanned but its dead tokens are 0 (only its description is always)', async () => {
@@ -887,4 +943,231 @@ describe('paths to create: regenerated, written, and lists under a creating lead
       }, 2_000);
     },
   );
+});
+
+// False positives found on the CD-41 dogfood repos. Each test names the repo it came from.
+describe('CD-41 dogfood: paths the text says may not exist', () => {
+  const rule = 'stale/missing-path';
+
+  // igniter-js "`src/__tests__/x.test.ts` (or create it)", "(if it exists)"; packmind
+  // "Read `.claude/skills/x/SKILL.md` (if it exists)"; livestore "recorded in
+  // `.decisions/mapping.md` (created on first rename)".
+  test('a parenthetical right after the span that creates it or makes it optional', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Tests: `src/__tests__/a.test.ts` (or create it if it does not exist).',
+            'Tests: `src/__tests__/b.test.ts` (or create it).',
+            'Types: `src/types.ts` (if it exists) or `src/index.ts`.',
+            'Log: `src/mapping.md` (created on first rename).',
+            'Read `src/c.md` (only if new wrappers are needed).',
+            'Read `src/d.md` (see below).',
+          ].join('\n'),
+          'src/index.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 src/c.md', 'AGENTS.md:6 src/d.md']);
+  });
+
+  // packmind "no `apps/doc/concepts/x.mdx` exists", "There is intentionally no
+  // `apps/playground/CLAUDE.md`"; flashlight "If no `docs/adr/` exists, create it".
+  test('a span the sentence says does not exist, or whose existence it tests', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'There is intentionally no `src/CLAUDE.md`.',
+            'If no `docs/adr/` exists, start one.',
+            'Flag it when `docs/x.mdx` does not exist.',
+            'Package `src/linter` exists but has no page.',
+            'Read `src/gone.md` now.',
+          ].join('\n'),
+          'src/a.ts': '',
+          'docs/a.md': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 src/gone.md']);
+  });
+
+  // packmind apps/CLAUDE.md wraps "There is intentionally no" before the span's line.
+  test('"no" or "e.g." at the end of the line before a span that starts its line', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'There is intentionally no',
+            '`src/CLAUDE.md`.',
+            'Scripts live anywhere, e.g.',
+            '`src/rotate.py`, `src/x.py`.',
+            'Read the guide',
+            '`src/gone.md`.',
+            'There is no',
+            '',
+            '`src/gone2.md`.',
+          ].join('\n'),
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:6 src/gone.md', 'AGENTS.md:9 src/gone2.md']);
+  });
+
+  // packmind "(e.g. `packages/api/.claude/rules/packmind/`, `apps/backend/.claude/commands/`)",
+  // "(e.g. `scripts/rotate_pdf.py`)": examples, not references.
+  test('spans in an e.g. list are examples', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Files may live anywhere (e.g. `src/api/rules/`, `src/web/commands/`).',
+            'Scripts, e.g., `src/rotate.py` or `src/other.py`.',
+            'For example: `src/one.ts`.',
+            'See `src/gone.ts` (e.g. for tests), and `src/gone2.ts`.',
+          ].join('\n'),
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:4 src/gone.ts', 'AGENTS.md:4 src/gone2.ts']);
+  });
+
+  // flashlight: ADR-FORMAT.md says "Create the `docs/adr/` directory lazily"; other skills name
+  // `docs/adr/` as where ADRs live. igniter-js names one test file "(or create it)" and again
+  // later on its own.
+  test('a path some agent file says to create is not stale anywhere in the report', async () => {
+    expect(
+      await refs(
+        {
+          '.claude/skills/adr/SKILL.md':
+            '---\ndescription: ADRs.\n---\n\nCreate the `docs/adr/` directory lazily.\n',
+          '.claude/skills/arch/SKILL.md':
+            '---\ndescription: Arch.\n---\n\nADRs in `docs/adr/` record decisions.\n',
+          'AGENTS.md':
+            'Test file: `src/t.test.ts` (or create it).\n\nLater: `src/t.test.ts`.\n\nGone: `docs/old/`.\n',
+          'docs/a.md': '',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 docs/old/']);
+  });
+
+  // packmind: "Package `packages/linter` exists but …" is a hypothetical example in one skill;
+  // product-map lists `packages/linter` as a real package, and it is gone.
+  test('a path the text only says may not exist still counts elsewhere', async () => {
+    expect(
+      await refs(
+        {
+          'a.md':
+            'Package `src/linter` exists but has no page; `src/opt.ts` (if it exists); no `src/no.ts`.\n',
+          'AGENTS.md':
+            '- Linter: `src/linter`\n- Opt: `src/opt.ts`\n- No: `src/no.ts`\n\n[a](a.md)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/linter', 'AGENTS.md:2 src/opt.ts', 'AGENTS.md:3 src/no.ts']);
+  });
+
+  // PR #48 review: "(if it …)" must be about existence.
+  test('"(if it …)" makes a path optional only when it is about existence', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md':
+            'Read `src/dead.ts` (if it fails, inspect the logs).\n\nRead `src/opt.ts` (if it exists).\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/dead.ts']);
+  });
+
+  // PR #48 review: an example never makes a path one to create (§6).
+  test('an example after a creation verb is an example, not a path to create', async () => {
+    expect(
+      await refs(
+        {
+          'a.md': 'Create a config, for example: `src/sample.ts`.\n',
+          'AGENTS.md': 'See `src/sample.ts`.\n\n[a](a.md)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/sample.ts']);
+  });
+
+  // PR #48 review: a verb inside a code span (`src/new.ts`, `make`) is not prose.
+  test('creation verbs inside code spans do not make a path one to create', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md':
+            'Use `src/new.ts` with `src/gone.ts`.\n\nRun `make` in:\n\n- `src/gone2.ts`\n',
+          'src/new.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/gone.ts', 'AGENTS.md:5 src/gone2.ts']);
+  });
+
+  // PR #48 review: the report-wide creation exemption is for code spans; links stay checked.
+  test('a link to a path some agent file says to create is still checked', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Create `src/planned.ts`.\n\n[guide](src/planned.ts)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:3 src/planned.ts']);
+  });
+
+  test(
+    'the intent checks are linear in the spans on a line',
+    { timeout: GROWTH_TIMEOUT },
+    async () => {
+      const text = (n: number) =>
+        `${Array.from({ length: n }, (_, i) => `e.g. \`src/x${i}.ts\`, (or \`src/y${i}.ts\``).join(' ')} no\n`;
+      await expectLinearAsync(async (n) => {
+        const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+        return () => report(dir);
+      }, 2_000);
+    },
+  );
+
+  // packmind: `apps/e2e-tests/test-results/` and `.claude/plans/` match `test-results/` and
+  // `.claude/plans/` in .gitignore, patterns that only match a directory.
+  test('a directory written with a trailing slash is checked against directory-only ignores', async () => {
+    const dir = repo({
+      'AGENTS.md':
+        'Reports land in `app/test-results/`; plans in `.claude/plans/`; gone `app/old/`.\n',
+      'app/x.ts': '',
+      '.claude/settings.json': '{}',
+      '.gitignore': 'test-results/\n.claude/plans/\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.map((f) => f.ref)).toEqual(['app/old/']);
+  });
+
+  test('a directory named first without, then with, its slash is still checked as a directory', async () => {
+    const dir = repo({
+      'AGENTS.md': 'Reports land in `app/test-results` (see `app/test-results/`).\n',
+      'app/x.ts': '',
+      '.gitignore': 'test-results/\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    expect((JSON.parse(out) as DocsReport).findings).toEqual([]);
+  });
 });

@@ -1,0 +1,4 @@
+# Repo layout
+
+- `src/` holds the library code.
+- `docs/` holds the guides for contributors.

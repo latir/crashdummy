@@ -28,14 +28,28 @@ export type LoadRule =
   | { kind: 'fixed'; load: LoadType }
   /** `always` for the listed root paths, `conditional` (its subtree) anywhere else. */
   | { kind: 'root-or-nested'; root: readonly string[] }
-  /** Decided by frontmatter cases, in order; `otherwise` when none holds. */
-  | { kind: 'frontmatter'; cases: readonly FrontmatterCase[]; otherwise: LoadType }
   /**
-   * A skill folder (`<dir>/.claude/skills/<name>/`, only when it holds a `SKILL.md`). Every file
-   * in it is on-demand. `SKILL.md`'s description is loaded always at the root, conditional
-   * below it, and never with `disable-model-invocation: true`.
+   * Decided by frontmatter cases, in order; `otherwise` when none holds. With `nested`, a file
+   * whose path does not start with `nested.root` (a copy of the directory below the report
+   * root) takes `nested.load` instead.
    */
-  | { kind: 'skill' };
+  | {
+      kind: 'frontmatter';
+      cases: readonly FrontmatterCase[];
+      otherwise: LoadType;
+      nested?: { root: string; load: LoadType };
+    }
+  /**
+   * A skill folder (`<dir>/<root>/<name>/` for one of `roots`, only when it holds a
+   * `SKILL.md`). Every file in it is on-demand. `SKILL.md`'s description is loaded always at
+   * the report root, conditional below it, and never with `disable-model-invocation: true`.
+   */
+  | { kind: 'skill'; roots: readonly string[] }
+  /**
+   * A one-file skill (a Claude Code command): the file is on-demand, its description (or first
+   * paragraph) is loaded always, and never with `disable-model-invocation: true`.
+   */
+  | { kind: 'command' };
 
 export interface RegistryEntry {
   /** Stable id, reported in `AgentFile.harnesses`. */
@@ -51,6 +65,11 @@ export interface RegistryEntry {
   load: LoadRule;
   /** Its files follow `@path` imports (spec §3). */
   imports?: true;
+  /**
+   * Its files' `mdc:` link destinations are repo paths from the report root (Cursor's
+   * `[repo.md](mdc:ai/references/repo.md)`, spec §3), followed and checked like relative links.
+   */
+  mdcLinks?: true;
   /** Loading rule not yet verified against the harness's docs or real repos (spec §3, §14.1). */
   provisional?: true;
   /** The doc the loading rule comes from. */
@@ -77,13 +96,16 @@ export const REGISTRY: readonly RegistryEntry[] = [
   },
   {
     // https://code.claude.com/docs/en/memory (".claude/rules/", path-specific rules)
+    // "A subdirectory's .claude/rules/ files load on demand, like that subdirectory's CLAUDE.md"
+    // (CD-41): conditional below the root.
     id: 'claude-rules',
     tool: 'claude-code',
-    paths: ['.claude/rules/**/*.md'],
+    paths: ['**/.claude/rules/**/*.md'],
     load: {
       kind: 'frontmatter',
       cases: [{ key: 'paths', test: 'set', load: 'conditional' }],
       otherwise: 'always',
+      nested: { root: '.claude/rules/', load: 'conditional' },
     },
     source: 'https://code.claude.com/docs/en/memory',
   },
@@ -92,7 +114,17 @@ export const REGISTRY: readonly RegistryEntry[] = [
     id: 'claude-skills',
     tool: 'claude-code',
     paths: ['**/.claude/skills/*/**'],
-    load: { kind: 'skill' },
+    load: { kind: 'skill', roots: ['.claude/skills'] },
+    source: 'https://code.claude.com/docs/en/skills',
+  },
+  {
+    // https://code.claude.com/docs/en/skills ("Custom commands have been merged into skills.
+    // Your existing .claude/commands/ files keep working. Claude can invoke them"; description
+    // or else the body's first lines). Nested `.claude/commands` folders are not documented.
+    id: 'claude-commands',
+    tool: 'claude-code',
+    paths: ['.claude/commands/**/*.md'],
+    load: { kind: 'command' },
     source: 'https://code.claude.com/docs/en/skills',
   },
   {
@@ -133,17 +165,22 @@ export const REGISTRY: readonly RegistryEntry[] = [
       'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
   },
   {
-    // https://docs.cursor.com/context/rules (legacy .cursorrules); unverified, see spec §14.1
+    // https://docs.grok.com/build/agents-window/rules (cursor.com/docs/context/rules redirects
+    // there). Unverified: the page does not mention .cursorrules at all, see spec §14.1.
     id: 'cursor-legacy',
     tool: 'cursor',
     paths: ['.cursorrules'],
     load: { kind: 'fixed', load: 'always' },
+    // `mdc:` links as in cursor-rules (CD-37).
+    mdcLinks: true,
     provisional: true,
-    source: 'https://docs.cursor.com/context/rules',
+    source: 'https://docs.grok.com/build/agents-window/rules',
   },
   {
-    // https://docs.cursor.com/context/rules (rule types: Always, Auto Attached, Agent Requested,
-    // Manual); unverified, see spec §14.1
+    // https://docs.grok.com/build/agents-window/rules (cursor.com/docs/context/rules redirects
+    // there; read 2026-12-18). Its table: alwaysApply true "Always included"; globs "Auto-attached
+    // when a matching file is in context"; description only "Agent reads the description and
+    // pulls the rule in when relevant"; none "Included only when you @-mention the rule".
     id: 'cursor-rules',
     tool: 'cursor',
     paths: ['.cursor/rules/**/*.mdc'],
@@ -155,8 +192,23 @@ export const REGISTRY: readonly RegistryEntry[] = [
       ],
       otherwise: 'on-demand',
     },
-    provisional: true,
-    source: 'https://docs.cursor.com/context/rules',
+    // `[repo.md](mdc:ai/references/repo.md)`: a repo path from the root (CD-37). The page does
+    // not name `mdc:`, but says of file references: "Agent reads the file with its tools when it
+    // needs the content. The file's contents are not inlined into the prompt". So a target is
+    // on-demand, as every linked file.
+    mdcLinks: true,
+    source: 'https://docs.grok.com/build/agents-window/rules',
+  },
+  {
+    // https://docs.grok.com/build/agents-window/skills (cursor.com redirects there; read
+    // 2026-12-22): `.agents/skills/` and `.cursor/skills/` "anywhere inside your repository";
+    // nested ones are scoped to their directory. Descriptions: always at the root, else
+    // conditional (CD-41).
+    id: 'cursor-skills',
+    tool: 'cursor',
+    paths: ['**/.cursor/skills/*/**', '**/.agents/skills/*/**'],
+    load: { kind: 'skill', roots: ['.cursor/skills', '.agents/skills'] },
+    source: 'https://docs.grok.com/build/agents-window/skills',
   },
   {
     // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,
@@ -227,6 +279,11 @@ export function entryMatches(entry: RegistryEntry, path: string): boolean {
   return entry.paths.some((glob) => matcher(glob).test(path));
 }
 
+/** Whether a file's `mdc:` links are repo paths: a registry entry that reads them matches it. */
+export function readsMdcLinks(path: string): boolean {
+  return REGISTRY.some((e) => e.mdcLinks === true && entryMatches(e, path));
+}
+
 /** A boolean `true`, or a quoted `"true"` in any case: never understate a load (spec §4). */
 export function isTrue(value: Frontmatter[string] | undefined): boolean {
   return value === true || (typeof value === 'string' && value.trim().toLowerCase() === 'true');
@@ -261,9 +318,23 @@ export interface EntryLoad {
   provisional?: true;
 }
 
-/** The skill folder a path belongs to (`<dir>/.claude/skills/<name>`), or null. */
-export function skillDir(path: string): string | null {
-  const m = /^((?:.*\/)?\.claude\/skills\/[^/]+)\//.exec(path);
+const skillDirRes = new Map<string, RegExp>();
+
+/**
+ * The skill folder a path belongs to (`<dir>/<root>/<name>` for one of `roots`), or null.
+ * The innermost match wins.
+ */
+export function skillDir(
+  path: string,
+  roots: readonly string[] = ['.claude/skills'],
+): string | null {
+  const key = roots.join('\0');
+  let re = skillDirRes.get(key);
+  if (!re) {
+    const alt = roots.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    skillDirRes.set(key, (re = new RegExp(`^((?:.*/)?(?:${alt})/[^/]+)/`)));
+  }
+  const m = re.exec(path);
   return m ? m[1]! : null;
 }
 
@@ -277,7 +348,7 @@ export function entryClaims(
   isFile: (path: string) => boolean,
 ): boolean {
   if (entry.load.kind !== 'skill') return true;
-  const dir = skillDir(path);
+  const dir = skillDir(path, entry.load.roots);
   return dir !== null && isFile(`${dir}/SKILL.md`);
 }
 
@@ -301,6 +372,7 @@ export function applyEntry(
     case 'root-or-nested':
       return { load: rule.root.includes(path) ? 'always' : 'conditional' };
     case 'frontmatter': {
+      if (rule.nested && !path.startsWith(rule.nested.root)) return { load: rule.nested.load };
       for (const c of rule.cases) {
         const value = frontmatter[c.key];
         if (caseHolds(c.test, value)) return { load: c.load };
@@ -312,15 +384,24 @@ export function applyEntry(
     }
     case 'skill': {
       if (!entryClaims(entry, path, isFile)) return null;
-      const dir = skillDir(path)!;
+      const dir = skillDir(path, rule.roots)!;
       if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
-      const own = frontmatter.description;
-      const description = typeof own === 'string' && own !== '' ? own : firstParagraph(text);
-      if (isTrue(frontmatter['disable-model-invocation'])) {
-        return { load: 'on-demand', description };
-      }
-      const atRoot = dir.startsWith('.claude/skills/');
-      return { load: 'on-demand', descriptionLoad: atRoot ? 'always' : 'conditional', description };
+      const atRoot = rule.roots.some((r) => dir.startsWith(`${r}/`));
+      return describedSkill(frontmatter, text, atRoot ? 'always' : 'conditional');
     }
+    case 'command':
+      return describedSkill(frontmatter, text, 'always');
   }
+}
+
+/** A skill file's load: on-demand, its description loaded at `at` unless model invocation is off. */
+function describedSkill(
+  frontmatter: Frontmatter,
+  text: string,
+  at: 'always' | 'conditional',
+): EntryLoad {
+  const own = frontmatter.description;
+  const description = typeof own === 'string' && own !== '' ? own : firstParagraph(text);
+  if (isTrue(frontmatter['disable-model-invocation'])) return { load: 'on-demand', description };
+  return { load: 'on-demand', descriptionLoad: at, description };
 }
