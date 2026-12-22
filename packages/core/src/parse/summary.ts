@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 9;
+export const SUMMARY_VERSION = 11;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -1947,6 +1947,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         negated: resolved.negated,
         subjectIsMock: e.signals.viaMock || isMock(e.mock),
       };
+      if (e.subject) use.subjectKey = hashNode(unwrap(e.subject)).slice(0, 16);
+      use.argsKey = hashNode({
+        type: 'Arguments',
+        start: 0,
+        end: 0,
+        arguments: children(e.node, 'arguments'),
+      } as AstNode).slice(0, 16);
       if (resolved.known && resolved.chain !== undefined && resolved.rank !== undefined) {
         use.chain = resolved.chain;
         use.rank = resolved.rank;

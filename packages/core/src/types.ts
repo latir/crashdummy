@@ -83,6 +83,18 @@ export interface MatcherUse {
   negated: boolean;
   subjectIsMock: boolean;
   /**
+   * What is being checked (`result.status`, `list.length`), as a fingerprint of the whole
+   * expression that ignores formatting. Two assertions are only compared, and a dropped one only
+   * counts as moved, when this matches. Missing for a matcher with no subject (supertest's
+   * `.expect(200)`, `expect.poll`), and in summaries from before it was stored.
+   */
+  subjectKey?: string;
+  /**
+   * The matcher's arguments, as a fingerprint: `toHaveProperty('id')` and `toHaveProperty('name')`
+   * are different checks.
+   */
+  argsKey?: string;
+  /**
    * Where the matcher sits in the lattice once its argument is known (`toHaveText('x')` and
    * `toHaveText(/x/)` differ), so changes can be compared without resolving it again. Missing for
    * matchers the lattice does not know.

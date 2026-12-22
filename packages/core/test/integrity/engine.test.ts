@@ -103,13 +103,26 @@ describe('weakenedAssertions', () => {
     custom = lattice,
   ): MatcherUse => {
     const r = custom.resolveMatcher({ name, ...extra });
-    const m: MatcherUse = { name, strength: r.strength, negated: r.negated, subjectIsMock: false };
+    // every assertion here checks the same value, so they are compared
+    const m: MatcherUse = {
+      name,
+      strength: r.strength,
+      negated: r.negated,
+      subjectIsMock: false,
+      subjectKey: 'value',
+    };
     if (r.known && r.chain !== undefined && r.rank !== undefined) {
       m.chain = r.chain;
       m.rank = r.rank;
     }
     return m;
   };
+
+  test('assertions with no recorded subject are never compared', () => {
+    const { subjectKey: _, ...before } = use('toEqual', { arg: 'other' });
+    const { subjectKey: __, ...after } = use('toBeTruthy');
+    expect(weakenedAssertions([before], [after])).toEqual([]);
+  });
 
   test('identical assertions cancel out in any order', () => {
     const a = [use('toBe', { arg: 'literal' }), use('toEqual')];

@@ -252,6 +252,7 @@ export function checkIntegrity(
       pairs: p.pool.pairs.filter((x) => x.via !== 'position'),
       removed: p.pool.removed,
       added: p.pool.added,
+      positioned: p.pool.pairs.filter((x) => x.via === 'position').map((x) => x.after),
       lattice,
       sourceStillExists,
     };

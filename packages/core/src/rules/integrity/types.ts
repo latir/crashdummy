@@ -31,6 +31,8 @@ export interface IntegrityContext {
   removed: readonly TestCase[];
   /** Tests that are in `after` only, after rename detection. */
   added: readonly TestCase[];
+  /** The new side of tests matched only by their place (not in `pairs`): rewritten, so what they gained counts as moved. */
+  positioned: readonly TestCase[];
   lattice: Lattice;
   /**
    * Whether the code the old file tested is still there: true when at least one local module it
