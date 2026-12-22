@@ -380,30 +380,58 @@ export const MIN_WHOLE_SECTIONS = 2;
 /**
  * Whole copies (spec §7): per file index, the other files it copies as a whole, in path order.
  * Files F and G are whole copies when each has at least `MIN_WHOLE_SECTIONS` compared sections,
- * every compared section of F directly duplicates (a found pair, not a copy of a copy) a section
- * of G, and every compared section of G one of F. Linear in sections × direct copies.
+ * every compared section of F duplicates a section of G, and every compared section of G one of
+ * F. Only file pairs that share a found pair are candidates. A section with no found pair in the
+ * other file is covered when that file has a section with the same normalized sentences, or one
+ * that duplicates it compared in full: the candidate index can miss a pair whose words are all
+ * too common to index (spec §7, Scale), which a repo that keeps every file three times makes
+ * likely, and identical text can score below the threshold when some of its sentences are too
+ * short to match (a sentence with one content word matches nothing, not even itself). Those
+ * extra comparisons only decide the report's shape: dead text still comes from found pairs.
+ * Stops at a file pair's first uncovered section.
  */
 export function wholeCopies(
   sections: readonly Section[],
   copies: ReadonlyMap<number, readonly number[]>,
+  byFile: ReadonlyMap<number, readonly Section[]> = sectionsByFile(sections),
 ): Map<number, number[]> {
-  const byFile = sectionsByFile(sections);
-  // Per file, the files that every one of its compared sections has a direct copy in.
-  const coveredBy = new Map<number, Set<number>>();
-  for (const [file, own] of byFile) {
-    if (own.length < MIN_WHOLE_SECTIONS) continue;
-    let common: Set<number> | undefined;
-    for (const s of own) {
-      const files = new Set((copies.get(s.id) ?? []).map((c) => sections[c]!.fileIndex));
-      common = common ? new Set([...common].filter((f) => files.has(f))) : files;
-      if (common.size === 0) break;
-    }
-    if (common && common.size > 0) coveredBy.set(file, common);
-  }
+  if (sections.length === 0) return new Map();
+  const v = sections[0]!.vocab;
+  const isDuplicate = (a: Section, b: Section) => {
+    const na = a.sentences.length;
+    const nb = b.sentences.length;
+    if (Math.min(na, nb) < SECTION_THRESHOLD * Math.max(na, nb)) return false;
+    return compareSections(a.sentences, b.sentences, v) >= SECTION_THRESHOLD;
+  };
+  const keyOf = (s: Section) => s.sentences.map((x) => x.join(',')).join('|');
+  const keys = new Map<number, Set<string>>();
+  const keysOf = (g: number) => {
+    let set = keys.get(g);
+    if (!set) keys.set(g, (set = new Set(byFile.get(g)!.map(keyOf))));
+    return set;
+  };
+  /** Every compared section of `f` is in `g`: a found pair, the same text, or a full comparison. */
+  const covers = (f: number, g: number) => {
+    const theirs = byFile.get(g)!;
+    return byFile
+      .get(f)!
+      .every(
+        (s) =>
+          (copies.get(s.id) ?? []).some((c) => sections[c]!.fileIndex === g) ||
+          keysOf(g).has(keyOf(s)) ||
+          theirs.some((t) => isDuplicate(s, t)),
+      );
+  };
   const out = new Map<number, number[]>();
-  for (const [file, others] of coveredBy) {
-    const partners = [...others].filter((g) => coveredBy.get(g)?.has(file)).sort((a, b) => a - b);
-    if (partners.length > 0) out.set(file, partners);
+  for (const [f, own] of byFile) {
+    if (own.length < MIN_WHOLE_SECTIONS) continue;
+    const candidates = new Set<number>();
+    for (const s of own)
+      for (const c of copies.get(s.id) ?? []) candidates.add(sections[c]!.fileIndex);
+    const partners = [...candidates]
+      .filter((g) => byFile.get(g)!.length >= MIN_WHOLE_SECTIONS && covers(f, g) && covers(g, f))
+      .sort((a, b) => a - b);
+    if (partners.length > 0) out.set(f, partners);
   }
   return out;
 }
@@ -456,8 +484,9 @@ export const duplicateSection: Check = (ctx) => {
     return { deadTokens: deadTokensOf(measuresOf(ctx, s.file), [lines]), deadLines: lines };
   };
 
-  const whole = wholeCopies(sections, copies);
   const byFile = sectionsByFile(sections);
+  const whole = wholeCopies(sections, copies, byFile);
+  const reported = new Set<number>(); // whole copied files already reported
   const findings: Finding[] = [];
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const s = sections[id]!;
@@ -465,8 +494,10 @@ export const duplicateSection: Check = (ctx) => {
     if (partners) {
       // A whole copied file: one finding, at its first compared section, carrying the dead
       // lines and dead tokens its sections would have had (spec §7, §8).
+      // Its first section may have no found pair (see wholeCopies): report at the first anyway.
+      if (reported.has(s.fileIndex)) continue;
+      reported.add(s.fileIndex);
       const own = byFile.get(s.fileIndex)!;
-      if (own[0]!.id !== id) continue;
       const other = byFile.get(partners[0]!)![0]!;
       const parts = own.map((t) => deadOf(t.id));
       const deadLines = parts.flatMap((p) => (p.deadLines ? [p.deadLines] : []));

@@ -15,6 +15,7 @@ import {
   sectionsOf,
   sentenceScore,
   vocabulary,
+  wholeCopies,
   type Vocabulary,
 } from '../src/checks/duplicate.js';
 import { createChecks } from '../src/checks/index.js';
@@ -475,6 +476,60 @@ describe('duplicate/section check', () => {
         'This file repeats .agents/skills/x/SKILL.md, section for section (2 sections).',
       ],
     ]);
+  });
+
+  test('identical text that scores below the threshold still makes a whole copy', () => {
+    // Four of its seven sentences have one content word: they match nothing, not even themselves.
+    const terse = `## Checklist
+
+Rebase feature branches onto main before requesting review from maintainers. Squash fixup commits before merging upstream. Lint. Typecheck. Changeset. Docs.
+`;
+    expect(sectionSimilarity(sentences(terse), sentences(terse))).toBeLessThan(SECTION_THRESHOLD);
+    const findings = duplicateSection(
+      context({
+        '.claude/skills/x/SKILL.md': ['on-demand', TESTING_A + RELEASE + terse],
+        '.cursor/skills/x/SKILL.md': ['on-demand', TESTING_A + RELEASE + terse],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.message])).toEqual([
+      [
+        '.claude/skills/x/SKILL.md',
+        'This file repeats .cursor/skills/x/SKILL.md, section for section (3 sections).',
+      ],
+      [
+        '.cursor/skills/x/SKILL.md',
+        'This file repeats .claude/skills/x/SKILL.md, section for section (3 sections).',
+      ],
+    ]);
+  });
+
+  test('a pair the candidate index missed is compared in full for the whole-file decision', () => {
+    const ctx = context({
+      'a.md': ['always', TESTING_A + RELEASE],
+      'b.md': ['always', TESTING_B + RELEASE],
+    });
+    const sections = sectionsOf(ctx);
+    const pairs = duplicatePairs(sections);
+    expect(pairs).toEqual([
+      [0, 2],
+      [1, 3],
+    ]);
+    // Only the Testing pair found (as if Releases were all too-common words to index).
+    const copies = new Map([
+      [0, [2]],
+      [2, [0]],
+    ]);
+    expect(wholeCopies(sections, copies)).toEqual(
+      new Map([
+        [0, [1]],
+        [1, [0]],
+      ]),
+    );
+    // A file whose other section matches nothing in the other file is not a whole copy.
+    const partial = sectionsOf(
+      context({ 'a.md': ['always', TESTING_A + RELEASE], 'b.md': ['always', TESTING_B + STYLE] }),
+    );
+    expect(wholeCopies(partial, copies)).toEqual(new Map());
   });
 
   test('three whole copies: three findings, each related to the first other copy by path', () => {
