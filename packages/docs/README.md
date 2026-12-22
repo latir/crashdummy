@@ -182,12 +182,23 @@ The 42 false positives were paths and names the text itself says to create, says
 
 ## What it checks
 
-| Rule                   | Reports                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stale/missing-path`   | A path in backticks or a markdown link that exists neither next to the file nor at the report root.                                           |
-| `stale/missing-script` | `npm run x`, `pnpm x`, `yarn x` or `bun run x` where `x` is not a script in the nearest `package.json`.                                       |
-| `stale/missing-symbol` | A code name in backticks that is nowhere in the JS/TS code and is a near miss of an export, or is named next to a file that does not have it. |
-| `duplicate/section`    | A section that says the same thing as a section in another agent file, even when reworded. A file copied whole is one finding.                |
+Each rule finds something that makes an agent slower, wrong or more expensive. They are all warnings: the report tells you what to fix and never changes a file.
+
+- **`stale/missing-path`**: a path in backticks or a markdown link that exists neither next to the file nor at the report root.
+
+  _Why it matters:_ the agent trusts the path. It tries to open it, fails, then searches the repo for where the file went, spending tool calls and tokens on every task that touches it. Worse, it may create a new file at the old path or follow a rule written for code that no longer exists. Fixing the path makes the instruction work again; deleting it, if the thing is gone for good, frees the tokens.
+
+- **`stale/missing-script`**: `npm run x`, `pnpm x`, `yarn x` or `bun run x` where `x` is not a script in the nearest `package.json`.
+
+  _Why it matters:_ these are usually the commands the agent is told to run to build, test or lint. A renamed script makes that step fail. The agent then guesses another command, or skips the check and reports the work as done. Pointing at the real script keeps the agent's checks the same as yours.
+
+- **`stale/missing-symbol`**: a code name in backticks that is nowhere in the JS/TS code and is a near miss of an export, or is named next to a file that does not have it.
+
+  _Why it matters:_ an agent told to call `loadConfig` when the export is now `parseConfig` writes code that does not compile, or adds a second helper under the old name. A near miss usually means a rename the docs never caught up with, so the fix is one word.
+
+- **`duplicate/section`**: a section that says the same thing as a section in another agent file, even when reworded. A file copied whole (the same skill in `.claude/skills` and `.cursor/skills`) is one finding per copy, not one per section.
+
+  _Why it matters:_ when one tool loads both copies, every session pays for the text twice. And copies drift: once someone updates one and not the other, the agent gets two different rules and picks one. Keeping each rule in one place saves the tokens and leaves one version to maintain. The report counts a copy as wasted tokens only when the same tool loads both. It advises deleting a whole copied file only when every tool that loads it already reads each of its sections elsewhere; otherwise it says to keep one copy and symlink or reference it.
 
 Precision comes before recall. When a reference might be valid, it is not reported. The exact rules are in [spec §6–7](../../docs/crashdummy-docs/spec.md#6-staleness-cd-30-cd-31).
 
