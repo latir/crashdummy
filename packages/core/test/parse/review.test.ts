@@ -897,6 +897,44 @@ describe('third review', () => {
       ]);
     });
 
+    test('a named body that skips itself skips the test, declared above or below', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function above() { test.skip(); expect(1).toBe(1); }
+        wrapped('a', above);
+        wrapped('b', below);
+        function below() { test.skip(); expect(1).toBe(1); }`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['a', 'skip'],
+        ['b', 'skip'],
+      ]);
+    });
+
+    test('a conditional that does not exit the wrapper is one test, and what follows another', () => {
+      const s = sum(`function twice(name, fn) {
+          ci ? test(name, fn) : test.skip(name, fn);
+          test.only(name, fn);
+        }
+        twice('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', undefined],
+        ['adds #2', 'only'],
+      ]);
+    });
+
+    test('a returned conditional picks one of its branches', () => {
+      const s =
+        sum(`function wrapped(name, fn) { return ci ? test.skip(name, fn) : test(name, fn); }
+        wrapped('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['adds', undefined]]);
+    });
+
+    test('a wrapper called through another name still reads its bodies', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        const alias = wrapped;
+        alias('x', () => { expect(1).toBe(1); });`);
+      expect(shape(s)).toEqual({ x: ['toBe:4'] });
+    });
+
     test('describe(name, namedFunction) puts its tests under that name', () => {
       const s = sum(`function register() { test('a', () => { expect(1).toBe(1); }); }
         describe('s', register);`);
