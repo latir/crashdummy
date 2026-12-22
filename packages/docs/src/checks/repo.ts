@@ -28,6 +28,7 @@ export interface Repo {
   /**
    * The subset of `paths` git ignores; empty without git or outside a repository. Asked by real
    * path: git refuses a path beyond a symlink, and lists the link, never what is behind it.
+   * A path ending in `/` is asked as a directory.
    */
   ignored(paths: readonly string[]): ReadonlySet<string>;
   /** A root-relative path's real path, root-relative (`realPaths`, spec §3). */
@@ -107,7 +108,9 @@ function createRepo(root: string): Repo {
       if (paths.length === 0) return new Set();
       const byReal = new Map<string, string[]>();
       for (const path of paths) {
-        const r = real(path);
+        // A trailing `/` is kept: a directory-only pattern (`test-results/`) matches only it.
+        const slash = path.endsWith('/') ? '/' : '';
+        const r = real(slash ? path.slice(0, -1) : path) + slash;
         byReal.set(r, [...(byReal.get(r) ?? []), path]);
       }
       // Exit 1 (nothing ignored) and 128 (no repository) both read as "nothing ignored".
