@@ -241,6 +241,8 @@ export const missingPath: Check = (ctx: CheckContext) => {
       if (known) {
         // The same path on the line as a span and as a link: one finding, kept as a link's.
         if (!c.span) known.link = true;
+        // Either mention's trailing slash makes it a directory, so mention order never matters.
+        if (c.dir) known.dir = true;
         return;
       }
       const resolved = staleness(repo, file.path, c);

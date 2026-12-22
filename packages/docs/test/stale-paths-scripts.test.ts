@@ -1157,4 +1157,17 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     const findings = (JSON.parse(out) as DocsReport).findings;
     expect(findings.map((f) => f.ref)).toEqual(['app/old/']);
   });
+
+  test('a directory named first without, then with, its slash is still checked as a directory', async () => {
+    const dir = repo({
+      'AGENTS.md': 'Reports land in `app/test-results` (see `app/test-results/`).\n',
+      'app/x.ts': '',
+      '.gitignore': 'test-results/\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    expect((JSON.parse(out) as DocsReport).findings).toEqual([]);
+  });
 });
