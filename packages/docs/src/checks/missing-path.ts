@@ -5,10 +5,12 @@
  * output, gitignored) is skipped, not flagged.
  */
 import { posix } from 'node:path';
+import { readsMdcLinks } from '../registry.js';
 import type { CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
-import { type CodeSpan, codeSpans, linkDestinations } from './markdown.js';
+import { intentReader } from './intent.js';
+import { codeSpans, linkDestinations } from './markdown.js';
 import { repoOf, type Repo } from './repo.js';
 import { isReadableMarkdown } from './scan.js';
 
@@ -50,12 +52,6 @@ const BRANCH_TYPES = new Set(
   ).split(' '),
 );
 
-/** A verb before the span in its sentence: the path is one to create, not one that exists. */
-const TO_CREATE =
-  /\b(create[sd]?|creating|add(s|ed|ing)?|new|(re-?)?generate[sd]?|(re-?)?generating|write|writes|writing|written|make[s]?|making|touch|scaffold(s|ed|ing)?|rename[sd]?|renaming|move[sd]?|moving|emit(s|ted|ting)?|output(s|ting)?)\b/i;
-
-const TO_CREATE_ALL = new RegExp(TO_CREATE.source, 'gi');
-
 /** Module extensions an import may leave out (`./fmt` for `fmt.ts`). */
 const MODULE_EXTENSIONS = [
   '.ts',
@@ -86,6 +82,8 @@ interface Candidate {
   span: boolean;
   /** Written with a trailing `/`: a directory. */
   dir: boolean;
+  /** A Cursor `mdc:` link: read from the report root only (spec §3). */
+  rootOnly?: true;
 }
 
 /** A code span that looks like a repo path, or null. */
@@ -97,8 +95,15 @@ export function spanCandidate(text: string): Candidate | null {
   return pathCandidate(text, path, true);
 }
 
-/** A link destination that is a relative path, or null (URLs, absolute, anchors only). */
-export function linkCandidate(dest: string): Candidate | null {
+/**
+ * A link destination that is a relative path, or null (URLs, absolute, anchors only). With `mdc`
+ * (a Cursor rule, spec §3), an `mdc:` destination is a repo path from the report root.
+ */
+export function linkCandidate(dest: string, mdc = false): Candidate | null {
+  if (mdc && /^mdc:/i.test(dest)) {
+    const c = linkCandidate(dest.slice(4));
+    return c && { ...c, ref: dest, rootOnly: true };
+  }
   if (/^[a-z][a-z0-9+.-]*:/i.test(dest) || dest.startsWith('/') || dest.startsWith('#')) {
     return null;
   }
@@ -183,7 +188,7 @@ function resolveIn(base: string, path: string): string | null {
 function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
   // A file behind a symlinked folder resolves from its real directory only, as the file system
   // does (spec §6): its linked directory could reach an unrelated file.
-  const bases = [...new Set([dirOf(repo.real(file)), ''])];
+  const bases = c.rootOnly ? [''] : [...new Set([dirOf(repo.real(file)), ''])];
   const resolved = bases
     .map((b) => resolveIn(b, c.path))
     .filter((p): p is string => p !== null && p !== '');
@@ -211,117 +216,78 @@ function staleness(repo: Repo, file: string, c: Candidate): string[] | null {
   return resolved;
 }
 
-const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
-
-/**
- * `line` after its last `.`, `!`, `?` or `;` followed by whitespace, as `creationReader` counts
- * a break, so `Node.js` or `a.ts` is not one. One backward scan, linear in its length.
- */
-function lastSentence(line: string): string {
-  let at = line.length;
-  while (at > 0 && !('.!?;'.includes(line[at - 1]!) && /\s/.test(line[at] ?? ''))) at--;
-  return line.slice(at);
-}
-
-/**
- * Per line: whether it is a list item under a lead-in that creates its items, a line ending
- * with `:` whose last sentence has a creation verb ("Configs are written per agent:"). Blank
- * and indented lines keep the list going; any other line starts over. One pass: linear.
- */
-function createdLists(lines: readonly string[]): boolean[] {
-  const out: boolean[] = [];
-  let creates = false;
-  for (const line of lines) {
-    if (LIST_ITEM.test(line)) out.push(creates);
-    else {
-      out.push(false);
-      if (line.trim() !== '' && !/^\s/.test(line)) {
-        const end = line.trimEnd();
-        creates = end.endsWith(':') && TO_CREATE.test(lastSentence(end));
-      }
-    }
-  }
-  return out;
-}
-
-/**
- * Whether a code span is a path to create: "Create `scripts/deploy.sh`". Only its sentence before
- * it on the same line counts, from the last `.`, `!`, `?` or `;` followed by whitespace (or right
- * before the span); with no sentence break before it on a list item, the list's lead-in counts
- * too (`createdLists`). Spans must come in order; each line is scanned once, however many spans
- * it holds (spec §3: readers are linear).
- */
-function creationReader(text: string): (span: CodeSpan) => boolean {
-  const lines = text.split(/\r?\n/);
-  let lists: boolean[] | undefined;
-  let current = -1;
-  let line = '';
-  let boundaries: number[] = [];
-  let verbs: { start: number; end: number }[] = [];
-  let b = 0;
-  let v = 0;
-  let boundary = -1;
-  let verb = -1;
-  return (span) => {
-    if (span.line !== current) {
-      current = span.line;
-      line = lines[span.line - 1] ?? '';
-      // A list marker (`1.`) is not a sentence break.
-      const marker = LIST_ITEM.exec(line)?.[0].length ?? 0;
-      boundaries = [...line.matchAll(/[.!?;](?=\s)/g)]
-        .map((m) => m.index)
-        .filter((i) => i >= marker);
-      verbs = [...line.matchAll(TO_CREATE_ALL)].map((m) => ({
-        start: m.index,
-        end: m.index + m[0].length,
-      }));
-      [b, v, boundary, verb] = [0, 0, -1, -1];
-    }
-    const at = span.column;
-    while (b < boundaries.length && boundaries[b]! + 1 < at) boundary = boundaries[b++]!;
-    while (v < verbs.length && verbs[v]!.end <= at) verb = verbs[v++]!.start;
-    if (/[.!?;]/.test(line[at - 1] ?? '')) return false; // the sentence before it is empty
-    if (verb > boundary) return true;
-    return boundary === -1 && (lists ??= createdLists(lines))[span.line - 1] === true;
-  };
+/** `c` from `file` against each base `staleness` uses, without the existence tests. */
+function resolutions(repo: Repo, file: string, c: Candidate): string[] {
+  const bases = c.rootOnly ? [''] : [...new Set([dirOf(repo.real(file)), ''])];
+  return bases.map((b) => resolveIn(b, c.path)).filter((p): p is string => p !== null && p !== '');
 }
 
 export const missingPath: Check = (ctx: CheckContext) => {
   const repo = repoOf(ctx);
-  const pending: { finding: Finding; resolved: string[] }[] = [];
+  /** `link`: some markdown link names it, so the creation exemption does not apply. */
+  const pending: { finding: Finding; resolved: string[]; dir: boolean; link: boolean }[] = [];
+  /** Paths an agent file says to create: not stale in any code span of the report (CD-41). */
+  const toCreate = new Set<string>();
   for (const file of ctx.files) {
     if (!isReadableMarkdown(ctx, file.path)) continue;
     const text = ctx.read(file.path);
-    const seen = new Set<string>();
+    const seen = new Map<string, (typeof pending)[number]>();
     const consider = (line: number, c: Candidate | null) => {
       if (!c) return;
       // Deduplicated among findings only: a span skipped as unanchored does not hide a link.
-      const key = `${line}\0${c.path}`;
-      if (seen.has(key)) return;
+      // Root-only (`mdc:`) and ordinary candidates resolve differently, so they never share a key.
+      const key = `${line}\0${c.rootOnly ? 'root' : 'rel'}\0${c.path}`;
+      const known = seen.get(key);
+      if (known) {
+        // The same path on the line as a span and as a link: one finding, kept as a link's.
+        if (!c.span) known.link = true;
+        // Either mention's trailing slash makes it a directory, so mention order never matters.
+        if (c.dir) known.dir = true;
+        return;
+      }
       const resolved = staleness(repo, file.path, c);
       if (!resolved) return;
-      seen.add(key);
-      pending.push({
+      const entry: (typeof pending)[number] = {
         resolved,
+        dir: c.dir,
+        link: !c.span,
         finding: {
           rule: MISSING_PATH,
           severity: 'warn',
           file: file.path,
           line,
-          message: `${c.ref} does not exist relative to ${file.path} or to the report root.`,
+          message: c.rootOnly
+            ? `${c.ref} does not exist relative to the report root.`
+            : `${c.ref} does not exist relative to ${file.path} or to the report root.`,
           ref: c.ref,
           deadTokens: lineDeadTokens(ctx, file, line),
           deadLines: [line, line],
         },
-      });
+      };
+      seen.set(key, entry);
+      pending.push(entry);
     };
-    const toCreate = creationReader(text);
+    const intent = intentReader(text);
     for (const s of codeSpans(text)) {
-      if (!toCreate(s)) consider(s.line, spanCandidate(s.text));
+      const said = intent(s);
+      if (said === null) consider(s.line, spanCandidate(s.text));
+      else if (said === 'create') {
+        const c = spanCandidate(s.text);
+        if (c) for (const r of resolutions(repo, file.path, c)) toCreate.add(r);
+      }
     }
-    for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text));
+    const mdc = readsMdcLinks(file.path);
+    for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text, mdc));
   }
+  // Links stay checked: the exemption is for code spans only (spec §6).
+  const left = pending.filter((p) => p.link || !p.resolved.some((r) => toCreate.has(r)));
   // One git call for everything that would be flagged: a gitignored path is local, not stale.
-  const ignored = repo.ignored([...new Set(pending.flatMap((p) => p.resolved))].sort());
-  return pending.filter((p) => !p.resolved.some((r) => ignored.has(r))).map((p) => p.finding);
+  // A directory is asked with its `/`, so a directory-only pattern matches it (CD-41).
+  const asked = (p: (typeof left)[number], r: string) => (p.dir ? `${r}/` : r);
+  const ignored = repo.ignored(
+    [...new Set(left.flatMap((p) => p.resolved.map((r) => asked(p, r))))].sort(),
+  );
+  return left
+    .filter((p) => !p.resolved.some((r) => ignored.has(asked(p, r))))
+    .map((p) => p.finding);
 };

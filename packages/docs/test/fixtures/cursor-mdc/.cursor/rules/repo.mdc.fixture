@@ -1,0 +1,8 @@
+---
+description: Where things live in this repo
+alwaysApply: true
+---
+
+The layout of the repo is in [repo.md](mdc:docs/repo.md).
+The entry point is [index.ts](mdc:src/index.ts).
+Set up your machine with [setup.md](mdc:docs/setup.md).

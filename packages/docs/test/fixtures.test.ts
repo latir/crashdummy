@@ -15,6 +15,7 @@ import {
 
 const NAMES = [
   'clean',
+  'cursor-mdc',
   'duplicated',
   'duplicated-same-tool',
   'empty',
@@ -28,14 +29,18 @@ const AGENT_FILE =
   /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules)$|(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
 
 // Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
-// on-demand). Their targets are agent files too, so the completeness check must see them.
+// on-demand), and a Cursor rule's `mdc:` links, resolved from the root. Their targets are agent
+// files too, so the completeness check must see them.
 function linkedMarkdown(dir: string, file: string): string[] {
   const text = readFileSync(join(dir, file), 'utf8');
+  const cursorRule = /(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.cursorrules$/.test(file);
   const out: string[] = [];
   for (const m of text.matchAll(/\]\(([^)#\s]+\.md)(?:#[^)]*)?\)/g)) {
-    const target = m[1]!;
+    let target = m[1]!;
+    let from = file;
+    if (cursorRule && target.startsWith('mdc:')) [target, from] = [target.slice(4), 'x'];
     if (/^[a-z]+:/i.test(target) || target.startsWith('/')) continue;
-    const rel = normalize(join(dirname(file), target))
+    const rel = normalize(join(dirname(from), target))
       .split('\\')
       .join('/');
     if (!rel.startsWith('..') && existsSync(join(dir, rel))) out.push(rel);
@@ -43,7 +48,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the fixtures from CD-27, plus duplicated-same-tool (CD-32) and symlinked-skills (CD-36), exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool (CD-32), symlinked-skills (CD-36) and cursor-mdc (CD-37), exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 
@@ -164,6 +169,17 @@ test('linked markdown targets are found, so dropping one from a README fails', (
     '.claude/skills/release/reference/checklist.md',
   ]);
   expect(linkedMarkdown(materialize('stale'), 'AGENTS.md')).toEqual(['docs/architecture.md']);
+  const mdc = materialize('cursor-mdc');
+  expect(linkedMarkdown(mdc, '.cursor/rules/repo.mdc')).toEqual(['docs/repo.md']);
+  expect(linkedMarkdown(mdc, 'AGENTS.md')).toEqual([]);
+});
+
+test('cursor-mdc: an mdc: target counts on demand and a missing one is one stale path', () => {
+  const mdc = readExpected('cursor-mdc');
+  expect(mdc.files.find((f) => f.path === 'docs/repo.md')?.load).toBe('on-demand');
+  expect(mdc.findings.map((f) => [f.rule, f.file, f.line])).toEqual([
+    ['stale/missing-path', '.cursor/rules/repo.mdc', 8],
+  ]);
 });
 
 test('symlinked-skills commits no symlink: materialize makes .claude/skills a link to skills/', () => {

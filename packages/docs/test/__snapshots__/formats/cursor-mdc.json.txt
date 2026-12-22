@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".cursor/rules/repo.mdc",
+      "harnesses": [
+        "cursor-rules"
+      ],
+      "load": "always",
+      "bytes": 234,
+      "tokens": 59
+    },
+    {
+      "path": "AGENTS.md",
+      "harnesses": [
+        "agents-md"
+      ],
+      "load": "always",
+      "bytes": 172,
+      "tokens": 43
+    },
+    {
+      "path": "docs/repo.md",
+      "harnesses": [
+        "cursor-rules"
+      ],
+      "load": "on-demand",
+      "bytes": 93,
+      "tokens": 24
+    }
+  ],
+  "findings": [
+    {
+      "rule": "stale/missing-path",
+      "severity": "warn",
+      "file": ".cursor/rules/repo.mdc",
+      "line": 8,
+      "message": "mdc:docs/setup.md does not exist relative to the report root.",
+      "ref": "mdc:docs/setup.md",
+      "deadTokens": 14
+    }
+  ],
+  "score": 86,
+  "totals": {
+    "alwaysLoadedTokens": 102,
+    "conditionalTokens": 0,
+    "onDemandTokens": 24,
+    "deadTokens": 14
+  }
+}
