@@ -19,6 +19,7 @@ const NAMES = [
   'duplicated',
   'duplicated-same-tool',
   'empty',
+  'mirrored-skills',
   'mixed-harness',
   'stale',
   'symlinked-skills',
@@ -48,7 +49,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the fixtures from CD-27, plus duplicated-same-tool (CD-32), symlinked-skills (CD-36) and cursor-mdc (CD-37), exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool (CD-32), symlinked-skills (CD-36), cursor-mdc (CD-37) and mirrored-skills (CD-42), exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 

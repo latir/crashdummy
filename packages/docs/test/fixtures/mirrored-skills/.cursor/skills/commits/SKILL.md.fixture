@@ -1,0 +1,9 @@
+---
+name: commits
+description: Write conventional commit messages for this repo.
+---
+
+# Commits
+
+Use conventional commits such as `feat(docs):` or `fix(cli):`, one logical change per commit.
+End every message with the `Co-Authored-By` trailer and keep the subject under 72 characters.

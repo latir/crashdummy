@@ -358,6 +358,56 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   return pairs;
 }
 
+/** Each file index's compared sections, in line order. */
+function sectionsByFile(sections: readonly Section[]): Map<number, Section[]> {
+  const byFile = new Map<number, Section[]>();
+  for (const s of sections) {
+    let list = byFile.get(s.fileIndex);
+    if (!list) byFile.set(s.fileIndex, (list = []));
+    list.push(s);
+  }
+  return byFile;
+}
+
+/** The message of a whole copied file's finding; the agent format recognizes it (spec §9). */
+export function wholeFileMessage(other: string, sectionCount: number): string {
+  return `This file repeats ${other}, section for section (${sectionCount} sections).`;
+}
+
+/** Whole copied files need at least this many compared sections: one section is one finding anyway. */
+export const MIN_WHOLE_SECTIONS = 2;
+
+/**
+ * Whole copies (spec §7): per file index, the other files it copies as a whole, in path order.
+ * Files F and G are whole copies when each has at least `MIN_WHOLE_SECTIONS` compared sections,
+ * every compared section of F directly duplicates (a found pair, not a copy of a copy) a section
+ * of G, and every compared section of G one of F. Linear in sections × direct copies.
+ */
+export function wholeCopies(
+  sections: readonly Section[],
+  copies: ReadonlyMap<number, readonly number[]>,
+): Map<number, number[]> {
+  const byFile = sectionsByFile(sections);
+  // Per file, the files that every one of its compared sections has a direct copy in.
+  const coveredBy = new Map<number, Set<number>>();
+  for (const [file, own] of byFile) {
+    if (own.length < MIN_WHOLE_SECTIONS) continue;
+    let common: Set<number> | undefined;
+    for (const s of own) {
+      const files = new Set((copies.get(s.id) ?? []).map((c) => sections[c]!.fileIndex));
+      common = common ? new Set([...common].filter((f) => files.has(f))) : files;
+      if (common.size === 0) break;
+    }
+    if (common && common.size > 0) coveredBy.set(file, common);
+  }
+  const out = new Map<number, number[]>();
+  for (const [file, others] of coveredBy) {
+    const partners = [...others].filter((g) => coveredBy.get(g)?.has(file)).sort((a, b) => a - b);
+    if (partners.length > 0) out.set(file, partners);
+  }
+  return out;
+}
+
 export const duplicateSection: Check = (ctx) => {
   const sections = sectionsOf(ctx);
   const pairs = duplicatePairs(sections);
@@ -398,13 +448,44 @@ export const duplicateSection: Check = (ctx) => {
     }
   }
 
+  // Per section, its per-section dead lines and dead tokens (spec §8).
+  const deadOf = (id: number) => {
+    const s = sections[id]!;
+    if (!dead.has(id)) return { deadTokens: 0 };
+    const lines = [s.line, s.endLine] as const;
+    return { deadTokens: deadTokensOf(measuresOf(ctx, s.file), [lines]), deadLines: lines };
+  };
+
+  const whole = wholeCopies(sections, copies);
+  const byFile = sectionsByFile(sections);
   const findings: Finding[] = [];
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const s = sections[id]!;
+    const partners = whole.get(s.fileIndex);
+    if (partners) {
+      // A whole copied file: one finding, at its first compared section, carrying the dead
+      // lines and dead tokens its sections would have had (spec §7, §8).
+      const own = byFile.get(s.fileIndex)!;
+      if (own[0]!.id !== id) continue;
+      const other = byFile.get(partners[0]!)![0]!;
+      const parts = own.map((t) => deadOf(t.id));
+      const deadLines = parts.flatMap((p) => (p.deadLines ? [p.deadLines] : []));
+      findings.push({
+        rule: RULE,
+        severity: 'warn',
+        file: s.file.path,
+        line: s.line,
+        endLine: own.at(-1)!.endLine,
+        message: wholeFileMessage(other.file.path, own.length),
+        related: { file: other.file.path, line: other.line },
+        deadTokens: parts.reduce((sum, p) => sum + p.deadTokens, 0),
+        ...(deadLines.length > 0 && { deadLines }),
+      });
+      continue;
+    }
     const related = sections[Math.min(...copies.get(id)!)]!;
     // A dead copy's text is its section's lines (spec §8); a copy that is not dead has none.
-    const deadLines = dead.has(id) ? ([s.line, s.endLine] as const) : undefined;
-    const deadTokens = deadLines ? deadTokensOf(measuresOf(ctx, s.file), [deadLines]) : 0;
+    const { deadTokens, deadLines } = deadOf(id);
     const name = s.heading ? `The "${s.heading}" section` : 'This section';
     findings.push({
       rule: RULE,

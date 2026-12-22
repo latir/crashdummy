@@ -168,6 +168,9 @@ function formatPretty(report: DocsReport, p: Painter): string {
 
 const DUPLICATE = 'duplicate/section';
 
+/** The message of a whole copied file's finding (`wholeFileMessage` in the duplicate check). */
+const WHOLE_FILE = /^This file repeats .*, section for section \(\d+ sections\)\.$/;
+
 /** A dead duplicate copy: its agent line says to remove its whole section (spec §9). */
 const removesSection = (f: Finding) => f.rule === DUPLICATE && !!f.related && !!f.deadTokens;
 
@@ -180,6 +183,16 @@ function asFix(f: Finding, shared: number, clears: number): string {
   const notes = [deadNote(f), sharedNote(shared)].filter(Boolean).join(', ');
   const dead = notes ? ` (${notes})` : '';
   if (f.rule === DUPLICATE && f.related) {
+    const whole = WHOLE_FILE.exec(f.message);
+    if (whole) {
+      // A whole copied file (spec §7): the fix is about the file, not one section.
+      const of = `${f.related.file} section for section`;
+      if (f.deadTokens) {
+        const also = clears === 0 ? '' : ` That also fixes ${plural(clears, 'finding')} inside it.`;
+        return `Remove the duplicate file ${f.file}${dead}; it repeats ${of}.${also}`;
+      }
+      return `${f.file} repeats ${of}; keep one copy and symlink or reference it from the other path.`;
+    }
     const heading = /^The "(.*)" section /.exec(f.message)?.[1];
     const name = heading === undefined ? 'section' : `"${heading}" section`;
     const other = `${f.related.file}:${f.related.line}`;

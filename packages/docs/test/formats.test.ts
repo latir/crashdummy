@@ -167,6 +167,47 @@ describe('agent', () => {
     ]);
   });
 
+  test('whole copied files: one line per pair, about the file; partial copies stay per section', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('mirrored-skills'));
+    expect(out.trimEnd().split('\n').slice(1)).toEqual([
+      '.agents/skills/release/SKILL.md repeats .claude/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.',
+      'The "Commits" section in .claude/skills/commits/SKILL.md:6 repeats .cursor/skills/commits/SKILL.md:6; keep one copy and reference it from the other file.',
+      'The "Fixtures" section in .claude/skills/review/SKILL.md:8 repeats .claude/skills/testing/SKILL.md:8; keep one copy and reference it from the other file.',
+      'The "Running" section in .claude/skills/review/SKILL.md:13 repeats .claude/skills/testing/SKILL.md:13; keep one copy and reference it from the other file.',
+      '.cursor/skills/release/SKILL.md repeats .agents/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.',
+    ]);
+  });
+
+  test('a dead whole copied file: remove the file; findings inside it are folded in', () => {
+    const out = formatReport(
+      report([
+        finding({
+          rule: 'duplicate/section',
+          file: '.claude/CLAUDE.md',
+          line: 3,
+          endLine: 20,
+          message: 'This file repeats CLAUDE.md, section for section (3 sections).',
+          related: { file: 'CLAUDE.md', line: 3 },
+          deadTokens: 90,
+        }),
+        finding({ file: '.claude/CLAUDE.md', line: 12, ref: 'a/b', deadTokens: 5 }),
+        finding({
+          rule: 'duplicate/section',
+          file: 'CLAUDE.md',
+          line: 3,
+          endLine: 20,
+          message: 'This file repeats .claude/CLAUDE.md, section for section (3 sections).',
+          related: { file: '.claude/CLAUDE.md', line: 3 },
+          deadTokens: 0,
+        }),
+      ]),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'Remove the duplicate file .claude/CLAUDE.md (~90 dead tokens); it repeats CLAUDE.md section for section. That also fixes 1 finding inside it.',
+    ]);
+  });
+
   // Copilot on PR #35: no dead tokens does not mean different tools. A root CLAUDE.md and a
   // nested, conditional packages/api/CLAUDE.md are both read by Claude Code.
   test('copies one tool reads, one conditional: no claim about different tools', () => {
