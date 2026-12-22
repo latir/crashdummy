@@ -1072,6 +1072,61 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     ).toEqual(['AGENTS.md:1 src/linter', 'AGENTS.md:2 src/opt.ts', 'AGENTS.md:3 src/no.ts']);
   });
 
+  // PR #48 review: "(if it …)" must be about existence.
+  test('"(if it …)" makes a path optional only when it is about existence', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md':
+            'Read `src/dead.ts` (if it fails, inspect the logs).\n\nRead `src/opt.ts` (if it exists).\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/dead.ts']);
+  });
+
+  // PR #48 review: an example never makes a path one to create (§6).
+  test('an example after a creation verb is an example, not a path to create', async () => {
+    expect(
+      await refs(
+        {
+          'a.md': 'Create a config, for example: `src/example.ts`.\n',
+          'AGENTS.md': 'See `src/example.ts`.\n\n[a](a.md)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/example.ts']);
+  });
+
+  // PR #48 review: a verb inside a code span (`src/new.ts`, `make`) is not prose.
+  test('creation verbs inside code spans do not make a path one to create', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md':
+            'Use `src/new.ts` with `src/gone.ts`.\n\nRun `make` in:\n\n- `src/gone2.ts`\n',
+          'src/new.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:1 src/gone.ts', 'AGENTS.md:5 src/gone2.ts']);
+  });
+
+  // PR #48 review: the report-wide creation exemption is for code spans; links stay checked.
+  test('a link to a path some agent file says to create is still checked', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': 'Create `src/planned.ts`.\n\n[guide](src/planned.ts)\n',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:3 src/planned.ts']);
+  });
+
   test(
     'the intent checks are linear in the spans on a line',
     { timeout: GROWTH_TIMEOUT },
