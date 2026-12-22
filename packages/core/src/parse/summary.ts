@@ -1111,6 +1111,8 @@ interface RawTest {
   fnParam?: number;
   /** Returned by the helper (`return test(name, fn)`), so nothing after it runs. */
   returned?: boolean;
+  /** A branch of a conditional (`ci ? test(...) : test.skip(...)`): where the conditional starts. */
+  alternativeOf?: number;
 }
 
 /** A call to a function that may register tests, made where tests are declared. */
@@ -1282,7 +1284,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    */
   const testCallbackFns = new Map<AstNode, Set<number>>();
   /** The function a name refers to from inside `ancestors`, or undefined when it is not one. */
-  const resolveFunction = (name: string, ancestors: readonly AstNode[]): AstNode | undefined => {
+  const resolveFunction = (
+    name: string,
+    ancestors: readonly AstNode[],
+    depth = 0,
+  ): AstNode | undefined => {
     for (let i = ancestors.length - 1; i >= 0; i--) {
       const a = ancestors[i]!;
       if (isFunction(a)) {
@@ -1303,6 +1309,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             if (id?.type !== 'Identifier' || str(id, 'name') !== name) continue;
             const init = child(d, 'init');
             const fn = init ? unwrap(init) : undefined;
+            // `const alias = wrapped`: the function the other name holds, from where it is declared
+            if (fn?.type === 'Identifier' && depth < 4) {
+              return resolveFunction(str(fn, 'name') ?? '', ancestors.slice(0, i + 1), depth + 1);
+            }
             return fn && isFunction(fn) ? fn : undefined;
           }
         }
@@ -1404,7 +1414,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           markCallback(arg, slot.contextParam);
         } else if (arg?.type === 'Identifier') {
           const target = resolveFunction(str(arg, 'name') ?? '', ancestors);
-          if (target) markCallback(target, slot.contextParam);
+          if (target) {
+            wrapperCallbacks.add(target);
+            markCallback(target, slot.contextParam);
+          }
         }
       }
       const head = calleeHead(node);
@@ -1733,11 +1746,19 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             const fnParam = position(decl.fnRef);
             if (nameParam !== undefined) raw.nameParam = nameParam;
             if (fnParam !== undefined) raw.fnParam = fnParam;
-            const parent = ctx.ancestors[ctx.ancestors.length - 1];
+            // `ci ? test(name, fn) : test.skip(name, fn)`: the branches are alternatives, and
+            // they exit the helper only when the conditional does
+            let at = ctx.ancestors.length - 1;
+            let exiting: AstNode = node;
+            while (ctx.ancestors[at]?.type === 'ConditionalExpression') {
+              raw.alternativeOf = ctx.ancestors[at]!.start;
+              exiting = ctx.ancestors[at]!;
+              at--;
+            }
+            const parent = ctx.ancestors[at];
             if (
               parent?.type === 'ReturnStatement' ||
-              parent?.type === 'ConditionalExpression' ||
-              (parent && isFunction(parent) && child(parent, 'body') === node)
+              (parent && isFunction(parent) && child(parent, 'body') === exiting)
             ) {
               raw.returned = true;
             }
@@ -2314,7 +2335,29 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         }
       }
       for (const raw of byTitle.values()) {
-        const group = [...raw].sort((a, b) => a.order - b.order);
+        // the branches of one conditional register one test between them
+        const branches = new Map<number, RawTest[]>();
+        const group: RawTest[] = [];
+        for (const t of [...raw].sort((a, b) => a.order - b.order)) {
+          if (t.alternativeOf === undefined) group.push(t);
+          else if (branches.has(t.alternativeOf)) branches.get(t.alternativeOf)!.push(t);
+          else {
+            const list = [t];
+            branches.set(t.alternativeOf, list);
+            group.push(t);
+          }
+        }
+        for (const [i, t] of group.entries()) {
+          const list = t.alternativeOf !== undefined ? branches.get(t.alternativeOf) : undefined;
+          if (list && list.length > 1) {
+            group[i] = {
+              ...(list.find((b) => b.fnParam !== undefined && b.modifier === undefined) ??
+                list.find((b) => b.fnParam !== undefined) ??
+                t),
+              ...(t.returned ? { returned: true } : {}),
+            };
+          }
+        }
         if (!group.slice(0, -1).every((t) => t.returned === true)) {
           out.push(...group);
           continue;
@@ -2355,6 +2398,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         const def = template.fnParam !== undefined ? call.argDefs?.[template.fnParam] : undefined;
         out.fnRef = { node: fn, scope: call.scope, ...(def !== undefined ? { def } : {}) };
         out.bodyHash = undefined;
+        // a named body that skips itself skips the test; a body declared below is found by name
+        const mod = (def ?? call.scope.lookup(str(fn, 'name') ?? '')?.helper)?.modifier;
+        if (mod) {
+          out.modifier = pickModifier(
+            [template.modifier, mod].filter((m): m is TestModifier => m !== undefined),
+          );
+        }
       }
       return out;
     };
