@@ -217,13 +217,13 @@
       }
     },
     "integrity/assertions-dropped": {
-      "fired": 20,
-      "labelled": 17,
+      "fired": 18,
+      "labelled": 15,
       "truePositives": 0,
       "precision": 0,
       "precisionInterval": {
         "low": 0,
-        "high": 0.18432366037156456
+        "high": 0.20388926630434784
       },
       "randomSet": {
         "problems": 0,
@@ -378,17 +378,17 @@
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
-      "findings": 11,
-      "decided": 10,
+      "findings": 13,
+      "decided": 12,
       "truePositives": 3,
       "disputed": 1,
-      "decoys": 15,
-      "decoysDecided": 15,
+      "decoys": 13,
+      "decoysDecided": 13,
       "decoyProblems": 0,
-      "precision": 0.3,
+      "precision": 0.25,
       "precisionInterval": {
-        "low": 0.10778928748621183,
-        "high": 0.6032267800204347
+        "low": 0.08894003962896138,
+        "high": 0.53231033912066
       },
       "decoyRate": 0
     },

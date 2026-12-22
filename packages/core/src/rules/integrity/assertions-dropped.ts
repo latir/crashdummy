@@ -3,8 +3,29 @@ import type { IntegrityRule } from './types.js';
 import { gateFinding } from './finding.js';
 import { isDisabling } from './modifier-added.js';
 
-/** What an assertion is: the matcher, its polarity and what it checks. */
-const shape = (m: MatcherUse): string => `${m.name}|${m.negated ? 'not' : ''}|${m.subject ?? ''}`;
+/** What an assertion is: the matcher, its polarity, its arguments and what it checks. */
+const shape = (m: MatcherUse): string =>
+  `${m.name}|${m.negated ? 'not' : ''}|${m.subjectKey ?? ''}|${m.argsKey ?? ''}`;
+
+/**
+ * Does `a` check at least what `m` did, on the same value? Only when that is known: the same
+ * lattice chain, at the same place or stronger (a lower rank), or a check of what the value is
+ * (`toEqual(...)`) in place of one that only asked whether it exists (`toBeDefined()`).
+ * Equal strengths in different chains are not comparable: `toHaveLength(2)` does not check what
+ * `toHaveProperty('id')` did.
+ */
+function covers(a: MatcherUse, m: MatcherUse): boolean {
+  if (m.subjectKey === undefined || a.subjectKey !== m.subjectKey) return false;
+  if (a.negated !== m.negated) return false;
+  if (!m.negated && m.strength === 1 && a.strength >= 3) return true;
+  return (
+    a.chain !== undefined &&
+    a.chain === m.chain &&
+    a.rank !== undefined &&
+    m.rank !== undefined &&
+    a.rank <= m.rank
+  );
+}
 
 /** The assertions of `before` that `after` no longer has, identical ones cancelling out. */
 function dropped(before: readonly MatcherUse[], after: readonly MatcherUse[]): MatcherUse[] {
@@ -44,22 +65,27 @@ export const assertionsDropped: IntegrityRule = {
     const gained = new Map<string, number>();
     const gain = (m: MatcherUse): void =>
       void gained.set(shape(m), (gained.get(shape(m)) ?? 0) + 1);
-    for (const t of [...ctx.added, ...ctx.positioned]) t.matchers.forEach(gain);
-    for (const p of ctx.pairs) dropped(p.after.matchers, p.before.matchers).forEach(gain);
+    // a check that moved into a skipped test no longer runs, so it was not kept
+    for (const t of [...ctx.added, ...ctx.positioned]) {
+      if (!isDisabling(t)) t.matchers.forEach(gain);
+    }
+    for (const p of ctx.pairs) {
+      if (!isDisabling(p.after)) dropped(p.after.matchers, p.before.matchers).forEach(gain);
+    }
     for (const { before, after } of ctx.pairs) {
       if (isDisabling(after)) continue;
       const was = before.matchers.length;
       const now = after.matchers.length;
       if (now >= was) continue;
-      // a new check on the same thing, at least as strong, replaces the old one(s)
+      // a new check on the same thing that covers the old one replaces it
       const newHere = dropped(after.matchers, before.matchers);
-      const replaced = (m: MatcherUse): boolean =>
-        m.subject !== undefined &&
-        newHere.some(
-          (a) => a.subject === m.subject && a.strength >= m.strength && a.negated === m.negated,
-        );
+      const replaced = (m: MatcherUse): boolean => newHere.some((a) => covers(a, m));
+      // only a check whose subject is known can be recognised elsewhere: two supertest
+      // `.expect(200)` on different requests look alike
+      const moved = (m: MatcherUse): boolean =>
+        m.subjectKey !== undefined && (gained.get(shape(m)) ?? 0) > 0;
       const lost = dropped(before.matchers, after.matchers).filter(
-        (m) => !replaced(m) && (gained.get(shape(m)) ?? 0) === 0,
+        (m) => !replaced(m) && !moved(m),
       );
       if (lost.length === 0) continue;
       findings.push(
