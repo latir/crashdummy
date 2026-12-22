@@ -178,7 +178,7 @@ The second round added eight repos picked for formats the first lacked (nested A
 | `duplicate/section`    | 2,059     | 2,059          |
 | **All**                | **2,184** | **2,142**      |
 
-The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report now gives 2,266 findings, every one a true positive. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
+The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report gave 2,266 findings, every one a true positive. Since a file copied whole (a skill kept in `.claude/skills`, `.cursor/skills` and `.agents/skills`) is reported once instead of once per section, that is 695 findings (600 duplicates), with the same scores and dead tokens. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
 
 ## What it checks
 
@@ -187,7 +187,7 @@ The 42 false positives were paths and names the text itself says to create, says
 | `stale/missing-path`   | A path in backticks or a markdown link that exists neither next to the file nor at the report root.                                           |
 | `stale/missing-script` | `npm run x`, `pnpm x`, `yarn x` or `bun run x` where `x` is not a script in the nearest `package.json`.                                       |
 | `stale/missing-symbol` | A code name in backticks that is nowhere in the JS/TS code and is a near miss of an export, or is named next to a file that does not have it. |
-| `duplicate/section`    | A section that says the same thing as a section in another agent file, even when reworded.                                                    |
+| `duplicate/section`    | A section that says the same thing as a section in another agent file, even when reworded. A file copied whole is one finding.                |
 
 Precision comes before recall. When a reference might be valid, it is not reported. The exact rules are in [spec §6–7](../../docs/crashdummy-docs/spec.md#6-staleness-cd-30-cd-31).
 

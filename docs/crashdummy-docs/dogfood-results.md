@@ -1,8 +1,10 @@
-# Dogfood results: crashdummy docs v0 (CD-34, CD-41)
+# Dogfood results: crashdummy docs v0 (CD-34, CD-41, CD-42)
 
 crashdummy docs v0 was run on this repo and on six open-source repos that keep agent files: AGENTS.md, CLAUDE.md, Claude rules and skills, Cursor rules and Copilot instructions. Every finding got a manual verdict. Every one of the 84 findings was a true positive. The tool takes under 100 ms on a normal repo. It is still too slow on large monorepos.
 
 CD-41 added eight more repos, chosen for formats the first set lacked: nested AGENTS.md and CLAUDE.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules and `.cursorrules`. The first run on them found 3 missed formats and 42 false positives (precision 98.1% on 2,184 findings); all are fixed test-first, and the 15-repo set now has 2,266 findings, every one a true positive. See [Second round (CD-41)](#second-round-cd-41).
+
+CD-42 reports a whole copied agent file once instead of once per section (spec §7). On the same 15 repos the findings drop from 2,266 to 695 (duplicates 2,171 to 600), with every score and token total unchanged. See [Whole copied files (CD-42)](#whole-copied-files-cd-42).
 
 CD-36 re-ran the set after discovery started following symlinked skill folders (gap 1 below, now fixed). CD-37 re-ran it after discovery started following Cursor `mdc:` links (gap 2, now fixed). The numbers in the tables are from the CD-37 run, measured on 2026-12-18 at commit `58011869926a` of the CD-37 branch (built bin, the six checkouts below).
 
@@ -152,9 +154,28 @@ Median of 5 runs of the built bin (`node bench/docs.mjs --runs 5 <checkouts>`), 
 | igniter-js        | 1,211         | 781         | 21          | 563 ms   |
 | packmind          | 5,275         | 3,938       | 406         | 1,826 ms |
 
-- The time follows agent text more than repo size: flashlight (194 JS/TS files, 78 agent files) is slower than livestore (1,244 and 5), and packmind reports 1,832 duplicates over ~465,000 tokens of agent text. On packmind the branch is slower than main (about 1.25 s, same session) because it now audits 406 agent files instead of 180.
+- The time follows agent text more than repo size: flashlight (194 JS/TS files, 78 agent files) is slower than livestore (1,244 and 5), and packmind reported 1,832 duplicates (369 since CD-42) over ~465,000 tokens of agent text. On packmind the branch is slower than main (about 1.25 s, same session) because it now audits 406 agent files instead of 180.
 - The CD-41 check changes cost nothing measurable on the first seven repos (main against the branch, median of 5, same session, within ±10%); mastra and sentry audit more files, as above.
 - Large repos stay outside the 300 ms budget (spec §10, CD-35).
+
+## Whole copied files (CD-42)
+
+Repos that mirror skills across harness folders got one `duplicate/section` finding per section per copy: real copies, but an unreadable report. CD-42 reports two agent files that are copies of each other as a whole with one finding per file (spec §7). Measured on 2026-12-22, built bin of `origin/main` (`1f82f3e`) against the CD-42 branch, same pinned commits.
+
+| Repo              | Duplicates before | After | Whole-file findings | Score (both) | Always-loaded / dead tokens (both) |
+| ----------------- | ----------------- | ----- | ------------------- | ------------ | ---------------------------------- |
+| packmind          | 1,832             | 369   | 260                 | 97           | 9,286 / 312                        |
+| igniter-js        | 227               | 193   | 2                   | 99           | 40,911 / 292                       |
+| mastra            | 66                | 20    | 12                  | 100          | 2,644 / 0                          |
+| twenty            | 44                | 16    | 14                  | 100          | 1,909 / 0                          |
+| sentry-javascript | 2                 | 2     | 0                   | 100          | 2,203 / 0                          |
+| other ten         | 0                 | 0     | 0                   | as before    | as before                          |
+
+- **Scores and totals are unchanged on all 15 repos.** A script ran both builds with `--format json` and compared `score` and every `totals` field (`alwaysLoadedTokens`, `conditionalTokens`, `onDemandTokens`, `deadTokens`) per repo: all identical. Stale findings are identical too; only `duplicate/section` counts drop. The sum of duplicate findings' `deadTokens` is also the same (188 on igniter-js, 0 elsewhere): a whole-file finding carries the sum of its sections' dead tokens, and its dead lines are those sections' lines.
+- **Precision.** All 288 whole-file findings are true positives. A script compared each file with its related copy, frontmatter dropped and whitespace collapsed: 282 are the same text. The other 6 were read side by side: packmind's versioned `create-items.md` copies (0.23.0 and 0.35.0) differ only in the version in headings and the command name in fenced code, neither compared; mastra's `document.md` and `make-moves.md` commands are one template that differs in the title and in one short Stage 3 line, too short to compare. They replace 1,859 per-section findings, all true positives: in `verdicts.json` 288 of those verdicts (at each file's first section) are relabelled as whole-file findings and the other 1,571 removed.
+- **What stays per section.** Partial copies: igniter-js's six starter AGENTS.md files are variants of one template, and its writing guide is longer as a Cursor rule than as Copilot instructions, so 193 of its 227 findings stay; only `apps/starter-nextjs` AGENTS.md and CLAUDE.md (43 sections, the same text) collapse. packmind's remaining 369 are standards rendered into rules and AGENTS.md beside other text, and partial skill copies.
+- **Recall fill.** On the first try packmind only dropped to 1,636: many sections of its mirrored skills are word for word the same yet were never paired, because every word is too common to index (the posting cap, spec §7 Scale) or because short sentences match nothing, not even themselves. The whole-file decision now also counts a section covered when the other file has the same normalized text or a section that matches it in full. This only decides the report's shape; dead text still comes from found pairs, which is why the totals cannot move. Tests: "identical text that scores below the threshold still makes a whole copy", "a pair the candidate index missed is compared in full for the whole-file decision".
+- **Speed.** Median of 5 runs, main against the branch, same session: this repo 78 / 80 ms, packmind 1,432 / 1,437 ms, igniter-js 459 / 453 ms, mastra 2,129 / 2,085 ms, twenty 1,208 / 1,257 ms. No measurable cost.
 
 ## Speed
 
