@@ -992,6 +992,29 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     ).toEqual(['AGENTS.md:5 src/gone.md']);
   });
 
+  // packmind apps/CLAUDE.md wraps "There is intentionally no" before the span's line.
+  test('"no" or "e.g." at the end of the line before a span that starts its line', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'There is intentionally no',
+            '`src/CLAUDE.md`.',
+            'Scripts live anywhere, e.g.',
+            '`src/rotate.py`, `src/x.py`.',
+            'Read the guide',
+            '`src/gone.md`.',
+            'There is no',
+            '',
+            '`src/gone2.md`.',
+          ].join('\n'),
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:6 src/gone.md', 'AGENTS.md:9 src/gone2.md']);
+  });
+
   // packmind "(e.g. `packages/api/.claude/rules/packmind/`, `apps/backend/.claude/commands/`)",
   // "(e.g. `scripts/rotate_pdf.py`)": examples, not references.
   test('spans in an e.g. list are examples', async () => {
@@ -1018,9 +1041,12 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     expect(
       await refs(
         {
-          '.claude/skills/adr/SKILL.md': '---\ndescription: ADRs.\n---\n\nCreate the `docs/adr/` directory lazily.\n',
-          '.claude/skills/arch/SKILL.md': '---\ndescription: Arch.\n---\n\nADRs in `docs/adr/` record decisions.\n',
-          'AGENTS.md': 'Test file: `src/t.test.ts` (or create it).\n\nLater: `src/t.test.ts`.\n\nGone: `docs/old/`.\n',
+          '.claude/skills/adr/SKILL.md':
+            '---\ndescription: ADRs.\n---\n\nCreate the `docs/adr/` directory lazily.\n',
+          '.claude/skills/arch/SKILL.md':
+            '---\ndescription: Arch.\n---\n\nADRs in `docs/adr/` record decisions.\n',
+          'AGENTS.md':
+            'Test file: `src/t.test.ts` (or create it).\n\nLater: `src/t.test.ts`.\n\nGone: `docs/old/`.\n',
           'docs/a.md': '',
           'src/a.ts': '',
         },
@@ -1029,20 +1055,25 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     ).toEqual(['AGENTS.md:5 docs/old/']);
   });
 
-  test('the intent checks are linear in the spans on a line', { timeout: GROWTH_TIMEOUT }, async () => {
-    const text = (n: number) =>
-      `${Array.from({ length: n }, (_, i) => `e.g. \`src/x${i}.ts\`, (or \`src/y${i}.ts\``).join(' ')} no\n`;
-    await expectLinearAsync(async (n) => {
-      const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
-      return () => report(dir);
-    }, 2_000);
-  });
+  test(
+    'the intent checks are linear in the spans on a line',
+    { timeout: GROWTH_TIMEOUT },
+    async () => {
+      const text = (n: number) =>
+        `${Array.from({ length: n }, (_, i) => `e.g. \`src/x${i}.ts\`, (or \`src/y${i}.ts\``).join(' ')} no\n`;
+      await expectLinearAsync(async (n) => {
+        const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+        return () => report(dir);
+      }, 2_000);
+    },
+  );
 
   // packmind: `apps/e2e-tests/test-results/` and `.claude/plans/` match `test-results/` and
   // `.claude/plans/` in .gitignore, patterns that only match a directory.
   test('a directory written with a trailing slash is checked against directory-only ignores', async () => {
     const dir = repo({
-      'AGENTS.md': 'Reports land in `app/test-results/`; plans in `.claude/plans/`; gone `app/old/`.\n',
+      'AGENTS.md':
+        'Reports land in `app/test-results/`; plans in `.claude/plans/`; gone `app/old/`.\n',
       'app/x.ts': '',
       '.claude/settings.json': '{}',
       '.gitignore': 'test-results/\n.claude/plans/\n',
