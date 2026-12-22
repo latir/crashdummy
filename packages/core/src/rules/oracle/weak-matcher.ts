@@ -1,4 +1,4 @@
-import { child, str, unwrap, type AstNode } from '@crashdummy/shared';
+import { child, staticString, str, unwrap, type AstNode } from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import { SMOKE_TITLE } from './no-assertion.js';
 import type { OracleRule } from './types.js';
@@ -49,8 +49,19 @@ export function isPresenceQuery(node: AstNode | undefined): boolean {
  * expected keys", "carries a brand Icon", "exposes the entries". Checking that the thing exists is
  * then the whole claim, as it is for a smoke test ("renders without error").
  */
-export const EXISTENCE_TITLE =
-  /\b(is|are)\s+(defined|present)\b|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(a|an|all|every|each|its|their)\b|\bexposes?\b/i;
+const EXISTENCE_CLAIM =
+  /\b(is|are)\s+(defined|present)\b|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(all|every|each|its|their)\b|\b(carries|carry|includes?|contains?)\s+an?\b|\bexposes?\b/i;
+/** `computes the total when a discount exists`: the existence is a condition, not the claim. */
+const CONDITION = /\b(when|if|unless|while|once|after|before|until|whether)\b/i;
+/**
+ * A title that says existence is the point: `is defined on construction`, `includes all
+ * expected keys`, `exposes the entries`. A claim about a value (`has a custom temperature`) or a
+ * condition (`... when a discount exists`) is not one.
+ */
+export const isExistenceTitle = (title: string): boolean => {
+  const m = EXISTENCE_CLAIM.exec(title);
+  return m !== null && !CONDITION.test(title.slice(0, m.index));
+};
 
 /**
  * `expect(lookup(x)).toBeDefined()`, `expect(find(x)).not.toBeNull()`: asking whether a call
@@ -74,20 +85,31 @@ function isLookupResult(a: {
     if (!arg) return false;
     n = unwrap(arg);
   }
-  if (n.type === 'NewExpression') return true;
+  // `new Service(...)` always gives something back, whatever the constructor did with its options
   if (n.type !== 'CallExpression') return false;
-  // `Promise.resolve(x)` cannot fail to give something back: it asks nothing about `x`
   const callee = child(n, 'callee');
   const c = callee ? unwrap(callee) : undefined;
+  // a conversion always gives something back too: `Number(x)` is `NaN` rather than missing
+  if (c?.type === 'Identifier' && CONVERSIONS.has(str(c, 'name') ?? '')) return false;
+  // `Promise.resolve(x)`, also written `Promise['resolve'](x)`, asks nothing about `x`
   const object = c?.type === 'MemberExpression' ? child(c, 'object') : undefined;
   const property = c?.type === 'MemberExpression' ? child(c, 'property') : undefined;
-  return !(
-    object &&
-    str(unwrap(object), 'name') === 'Promise' &&
-    property &&
-    str(property, 'name') === 'resolve'
-  );
+  const method = property ? (str(property, 'name') ?? staticString(property)) : undefined;
+  return !(object && str(unwrap(object), 'name') === 'Promise' && method === 'resolve');
 }
+
+/** Calls that turn a value into another and never give back nothing. */
+const CONVERSIONS = new Set([
+  'Number',
+  'String',
+  'Boolean',
+  'BigInt',
+  'Symbol',
+  'Object',
+  'Array',
+  'parseInt',
+  'parseFloat',
+]);
 
 /** The test's own title: the id after its `describe` names, if it has any, without a ` #2`. */
 const titleOf = (id: string): string => {
@@ -161,7 +183,7 @@ export const weakMatcher: OracleRule = {
         for (const test of ctx.facts()) {
           if (isDisabled(test.modifier)) continue;
           const title = titleOf(test.id);
-          if (SMOKE_TITLE.test(title) || EXISTENCE_TITLE.test(title)) continue;
+          if (SMOKE_TITLE.test(title) || isExistenceTitle(title)) continue;
           // One real check is enough: the existence checks are guards for it.
           const checksAValue = test.assertions.some(
             (a) =>

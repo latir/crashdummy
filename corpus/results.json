@@ -351,17 +351,17 @@
       "decoyRate": 0
     },
     "oracle/weak-matcher": {
-      "findings": 15,
-      "decided": 15,
+      "findings": 16,
+      "decided": 16,
       "truePositives": 7,
       "disputed": 0,
-      "decoys": 65,
-      "decoysDecided": 64,
+      "decoys": 64,
+      "decoysDecided": 63,
       "decoyProblems": 0,
-      "precision": 0.4666666666666667,
+      "precision": 0.4375,
       "precisionInterval": {
-        "low": 0.24809225259746442,
-        "high": 0.6988336984894921
+        "low": 0.2309836333518552,
+        "high": 0.6682180439322347
       },
       "decoyRate": 0
     },
@@ -415,9 +415,9 @@
       "precision": 0.25
     },
     "oracle/weak-matcher": {
-      "labelled": 22,
+      "labelled": 23,
       "truePositives": 11,
-      "precision": 0.5
+      "precision": 0.4782608695652174
     },
     "oracle/interaction-only": {
       "labelled": 0,
