@@ -131,6 +131,8 @@ export function gather({ core, poolDir, exclude = new Set(), seed = SEED }) {
     const flagged = new Set();
     for (const f of fs) {
       for (const testId of findingTests(f)) {
+        // a test with two findings for one rule is one item
+        if (flagged.has(`${f.ruleId}|${testId}`)) continue;
         flagged.add(`${f.ruleId}|${testId}`);
         findings.push({
           rule: f.ruleId,
