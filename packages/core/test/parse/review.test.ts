@@ -857,6 +857,46 @@ describe('third review', () => {
       expect(shape(s)).toEqual({ named: ['toBe:4'] });
     });
 
+    test('a wrapper declared below its calls still reads the bodies', () => {
+      const s = sum(`wrapped('adds', () => { expect(add(1, 2)).toBe(3); });
+        function wrapped(name, fn) { return test(name, fn); }`);
+      expect(shape(s)).toEqual({ adds: ['toBe:4'] });
+    });
+
+    test('declarations that all run each register a test', () => {
+      const s = sum(`function twice(name, fn) { test(name, fn); test.only(name, fn); }
+        twice('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', undefined],
+        ['adds #2', 'only'],
+      ]);
+    });
+
+    test('a named body is the function the name holds at the call', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        let body = () => {};
+        wrapped('x', body);
+        body = () => { expect(1).toBe(1); };`);
+      expect(shape(s)).toEqual({ x: [] });
+    });
+
+    test('a named body passed to a wrapper gets the test context', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function body({ expect }) { expect(1).toBe(1); }
+        wrapped('named', body);`);
+      expect(shape(s)).toEqual({ named: ['toBe:4'] });
+    });
+
+    test('test.skip() inside a body passed to a wrapper skips that test', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        wrapped('adds', () => { test.skip(); expect(1).toBe(1); });
+        wrapped('subtracts', () => { if (slow) test.skip(); expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', 'skip'],
+        ['subtracts', undefined],
+      ]);
+    });
+
     test('describe(name, namedFunction) puts its tests under that name', () => {
       const s = sum(`function register() { test('a', () => { expect(1).toBe(1); }); }
         describe('s', register);`);
