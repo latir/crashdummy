@@ -8,7 +8,7 @@ crashdummy-docs: ~150 always-loaded tokens, score 100/100 (2 agent-facing files 
   score          100/100
 
 Always loaded
-  ~81 tokens  321 B  .cursor/rules/testing.mdc (provisional)
+  ~81 tokens  321 B  .cursor/rules/testing.mdc
   ~69 tokens  276 B  CLAUDE.md
 
 Findings
