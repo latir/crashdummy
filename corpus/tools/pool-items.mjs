@@ -203,6 +203,9 @@ export function describeItem(core, poolDir, item) {
   };
 }
 
+/** The batches already drawn: an item without a `batch` is from the first. */
+export const usedBatches = (items) => new Set(items.map((i) => i.batch ?? 1));
+
 /** What the measurement needs: the item without any source. */
 export const metaOf = (item, described) => ({
   id: item.id,
@@ -257,7 +260,17 @@ async function main(argv) {
     return 2;
   }
   const itemsFile = join(root, 'corpus/pool-items.json');
-  const earlier = batch > 1 ? JSON.parse(readFileSync(itemsFile, 'utf8')) : undefined;
+  const existing = existsSync(itemsFile) ? JSON.parse(readFileSync(itemsFile, 'utf8')) : undefined;
+  // a batch that is already drawn has labels: drawing it again would throw them away
+  const drawn = usedBatches(existing?.items ?? []);
+  if (drawn.has(batch)) {
+    const next = Math.max(...drawn) + 1;
+    console.error(
+      `batch ${batch} is already drawn and labelled; draw a new one with --add ${next}`,
+    );
+    return 2;
+  }
+  const earlier = batch > 1 ? existing : undefined;
   const seed = batch > 1 ? `crashdummy-pool-${batch}` : SEED;
   const core = await import(pathToFileURL(join(root, 'packages/core/dist/index.js')).href);
   const poolDir = join(root, 'corpus/.pool');
@@ -307,7 +320,7 @@ async function main(argv) {
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, 'data.json'), `${JSON.stringify({ seed, items: full })}\n`);
   const doc = earlier
-    ? { ...earlier, items: [...earlier.items.filter((i) => i.batch !== batch), ...meta] }
+    ? { ...earlier, items: [...earlier.items, ...meta] }
     : { seed: SEED, items: meta };
   writeFileSync(itemsFile, `${JSON.stringify(doc, null, 1)}\n`);
   const repos = new Map(items.map((i) => [`${i.cand.repo}@${i.cand.sha}`, i.cand]));
