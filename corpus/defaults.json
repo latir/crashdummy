@@ -5,7 +5,7 @@
   },
   "oracle/weak-matcher": {
     "default": "off",
-    "reason": "precision 28% is below 90%"
+    "reason": "precision 50% is below 90%"
   },
   "oracle/interaction-only": {
     "default": "off",

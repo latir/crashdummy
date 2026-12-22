@@ -6,10 +6,14 @@ import type { OracleRule } from './types.js';
  * "without error", "gracefully", "is safe", "is a no-op". Such a test is a smoke test on purpose,
  * and failing it means the call threw, so it is not a test that checks nothing.
  */
-const SMOKE_TITLE =
+export const SMOKE_TITLE =
   /\b(does|do|should|must|will)?\s*(not|never|n't)\s+(throw|crash|error|blow up|fail|reject)|\bdoesn't\s+(throw|crash|error|fail)|\bwithout\s+(throwing|crashing|errors?|failing|rejecting)|\bgraceful(ly)?\b|\b(is|are)\s+safe\b|\b(is|are)\s+(a\s+)?no-?ops?\b/i;
 
-const titleOf = (id: string): string => id.slice(id.lastIndexOf(' > ') + 3);
+/** The test's own title: the id after its `describe` names, if it has any. */
+const titleOf = (id: string): string => {
+  const i = id.lastIndexOf(' > ');
+  return i < 0 ? id : id.slice(i + 3);
+};
 
 /**
  * A test that runs code but checks nothing passes whatever the code does. Assertions inside local

@@ -428,7 +428,7 @@
    "testId": "DfmView renders a run_dfm result (§6.4) > has a recorded run to assert against",
    "title": "has a recorded run to assert against",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pabe2de334",
@@ -584,7 +584,7 @@
    "testId": "canonical onchain-action contract specifications > keeps local document, stylesheet, and renderer links resolvable",
    "title": "keeps local document, stylesheet, and renderer links resolvable",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p0ed69ad62",
@@ -1026,7 +1026,7 @@
    "testId": "ArcRotateCameraMovement > always-on movement > movement is defined on construction without any opt-in",
    "title": "movement is defined on construction without any opt-in",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pc285932d1",
@@ -1052,7 +1052,7 @@
    "testId": "SettingsDefaultsManager > getAllDefaults > should include all expected keys",
    "title": "should include all expected keys",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p888f3acc6",
@@ -1091,7 +1091,7 @@
    "testId": "bare string sources still work (backward compatibility)",
    "title": "bare string sources still work (backward compatibility)",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd34d1a12f",
@@ -1156,7 +1156,7 @@
    "testId": "host language sources cannot hide a wait behind a non-comment slash",
    "title": "host language sources cannot hide a wait behind a non-comment slash",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd47c7b9b0",
@@ -1312,7 +1312,7 @@
    "testId": "paRefusal — only a PA is refused, and only for authority verbs > refuses obligation, testimony and grant verbs",
    "title": "refuses obligation, testimony and grant verbs",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p5dadf91ed",
@@ -1364,7 +1364,7 @@
    "testId": "SavedSqlService - Scheduler authorization (PROD-7098) > createScheduler > editor can create scheduler on SQL chart (PROD-7098 fix)",
    "title": "editor can create scheduler on SQL chart (PROD-7098 fix)",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p107626c9c",
@@ -1429,7 +1429,7 @@
    "testId": "CompartilhadosTab ((tabs)/compartilhados.tsx) > renderiza sem lançar erro",
    "title": "renderiza sem lançar erro",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pa7eb16a36",
@@ -1520,7 +1520,7 @@
    "testId": "paRefusal — only a PA is refused, and only for authority verbs > refuses the lineage and seat-control verbs the bin owns",
    "title": "refuses the lineage and seat-control verbs the bin owns",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4908b02f7",
@@ -1585,7 +1585,7 @@
    "testId": "useSessionRefresh > should mount without errors",
    "title": "should mount without errors",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pcb373a13b",
@@ -2508,7 +2508,7 @@
    "testId": "FreeCamera/FlyCamera input map wiring > default inputMap > exposes keyboard translate/rotate and touch rotate/translate entries",
    "title": "exposes keyboard translate/rotate and touch rotate/translate entries",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p815f7d8b4",
@@ -2534,7 +2534,7 @@
    "testId": "SavedSqlService - Scheduler authorization (PROD-7098) > createScheduler > admin can create scheduler on SQL chart",
    "title": "admin can create scheduler on SQL chart",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p6b442cdfc",
@@ -2625,7 +2625,7 @@
    "testId": "skillVisibleIn > a restricted skill matches by channel id",
    "title": "a restricted skill matches by channel id",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4311edd71",
@@ -2651,7 +2651,7 @@
    "testId": "every supported agent carries a brand Icon",
    "title": "every supported agent carries a brand Icon",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd629e8704",
@@ -2742,7 +2742,7 @@
    "testId": "updateQuery can add a middleware pipeline to an existing query",
    "title": "updateQuery can add a middleware pipeline to an existing query",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4ad6cc363",
@@ -2807,7 +2807,7 @@
    "testId": "Reveal Env In Manager View Command Tests > Focuses env-managers view and reveals environment when given a ProjectEnvironment",
    "title": "Focuses env-managers view and reveals environment when given a ProjectEnvironment",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pcf7278011",
