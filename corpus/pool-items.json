@@ -428,7 +428,7 @@
    "testId": "DfmView renders a run_dfm result (§6.4) > has a recorded run to assert against",
    "title": "has a recorded run to assert against",
    "side": "after",
-   "fired": false
+   "fired": true
   },
   {
    "id": "pabe2de334",
