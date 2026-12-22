@@ -11,6 +11,11 @@ export interface AssertionFact {
   loc: { line: number; col: number };
   /** Matcher or assert method name, as in `MatcherUse.name`. */
   matcher: string;
+  /**
+   * The same after the lattice's aliases: `toBe` for chai's `to.equal`, `toBeTruthy` for
+   * `to.be.ok`. What rules compare against, so equivalent assertions get equivalent findings.
+   */
+  canonical: string;
   strength: 1 | 2 | 3 | 4;
   negated: boolean;
   /** The value being checked, if the assertion has one. */
@@ -26,6 +31,12 @@ export interface AssertionFact {
   custom: boolean;
   /** `expectTypeOf(...)`: checks a type, not a runtime value. */
   typeLevel: boolean;
+  /**
+   * Settles later, so a failure only counts when the test awaits or returns it: chai-as-promised
+   * (`.to.eventually.equal(3)`, `.to.be.rejected`), hardhat (`.to.be.revertedWith(...)`), and the
+   * browser waits (`page.waitForURL(...)`). Jest's `.resolves` / `.rejects` are read from the code.
+   */
+  settlesLater: boolean;
 }
 
 /** One test, with the detail rules need. Same order as `TestSummary.tests`. */

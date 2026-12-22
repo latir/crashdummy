@@ -70,13 +70,13 @@ export const isExistenceTitle = (title: string): boolean => {
  * is not: the test made it and never looked at it.
  */
 function isLookupResult(a: {
-  matcher: string;
+  canonical: string;
   negated: boolean;
   subject: AstNode | undefined;
 }): boolean {
   const existence =
-    (a.matcher === 'toBeDefined' && !a.negated) ||
-    (a.negated && (a.matcher === 'toBeNull' || a.matcher === 'toBeUndefined'));
+    (a.canonical === 'toBeDefined' && !a.negated) ||
+    (a.negated && (a.canonical === 'toBeNull' || a.canonical === 'toBeUndefined'));
   if (!existence || !a.subject) return false;
 
   let n = unwrap(a.subject);
@@ -190,7 +190,7 @@ export const weakMatcher: OracleRule = {
               a.strength > 1 ||
               a.custom ||
               (a.strength === 1 && isPresenceQuery(a.subject)) ||
-              (TRUTHY.has(a.matcher) && !a.negated && isBooleanValued(a.subject)) ||
+              (TRUTHY.has(a.canonical) && !a.negated && isBooleanValued(a.subject)) ||
               isLookupResult(a),
           );
           if (checksAValue) continue;

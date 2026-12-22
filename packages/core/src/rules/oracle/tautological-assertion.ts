@@ -77,10 +77,12 @@ export const tautologicalAssertion: OracleRule = {
             // its arguments look like, so only assertions with known meaning are judged.
             if (seen.has(a.node) || a.custom || a.typeLevel || !a.known) continue;
             const args = children(a.node, 'arguments');
-            const isAssert = a.matcher.startsWith('assert.');
+            const isAssert = a.canonical.startsWith('assert.');
             const subject = isAssert ? args[0] : a.subject;
             const expected = isAssert ? args[1] : args[0];
-            const compares = isAssert ? ASSERT_COMPARES.has(a.matcher) : COMPARES.has(a.matcher);
+            const compares = isAssert
+              ? ASSERT_COMPARES.has(a.canonical)
+              : COMPARES.has(a.canonical);
 
             // Every value the assertion looks at is written in the test: nothing from the code
             // under test is involved. `expect(200).toBe(getStatus())` still checks `getStatus()`.

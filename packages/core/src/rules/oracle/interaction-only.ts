@@ -121,10 +121,10 @@ export const interactionOnly: OracleRule = {
         const findings = [];
         for (const test of ctx.facts()) {
           if (isDisabled(test.modifier) || test.assertions.length === 0) continue;
-          if (!test.assertions.every((a) => INTERACTION.test(a.matcher))) continue;
+          if (!test.assertions.every((a) => INTERACTION.test(a.canonical))) continue;
           // `not.toHaveBeenCalled()` says nothing was sent: the absence is the behaviour. Counts
           // and arguments are different: `not.toHaveBeenCalledTimes(2)` passes when calls happened.
-          if (test.assertions.some((a) => a.negated && NO_CALL.test(a.matcher))) continue;
+          if (test.assertions.some((a) => a.negated && NO_CALL.test(a.canonical))) continue;
           if (!test.body || !capturesResult(test.body, mocks, test.body)) continue;
           findings.push(
             oracleFinding(interactionOnly, ctx.file, {

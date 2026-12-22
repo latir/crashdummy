@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 13;
+export const SUMMARY_VERSION = 14;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -290,6 +290,103 @@ export const CHAI_PROPERTY_ASSERTIONS = new Set([
   'rejected',
   'fulfilled',
   'reverted',
+]);
+/**
+ * Chai's call matchers. Without chai's words or chai's own `expect`, only these names mark an
+ * assertion as chai's, so Jest's aliases (`lastCalledWith`) and custom matchers keep their names.
+ */
+const CHAI_MATCHERS = new Set([
+  'equal',
+  'equals',
+  'eq',
+  'eql',
+  'eqls',
+  'include',
+  'includes',
+  'contain',
+  'contains',
+  'lengthOf',
+  'length',
+  'match',
+  'matches',
+  'string',
+  'property',
+  'ownProperty',
+  'haveOwnProperty',
+  'ownPropertyDescriptor',
+  'keys',
+  'key',
+  'instanceOf',
+  'instanceof',
+  'a',
+  'an',
+  'above',
+  'gt',
+  'greaterThan',
+  'least',
+  'gte',
+  'greaterThanOrEqual',
+  'below',
+  'lt',
+  'lessThan',
+  'most',
+  'lte',
+  'lessThanOrEqual',
+  'within',
+  'closeTo',
+  'approximately',
+  'throw',
+  'throws',
+  'Throw',
+  'satisfy',
+  'satisfies',
+  'members',
+  'oneOf',
+  'respondTo',
+  'respondsTo',
+  'change',
+  'changes',
+  'increase',
+  'increases',
+  'decrease',
+  'decreases',
+  'by',
+  'rejectedWith',
+  'revertedWith',
+  'revertedWithCustomError',
+  'revertedWithPanic',
+  'emit',
+  'calledWith',
+  'calledWithExactly',
+  'calledWithMatch',
+  'calledOnceWith',
+  'calledOnceWithExactly',
+  'neverCalledWith',
+  'callCount',
+  'returned',
+  'thrown',
+  'calledOn',
+  'calledBefore',
+  'calledAfter',
+  'changeTokenBalance',
+  'changeTokenBalances',
+  'changeEtherBalance',
+  'changeEtherBalances',
+]);
+/** Chai assertions that settle later and must be awaited or returned for a failure to count. */
+export const ASYNC_ASSERTIONS = new Set([
+  'chai.rejected',
+  'chai.fulfilled',
+  'chai.rejectedWith',
+  'chai.reverted',
+  'chai.revertedWith',
+  'chai.revertedWithCustomError',
+  'chai.revertedWithPanic',
+  'chai.emit',
+  'chai.changeTokenBalance',
+  'chai.changeTokenBalances',
+  'chai.changeEtherBalance',
+  'chai.changeEtherBalances',
 ]);
 /** Chai names a matcher `chai.<name>` (`chai.deep.equal` under `deep`); the lattice places them. */
 const isJestStyle = (name: string): boolean => /^to[A-Z]/.test(name);
@@ -551,8 +648,21 @@ class AssertionFinder {
     if (c.type === 'MemberExpression') {
       const chain = this.expectChain(c, args);
       if (chain) return chain;
-      const wait = this.targetedWait(c, args);
+      // a method written in this file is followed instead, whatever it is called
+      const written = memberPath(c);
+      const wait =
+        written && this.localState(written) !== 'none' ? undefined : this.targetedWait(c, args);
       if (wait) return wait;
+      // the CDK's template assertions, on any receiver: `Template.fromStack(stack).hasResource(...)`,
+      // `this.template.resourceCountIs(...)`
+      const method = c['computed'] === true ? undefined : str(child(c, 'property') ?? c, 'name');
+      if (
+        method &&
+        CDK_TEMPLATE_ASSERTIONS.has(method) &&
+        CDK_ASSERTION_MODULES.some((m) => this.imports(m))
+      ) {
+        return { ref: { name: `cdk.${method}` }, subject: undefined, custom: true };
+      }
       // supertest: `request(app).post('/x').send(body).expect(400)`
       if (isSupertestExpect(c, args)) {
         return { ref: { name: 'supertest.expect' }, subject: undefined, custom: true };
@@ -573,14 +683,6 @@ class AssertionFinder {
       this.isContextObject(path[0] ?? '')
     ) {
       return { ref: { name: path.join('.') }, subject: args[0], custom: true };
-    }
-    // the AWS CDK's template assertions: `template.hasResourceProperties('AWS::S3::Bucket', {...})`
-    if (
-      path.length === 2 &&
-      CDK_TEMPLATE_ASSERTIONS.has(path[1] ?? '') &&
-      CDK_ASSERTION_MODULES.some((m) => this.imports(m))
-    ) {
-      return { ref: { name: `cdk.${path[1]}` }, subject: undefined, custom: true };
     }
     // sinon's own assertions: `sinon.assert.calledOnce(stub)`
     if (path.length === 3 && path[0] === 'sinon' && path[1] === 'assert') {
@@ -694,6 +796,10 @@ class AssertionFinder {
         } else if (CHAI_WORDS.has(name) && !isJestStyle(matcher)) {
           chai = true;
           if (name === 'deep') deep = true;
+        } else if (CHAI_PROPERTY_ASSERTIONS.has(name) && !isJestStyle(matcher)) {
+          // `expect(x).to.be.true.and.not.false`: an assertion earlier in the chain, recorded on
+          // its own, that the chain goes on past
+          chai = true;
         } else if (name === 'eventually' && !isJestStyle(matcher)) {
           // chai-as-promised: the assertion is on what the promise resolves to
           chai = true;
@@ -738,10 +844,16 @@ class AssertionFinder {
     // selectors only mean something on `expectTypeOf`: `expect(x).returns.toBe(1)` is not one
     if (selectors && !typeLevel) return undefined;
 
-    // a chai matcher on `expect(...)`: `expect(x).equal(1)` is chai too, words or not
     if (chai && typeLevel) return undefined;
-    const name =
-      !typeLevel && !isJestStyle(matcher) ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
+    // chai's when its words led here, its `expect` was imported, or the matcher is one of its
+    // own; anything else (Jest's `lastCalledWith`, a custom matcher) keeps its name
+    const head = expectCallee ? memberPath(expectCallee)?.[0] : undefined;
+    const chaiExpect = head !== undefined && this.lookup(head)?.importFrom === 'chai';
+    const isChai =
+      !typeLevel &&
+      !isJestStyle(matcher) &&
+      (chai || chaiExpect || CHAI_MATCHERS.has(matcher) || CHAI_PROPERTY_ASSERTIONS.has(matcher));
+    const name = isChai ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
     const subject = children(obj, 'arguments')[0];
     return {
       ref: {
@@ -2027,6 +2139,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const imported = child(s, 'imported');
       const importedName = imported ? (str(imported, 'name') ?? staticString(imported)) : undefined;
 
+      // chai's `expect`, under another name (`expect as check`) or through the namespace
+      // (`chai.expect(...)`), is `expect`; the file's framework is still whatever runs it
+      if (spec === 'chai') {
+        if (s.type === 'ImportSpecifier' && importedName === 'expect') {
+          binding.framework = { kind: 'named', imported: 'expect' };
+        } else if (s.type !== 'ImportSpecifier') binding.framework = { kind: 'namespace' };
+      }
       if (framework) {
         if (s.type === 'ImportNamespaceSpecifier') binding.framework = { kind: 'namespace' };
         else if (s.type === 'ImportDefaultSpecifier') {
@@ -2063,8 +2182,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     // a chai assertion that is a property and not a call: `expect(x).to.be.true;`
     MemberExpression(node, ctx) {
       const parent = ctx.ancestors[ctx.ancestors.length - 1];
-      if (parent?.type === 'MemberExpression' && child(parent, 'object') === node) return;
+      // the callee of a call is that call's matcher chain, not an assertion of its own; a member
+      // the chain goes on past is one only when it goes on with chai's words
+      // (`expect(x).to.be.true.and.not.false`)
       if (parent?.type === 'CallExpression' && child(parent, 'callee') === node) return;
+      if (parent?.type === 'MemberExpression' && child(parent, 'object') === node) {
+        const next = str(child(parent, 'property') ?? parent, 'name') ?? '';
+        if (!CHAI_WORDS.has(next) && next !== 'not') return;
+      }
       const found = finder.findProperty(node);
       if (found) recordAssertion(node, found, ctx);
     },
@@ -2334,20 +2459,26 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             continue;
           }
           const use = toUse(entry);
+          const resolved = lattice.resolveMatcher(entry.ref);
           out.uses.push(use);
           out.facts.push({
             node: entry.node,
             loc: entry.loc,
             matcher: use.name,
+            canonical: resolved.canonical,
             strength: use.strength,
             negated: use.negated,
             subject: entry.subject,
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
             viaHelper: !follow,
-            known: lattice.resolveMatcher(entry.ref).known,
+            known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
+            settlesLater:
+              ASYNC_ASSERTIONS.has(use.name) ||
+              use.name.startsWith('wait.') ||
+              (use.name.startsWith('chai.') && entry.ref.modifiers?.includes('resolves') === true),
           });
         } else if ('timeout' in entry) out.timeout = entry.timeout;
         else if (follow) {

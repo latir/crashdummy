@@ -159,10 +159,16 @@ export const swallowedAsync: OracleRule = {
   create(ctx) {
     // Remembered during the walk: where each interesting call sits.
     const resolves = new Map<AstNode, readonly AstNode[]>();
+    /** Where every call and member sits, for assertions that settle later by their name. */
+    const placed = new Map<AstNode, readonly AstNode[]>();
     const chains: { node: AstNode; callbacks: AstNode[]; ancestors: readonly AstNode[] }[] = [];
     return {
       visitor: {
+        MemberExpression(node, walkCtx) {
+          placed.set(node, walkCtx.ancestors.slice(-8));
+        },
         CallExpression(node, walkCtx) {
+          placed.set(node, walkCtx.ancestors.slice(-8));
           const props = calleeProperties(node);
           if (props.includes('resolves') || props.includes('rejects')) {
             resolves.set(node, walkCtx.ancestors.slice(-8));
@@ -204,7 +210,8 @@ export const swallowedAsync: OracleRule = {
           for (const a of test.assertions) {
             // `expectTypeOf(...).resolves` is part of a type, not a promise the test must await
             if (seen.has(a.node) || a.typeLevel) continue;
-            const ancestors = resolves.get(a.node);
+            const ancestors =
+              resolves.get(a.node) ?? (a.settlesLater ? placed.get(a.node) : undefined);
             if (ancestors && !isHandled(ancestors, a.node)) {
               seen.add(a.node);
               findings.push(
@@ -212,7 +219,9 @@ export const swallowedAsync: OracleRule = {
                   test: test.id,
                   loc: a.loc,
                   message: `${a.matcher} in '${test.id}' is not awaited, so a failure is lost`,
-                  hint: 'Put `await` (or `return`) in front of `expect(...).resolves` / `.rejects`.',
+                  hint: a.settlesLater
+                    ? 'Put `await` (or `return`) in front of it, so the test waits for it to settle.'
+                    : 'Put `await` (or `return`) in front of `expect(...).resolves` / `.rejects`.',
                 }),
               );
               continue;
