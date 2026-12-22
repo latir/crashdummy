@@ -366,7 +366,7 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         message,
         ref: o.name,
         deadTokens: lineDeadTokens(ctx, o.file, o.line),
-        deadLines: [o.line, o.line],
+        deadLines: [[o.line, o.line]],
       });
     }
     return findings;

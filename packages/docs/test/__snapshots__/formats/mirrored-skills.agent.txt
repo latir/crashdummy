@@ -1,0 +1,6 @@
+crashdummy-docs (token counts are estimates): ~120 always-loaded tokens, score 100/100; ~0 conditional, ~888 on demand, ~0 dead; 7 files, 9 findings.
+.agents/skills/release/SKILL.md repeats .claude/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.
+The "Commits" section in .claude/skills/commits/SKILL.md:6 repeats .cursor/skills/commits/SKILL.md:6; keep one copy and reference it from the other file.
+The "Fixtures" section in .claude/skills/review/SKILL.md:8 repeats .claude/skills/testing/SKILL.md:8; keep one copy and reference it from the other file.
+The "Running" section in .claude/skills/review/SKILL.md:13 repeats .claude/skills/testing/SKILL.md:13; keep one copy and reference it from the other file.
+.cursor/skills/release/SKILL.md repeats .agents/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.

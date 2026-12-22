@@ -1,0 +1,21 @@
+---
+name: testing
+description: Write and run Vitest tests for a change before you open a pull request.
+---
+
+# Testing
+
+## Fixtures
+
+Every rule gets fixture files under `valid/` and `invalid/`, marked with `// expect:` comments.
+Fixture files carry the `.fixture` suffix so editors and agents never load them as instructions.
+
+## Running
+
+Run `pnpm vitest run` with the file you changed first, then the whole suite before you push.
+A flaky test is a bug: quarantine it with an issue link, never retry it until green.
+
+## Coverage
+
+Coverage is reported per package; a drop below the threshold in `vitest.config.ts` fails CI.
+Do not raise timeouts or add `.skip` to make a slow suite pass.

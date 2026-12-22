@@ -6,6 +6,7 @@ import type { CheckContext } from '../src/checks/context.js';
 import { COMMON_WORDS } from '../src/checks/common-words.js';
 import {
   MIN_SECTION_WORDS,
+  POSTING_CAP,
   RULE,
   SECTION_THRESHOLD,
   compareSections,
@@ -15,6 +16,7 @@ import {
   sectionsOf,
   sentenceScore,
   vocabulary,
+  wholeCopies,
   type Vocabulary,
 } from '../src/checks/duplicate.js';
 import { createChecks } from '../src/checks/index.js';
@@ -86,10 +88,21 @@ Write a failing test before the fix. Run the full suite before committing.
 Do not skip tests to make the build green: fix the underlying cause.
 Keep each test small and name it after the behaviour it checks.
 `;
+const STYLE = `## Style
+
+Prefer named exports over default exports, and keep modules under three hundred lines.
+Use kebab-case file names; components live beside their stories and tests.
+`;
 const RELEASE = `## Releases
 
 Bump the version in package.json, update the changelog and tag the commit.
 Publishing needs the owner's approval; never publish from a feature branch.
+`;
+// Four of its seven sentences have one content word: they match nothing, not even themselves,
+// so two copies of it are never a found pair.
+const TERSE = `## Checklist
+
+Rebase feature branches onto main before requesting review from maintainers. Squash fixup commits before merging upstream. Lint. Typecheck. Changeset. Docs.
 `;
 
 describe('fixtures', () => {
@@ -444,6 +457,243 @@ describe('duplicate/section check', () => {
     ]);
   });
 
+  test('whole copies: one finding per file, at its first compared section, even with different frontmatter', () => {
+    const findings = duplicateSection(
+      context({
+        '.agents/skills/x/SKILL.md': ['on-demand', `---\nname: x\n---\n\n${TESTING_A}\n${RELEASE}`],
+        '.claude/skills/x/SKILL.md': [
+          'on-demand',
+          `---\nname: x\nallowed-tools: Bash\n---\n\n${TESTING_B}\n${RELEASE}`,
+        ],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.line, f.endLine, f.related, f.message])).toEqual([
+      [
+        '.agents/skills/x/SKILL.md',
+        5,
+        14,
+        { file: '.claude/skills/x/SKILL.md', line: 6 },
+        'This file repeats .claude/skills/x/SKILL.md, section for section (2 sections).',
+      ],
+      [
+        '.claude/skills/x/SKILL.md',
+        6,
+        15,
+        { file: '.agents/skills/x/SKILL.md', line: 5 },
+        'This file repeats .agents/skills/x/SKILL.md, section for section (2 sections).',
+      ],
+    ]);
+  });
+
+  test('identical text that scores below the threshold still makes a whole copy', () => {
+    const terse = TERSE;
+    expect(sectionSimilarity(sentences(terse), sentences(terse))).toBeLessThan(SECTION_THRESHOLD);
+    const findings = duplicateSection(
+      context({
+        '.claude/skills/x/SKILL.md': ['on-demand', TESTING_A + RELEASE + terse],
+        '.cursor/skills/x/SKILL.md': ['on-demand', TESTING_A + RELEASE + terse],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.message])).toEqual([
+      [
+        '.claude/skills/x/SKILL.md',
+        'This file repeats .cursor/skills/x/SKILL.md, section for section (3 sections).',
+      ],
+      [
+        '.cursor/skills/x/SKILL.md',
+        'This file repeats .claude/skills/x/SKILL.md, section for section (3 sections).',
+      ],
+    ]);
+  });
+
+  test('a whole copy whose first section has no found pair starts there: one agent line per pair', async () => {
+    // Copilot round 1 on PR #52: the finding started at the first section with a found pair, so
+    // it no longer matched the other side's related line and the agent format said it twice.
+    const files = {
+      '.claude/skills/x/SKILL.md': TERSE + TESTING_A + RELEASE,
+      '.cursor/skills/x/SKILL.md': TERSE + TESTING_B + RELEASE,
+    };
+    const findings = duplicateSection(
+      context({
+        '.claude/skills/x/SKILL.md': ['on-demand', files['.claude/skills/x/SKILL.md']],
+        '.cursor/skills/x/SKILL.md': ['on-demand', files['.cursor/skills/x/SKILL.md']],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.line, f.related])).toEqual([
+      ['.claude/skills/x/SKILL.md', 1, { file: '.cursor/skills/x/SKILL.md', line: 1 }],
+      ['.cursor/skills/x/SKILL.md', 1, { file: '.claude/skills/x/SKILL.md', line: 1 }],
+    ]);
+    let out = '';
+    await run(['--format', 'agent'], {
+      cwd: tree(files),
+      stdout: (t) => (out += t),
+      stderr: () => {},
+    });
+    expect(out.split('\n').filter((l) => l.includes('section for section'))).toHaveLength(1);
+  });
+
+  test('a pair the candidate index missed is compared in full for the whole-file decision', () => {
+    const ctx = context({
+      'a.md': ['always', TESTING_A + RELEASE],
+      'b.md': ['always', TESTING_B + RELEASE],
+    });
+    const sections = sectionsOf(ctx);
+    const pairs = duplicatePairs(sections);
+    expect(pairs).toEqual([
+      [0, 2],
+      [1, 3],
+    ]);
+    // Only the Testing pair found (as if Releases were all too-common words to index).
+    const copies = new Map([
+      [0, [2]],
+      [2, [0]],
+    ]);
+    expect(wholeCopies(sections, copies)).toEqual(
+      new Map([
+        [0, [1]],
+        [1, [0]],
+      ]),
+    );
+    // A file whose other section matches nothing in the other file is not a whole copy.
+    const partial = sectionsOf(
+      context({ 'a.md': ['always', TESTING_A + RELEASE], 'b.md': ['always', TESTING_B + STYLE] }),
+    );
+    expect(wholeCopies(partial, copies)).toEqual(new Map());
+  });
+
+  test('three whole copies: three findings, each related to the first other copy by path', () => {
+    const findings = duplicateSection(
+      context({
+        'b.md': ['always', TESTING_B + RELEASE],
+        'a.md': ['always', TESTING_A + RELEASE],
+        'c.md': ['always', TESTING_A + RELEASE],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.related!.file])).toEqual([
+      ['a.md', 'b.md'],
+      ['b.md', 'a.md'],
+      ['c.md', 'a.md'],
+    ]);
+  });
+
+  test('a file that holds a subset of another is a partial overlap: per-section findings on both', () => {
+    const findings = duplicateSection(
+      context({
+        'AGENTS.md': ['always', TESTING_A + RELEASE + STYLE],
+        'CLAUDE.md': ['always', TESTING_B + RELEASE],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.line, f.message])).toEqual([
+      ['AGENTS.md', 1, 'The "Testing" section repeats CLAUDE.md:1.'],
+      ['AGENTS.md', 6, 'The "Releases" section repeats CLAUDE.md:6.'],
+      ['CLAUDE.md', 1, 'The "Testing" section repeats AGENTS.md:1.'],
+      ['CLAUDE.md', 6, 'The "Releases" section repeats AGENTS.md:6.'],
+    ]);
+  });
+
+  test('a file whose sections repeat two different files is not a whole copy of either', () => {
+    const findings = duplicateSection(
+      context({
+        'a.md': ['always', TESTING_A],
+        'b.md': ['always', RELEASE],
+        'c.md': ['always', TESTING_B + RELEASE],
+      }),
+    );
+    expect(findings.map((f) => [f.file, f.line])).toEqual([
+      ['a.md', 1],
+      ['b.md', 1],
+      ['c.md', 1],
+      ['c.md', 6],
+    ]);
+  });
+
+  test('a single-section file copied keeps its one per-section finding, with its heading', () => {
+    const findings = duplicateSection(
+      context({ 'AGENTS.md': ['always', TESTING_A], 'CLAUDE.md': ['always', TESTING_B] }),
+    );
+    expect(findings.map((f) => f.message)).toEqual([
+      'The "Testing" section repeats CLAUDE.md:1.',
+      'The "Testing" section repeats AGENTS.md:1.',
+    ]);
+  });
+
+  test('a whole copy that one tool loads twice: same dead total as per-section findings (spec §8)', async () => {
+    const text = `# Notes\n\n${TESTING_B}\n${RELEASE}\n## Style\n\nShort.\n`;
+    const whole = await report(
+      tree({ '.claude/CLAUDE.md': TESTING_A + RELEASE, 'CLAUDE.md': text }),
+    );
+    // The same sections, but the earlier file has a section of its own: per-section findings.
+    const partial = await report(
+      tree({ '.claude/CLAUDE.md': TESTING_A + RELEASE + STYLE, 'CLAUDE.md': text }),
+    );
+    expect(whole.findings).toHaveLength(2);
+    expect(partial.findings).toHaveLength(4);
+    const dead = (r: DocsReport) =>
+      r.findings.filter((f) => f.file === 'CLAUDE.md').reduce((n, f) => n + f.deadTokens!, 0);
+    expect(dead(whole)).toBe(dead(partial));
+    expect(dead(whole)).toBeGreaterThan(0);
+    // Same dead lines; the scores differ only because the partial tree has more text.
+    expect(whole.totals.deadTokens).toBe(partial.totals.deadTokens);
+    expect(whole.score).toBeLessThan(100);
+  });
+
+  /** The agent format's finding lines for a tree. */
+  async function agentLines(dir: string): Promise<string[]> {
+    let out = '';
+    await run(['--format', 'agent'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    return out.trimEnd().split('\n').slice(1);
+  }
+
+  // Copilot round 2 on PR #52: a whole copy with some dead tokens was advised for deletion, even
+  // when only some of its sections were dead.
+  test('a whole copy with only some sections dead: never advise deleting the file', async () => {
+    const dir = tree({
+      'AGENTS.md': TESTING_A + RELEASE,
+      'CLAUDE.md': TESTING_B + RELEASE,
+      '.claude/rules/testing.md': TESTING_A,
+    });
+    const r = await report(dir);
+    // Claude Code loads .claude/rules/testing.md first: only Testing in CLAUDE.md is dead.
+    const claude = r.findings.find((f) => f.file === 'CLAUDE.md')!;
+    expect(claude.message).toMatch(/section for section/);
+    expect(claude.deadTokens).toBeGreaterThan(0);
+    expect(claude.removable).toBeUndefined();
+    const lines = await agentLines(dir);
+    expect(lines.join('\n')).not.toMatch(/Remove the duplicate file/);
+    expect(lines).toContain(
+      `CLAUDE.md repeats AGENTS.md section for section (~${claude.deadTokens} dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.`,
+    );
+  });
+
+  test('a whole copy dead for one of its tools but live for another is not removable', async () => {
+    // AGENTS.md is read by AGENTS.md readers and, through the import, by Claude Code, which also
+    // loads .claude/CLAUDE.md first: dead for Claude Code only. Deleting it loses the others' text.
+    const dir = tree({
+      '.claude/CLAUDE.md': TESTING_A + RELEASE,
+      'AGENTS.md': TESTING_B + RELEASE,
+      'CLAUDE.md': '@AGENTS.md\n',
+    });
+    const r = await report(dir);
+    const agents = r.findings.find((f) => f.file === 'AGENTS.md')!;
+    expect(agents.deadTokens).toBeGreaterThan(0);
+    expect(agents.removable).toBeUndefined();
+    expect((await agentLines(dir)).join('\n')).not.toMatch(/Remove the duplicate file/);
+  });
+
+  test('a whole copy dead in every section for every tool that loads it: remove the file', async () => {
+    const dir = tree({
+      '.claude/CLAUDE.md': TESTING_A + RELEASE,
+      'CLAUDE.md': TESTING_B + RELEASE,
+    });
+    const r = await report(dir);
+    expect(r.findings.find((f) => f.file === 'CLAUDE.md')!.removable).toBe(true);
+    expect(await agentLines(dir)).toEqual([
+      expect.stringMatching(
+        /^Remove the duplicate file CLAUDE\.md \(~\d+ dead tokens\); it repeats \.claude\/CLAUDE\.md section for section\.$/,
+      ),
+    ]);
+  });
+
   test('short sections are never compared, and unrelated sections never match', () => {
     const short = '## Commits\n\nUse conventional commit messages.\n';
     expect(sentences(short).flat().length).toBeLessThan(MIN_SECTION_WORDS);
@@ -473,7 +723,8 @@ describe('duplicate/section check', () => {
       'GEMINI.md': ['always', TESTING_B],
     };
     const first = duplicateSection(context(files));
-    expect(first).toHaveLength(5);
+    // AGENTS.md and CLAUDE.md are whole copies (one finding each); GEMINI.md has one section.
+    expect(first).toHaveLength(3);
     expect(duplicateSection(context(files))).toEqual(first);
     const reversed = Object.fromEntries(Object.entries(files).reverse());
     expect(duplicateSection(context(reversed))).toEqual(first);
@@ -598,6 +849,55 @@ describe('duplicate/section check', () => {
     },
   );
 
+  test(
+    'whole-copy fill is indexed: reworded sections too common to index, in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Copilot round 1 on PR #52: a section with no found pair was compared in full with every
+      // section of the other file, quadratic per file pair. Here only the Testing pair is found:
+      // every other word is in more than POSTING_CAP sentences, and each section of CLAUDE.md
+      // rewords its AGENTS.md copy (one extra word), so neither the index nor the text fill
+      // covers it. The noise file pushes each word past the cap: every noise sentence takes one
+      // word from eight different sections, so it matches nothing.
+      const word = (k: number, w: number) => `term${(k * 8 + w).toString(36)}q`;
+      const sentence = (k: number) => Array.from({ length: 8 }, (_, w) => word(k, w)).join(' ');
+      const corpus = (count: number) => {
+        let a = TESTING_A;
+        let b = TESTING_B;
+        let noise = '';
+        for (let k = 0; k < count; k++) {
+          a += `\n## S${k}\n\n${sentence(k)}.\n`;
+          b += `\n## S${k}\n\n${sentence(k)} project.\n`;
+        }
+        for (let r = 0; r < POSTING_CAP; r++) {
+          for (let block = 0; block < count; block += 8) {
+            noise += `## N${r}-${block}\n\n`;
+            for (let w = 0; w < 8; w++) {
+              noise += Array.from({ length: 8 }, (_, i) => word(block + i, (w + i) % 8)).join(' ');
+              noise += '.\n';
+            }
+            noise += '\n';
+          }
+        }
+        return context({
+          'AGENTS.md': ['always', a],
+          'CLAUDE.md': ['always', b],
+          'notes/noise.md': ['on-demand', noise],
+        });
+      };
+      const ctx = corpus(512);
+      expect(duplicatePairs(sectionsOf(ctx))).toHaveLength(1);
+      expect(duplicateSection(ctx).map((f) => [f.file, f.message])).toEqual([
+        ['AGENTS.md', 'This file repeats CLAUDE.md, section for section (513 sections).'],
+        ['CLAUDE.md', 'This file repeats AGENTS.md, section for section (513 sections).'],
+      ]);
+      expectLinear((n) => {
+        const c = corpus(n);
+        return () => duplicateSection(c);
+      }, 128);
+    },
+  );
+
   test('a symlinked path keeps its tools: CLAUDE.md → AGENTS.md still counts for Claude Code', async () => {
     const dir = tree(
       { 'AGENTS.md': TESTING_A, '.claude/rules/testing.md': TESTING_B },
@@ -632,13 +932,18 @@ describe('duplicate/section check', () => {
     'dead-token accounting reads each file once: thousands of dead sections, in linear time',
     { timeout: GROWTH_TIMEOUT },
     () => {
-      // Every section of the second file repeats one of the first, and both are read by one tool.
+      // Every section of the first file repeats one of the second, and both are read by one tool.
+      // The second has one section of its own, so it is not a whole copy: one finding per section.
       const words = (k: number) =>
         Array.from({ length: 8 }, (_, w) => `term${(k * 8 + w).toString(36)}q`).join(' ');
-      const pair = (count: number) => {
+      const pair = (count: number, whole = false) => {
         let text = '';
         for (let k = 0; k < count; k++) text += `## S${k}\n\n${words(k)}.\n\n`;
-        const ctx = context({ 'AGENTS.md': ['always', text], 'GEMINI.md': ['always', text] });
+        const extra = whole ? '' : `## Own\n\n${words(count + 1)}.\n`;
+        const ctx = context({
+          'AGENTS.md': ['always', text],
+          'GEMINI.md': ['always', text + extra],
+        });
         ctx.files.forEach((f) => (f.harnesses = ['claude-md']));
         return ctx;
       };
@@ -647,6 +952,18 @@ describe('duplicate/section check', () => {
       expect(findings.filter((f) => f.deadTokens! > 0)).toHaveLength(3000);
       expectLinear((n) => {
         const ctx = pair(n);
+        return () => duplicateSection(ctx);
+      }, 500);
+      // Whole copies: one finding per file, its dead tokens the sum of its 3,000 sections'.
+      const perSection = findings.filter((f) => f.file === 'GEMINI.md');
+      const wholeFindings = duplicateSection(pair(3000, true));
+      expect(wholeFindings.map((f) => [f.file, f.deadTokens])).toEqual([
+        ['AGENTS.md', 0],
+        ['GEMINI.md', perSection.reduce((sum, f) => sum + f.deadTokens!, 0)],
+      ]);
+      expect(wholeFindings[1]!.deadLines).toHaveLength(3000);
+      expectLinear((n) => {
+        const ctx = pair(n, true);
         return () => duplicateSection(ctx);
       }, 500);
     },
