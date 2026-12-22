@@ -1091,13 +1091,13 @@ describe('CD-41 dogfood: paths the text says may not exist', () => {
     expect(
       await refs(
         {
-          'a.md': 'Create a config, for example: `src/example.ts`.\n',
-          'AGENTS.md': 'See `src/example.ts`.\n\n[a](a.md)\n',
+          'a.md': 'Create a config, for example: `src/sample.ts`.\n',
+          'AGENTS.md': 'See `src/sample.ts`.\n\n[a](a.md)\n',
           'src/a.ts': '',
         },
         rule,
       ),
-    ).toEqual(['AGENTS.md:1 src/example.ts']);
+    ).toEqual(['AGENTS.md:1 src/sample.ts']);
   });
 
   // PR #48 review: a verb inside a code span (`src/new.ts`, `make`) is not prose.
