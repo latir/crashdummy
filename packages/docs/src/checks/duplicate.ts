@@ -269,6 +269,16 @@ export function sectionsOf(ctx: CheckContext): Section[] {
   return out;
 }
 
+/** A sentence of `n` words (rarest first) shares a word with any match within its first this many. */
+function prefixLength(n: number): number {
+  return n - Math.ceil(SENTENCE_MATCH * n) + 1;
+}
+
+/** How many of a section's `n` sentences (rarest first) must probe: one of them is matched. */
+function probeCount(n: number): number {
+  return n - Math.ceil(SECTION_THRESHOLD * n - 1e-9) + 1;
+}
+
 /**
  * Pairs of duplicate sections in different files, as `[lowerId, higherId]`, sorted.
  *
@@ -289,7 +299,6 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   const rank = new Int32Array(v.ids.size);
   [...df.keys()].sort((a, b) => df[a]! - df[b]! || a - b).forEach((w, i) => (rank[w] = i));
   const byRank = (sent: readonly number[]) => sent.map((w) => rank[w]!).sort((a, b) => a - b);
-  const prefixLength = (n: number) => n - Math.ceil(SENTENCE_MATCH * n) + 1;
   const wordAt = [...df.keys()].sort((a, b) => rank[a]! - rank[b]!);
 
   // Every sentence, numbered globally, with its words in rank order; the index over prefixes.
@@ -323,7 +332,7 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
     const ids = Array.from({ length: count }, (_, k) => first + k);
     first += count;
     ids.sort((a, b) => ordered[a]![0]! - ordered[b]![0]! || a - b);
-    const probes = ids.slice(0, count - Math.ceil(SECTION_THRESHOLD * count - 1e-9) + 1);
+    const probes = ids.slice(0, probeCount(count));
     for (const id of probes) {
       const x = ordered[id]!;
       for (let p = 0; p < prefixLength(x.length); p++) {
@@ -378,6 +387,65 @@ export function wholeFileMessage(other: string, sectionCount: number): string {
 export const MIN_WHOLE_SECTIONS = 2;
 
 /**
+ * For sections of `own`: whether a section of `theirs` duplicates it (`isDuplicate`), searched
+ * through the same prefix filtering as {@link duplicatePairs}, but with words ranked and capped by
+ * how many sentences of these two files hold them. A word too common across the repo to index is
+ * usually rare within one file pair, which is what a whole copy needs. Words in more than
+ * `POSTING_CAP` of the pair's sentences are not indexed, so each section costs at most
+ * probes × prefix × cap full comparisons (Copilot round 1 on PR #52). A duplicate is missed only
+ * when none of its probe sentences shares an indexed word with its match.
+ */
+function pairIndex(
+  own: readonly Section[],
+  theirs: readonly Section[],
+  isDuplicate: (a: Section, b: Section) => boolean,
+): (s: Section) => boolean {
+  const df = new Map<number, number>();
+  for (const s of [...own, ...theirs])
+    for (const sent of s.sentences) for (const w of sent) df.set(w, (df.get(w) ?? 0) + 1);
+  const order = (sent: readonly number[]) =>
+    [...sent].sort((x, y) => df.get(x)! - df.get(y)! || x - y);
+  /** The indexed words of a sentence's prefix, rarest first. */
+  const prefix = (x: readonly number[]) => {
+    const out: number[] = [];
+    for (let p = 0; p < prefixLength(x.length); p++) {
+      if (df.get(x[p]!)! > POSTING_CAP) break; // rank order: the rest are as common
+      out.push(x[p]!);
+    }
+    return out;
+  };
+  const postings = new Map<number, number[]>(); // word -> sections of `theirs` (indexes, ascending)
+  theirs.forEach((t, ti) => {
+    for (const sent of t.sentences) {
+      for (const w of prefix(order(sent))) {
+        let list = postings.get(w);
+        if (!list) postings.set(w, (list = []));
+        if (list.at(-1) !== ti) list.push(ti);
+      }
+    }
+  });
+  const rarity = (x: readonly number[]) =>
+    x.length === 0 ? Number.MAX_SAFE_INTEGER : df.get(x[0]!)!;
+  return (s) => {
+    const probes = s.sentences
+      .map(order)
+      .sort((x, y) => rarity(x) - rarity(y) || (x[0] ?? 0) - (y[0] ?? 0))
+      .slice(0, probeCount(s.sentences.length));
+    const seen = new Set<number>();
+    for (const x of probes) {
+      for (const w of prefix(x)) {
+        for (const ti of postings.get(w) ?? []) {
+          if (seen.has(ti)) continue;
+          seen.add(ti);
+          if (isDuplicate(s, theirs[ti]!)) return true;
+        }
+      }
+    }
+    return false;
+  };
+}
+
+/**
  * Whole copies (spec §7): per file index, the other files it copies as a whole, in path order.
  * Files F and G are whole copies when each has at least `MIN_WHOLE_SECTIONS` compared sections,
  * every compared section of F duplicates a section of G, and every compared section of G one of
@@ -388,7 +456,8 @@ export const MIN_WHOLE_SECTIONS = 2;
  * likely, and identical text can score below the threshold when some of its sentences are too
  * short to match (a sentence with one content word matches nothing, not even itself). Those
  * extra comparisons only decide the report's shape: dead text still comes from found pairs.
- * Stops at a file pair's first uncovered section.
+ * The sections compared in full come from {@link pairIndex}, so a file pair costs about its
+ * size, not the product of its section counts. Stops at a file pair's first uncovered section.
  */
 export function wholeCopies(
   sections: readonly Section[],
@@ -410,17 +479,24 @@ export function wholeCopies(
     if (!set) keys.set(g, (set = new Set(byFile.get(g)!.map(keyOf))));
     return set;
   };
+  const coverage = new Map<string, boolean>();
   /** Every compared section of `f` is in `g`: a found pair, the same text, or a full comparison. */
   const covers = (f: number, g: number) => {
-    const theirs = byFile.get(g)!;
-    return byFile
-      .get(f)!
-      .every(
-        (s) =>
-          (copies.get(s.id) ?? []).some((c) => sections[c]!.fileIndex === g) ||
-          keysOf(g).has(keyOf(s)) ||
-          theirs.some((t) => isDuplicate(s, t)),
-      );
+    const key = `${f},${g}`;
+    let known = coverage.get(key);
+    if (known === undefined) {
+      let inG: ((s: Section) => boolean) | undefined; // built once a section needs it
+      known = byFile
+        .get(f)!
+        .every(
+          (s) =>
+            (copies.get(s.id) ?? []).some((c) => sections[c]!.fileIndex === g) ||
+            keysOf(g).has(keyOf(s)) ||
+            (inG ??= pairIndex(byFile.get(f)!, byFile.get(g)!, isDuplicate))(s),
+        );
+      coverage.set(key, known);
+    }
+    return known;
   };
   const out = new Map<number, number[]>();
   for (const [f, own] of byFile) {

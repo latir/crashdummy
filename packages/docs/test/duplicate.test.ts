@@ -6,6 +6,7 @@ import type { CheckContext } from '../src/checks/context.js';
 import { COMMON_WORDS } from '../src/checks/common-words.js';
 import {
   MIN_SECTION_WORDS,
+  POSTING_CAP,
   RULE,
   SECTION_THRESHOLD,
   compareSections,
@@ -788,6 +789,55 @@ describe('duplicate/section check', () => {
         const c = corpus(n);
         return () => duplicateSection(c);
       }, 10);
+    },
+  );
+
+  test(
+    'whole-copy fill is indexed: reworded sections too common to index, in linear time',
+    { timeout: GROWTH_TIMEOUT },
+    () => {
+      // Copilot round 1 on PR #52: a section with no found pair was compared in full with every
+      // section of the other file, quadratic per file pair. Here only the Testing pair is found:
+      // every other word is in more than POSTING_CAP sentences, and each section of CLAUDE.md
+      // rewords its AGENTS.md copy (one extra word), so neither the index nor the text fill
+      // covers it. The noise file pushes each word past the cap: every noise sentence takes one
+      // word from eight different sections, so it matches nothing.
+      const word = (k: number, w: number) => `term${(k * 8 + w).toString(36)}q`;
+      const sentence = (k: number) => Array.from({ length: 8 }, (_, w) => word(k, w)).join(' ');
+      const corpus = (count: number) => {
+        let a = TESTING_A;
+        let b = TESTING_B;
+        let noise = '';
+        for (let k = 0; k < count; k++) {
+          a += `\n## S${k}\n\n${sentence(k)}.\n`;
+          b += `\n## S${k}\n\n${sentence(k)} project.\n`;
+        }
+        for (let r = 0; r < POSTING_CAP; r++) {
+          for (let block = 0; block < count; block += 8) {
+            noise += `## N${r}-${block}\n\n`;
+            for (let w = 0; w < 8; w++) {
+              noise += Array.from({ length: 8 }, (_, i) => word(block + i, (w + i) % 8)).join(' ');
+              noise += '.\n';
+            }
+            noise += '\n';
+          }
+        }
+        return context({
+          'AGENTS.md': ['always', a],
+          'CLAUDE.md': ['always', b],
+          'notes/noise.md': ['on-demand', noise],
+        });
+      };
+      const ctx = corpus(512);
+      expect(duplicatePairs(sectionsOf(ctx))).toHaveLength(1);
+      expect(duplicateSection(ctx).map((f) => [f.file, f.message])).toEqual([
+        ['AGENTS.md', 'This file repeats CLAUDE.md, section for section (513 sections).'],
+        ['CLAUDE.md', 'This file repeats AGENTS.md, section for section (513 sections).'],
+      ]);
+      expectLinear((n) => {
+        const c = corpus(n);
+        return () => duplicateSection(c);
+      }, 128);
     },
   );
 
