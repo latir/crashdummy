@@ -11,12 +11,11 @@ const TO_CREATE =
 
 const TO_CREATE_ALL = new RegExp(TO_CREATE.source, 'gi');
 
-/**
- * Right after a span, a parenthetical that creates the path or makes it optional:
- * "(or create it)", "(created on first rename)", "(if it exists)" (CD-41).
- */
-const OPTIONAL_AFTER =
-  /^\s*\((?:or\s+)?(?:(?:create[sd]?|creating|(?:re-?)?generated?|(?:re-?)?generating|made|make)\b|if\s+(?:it|they|present|any|needed)\b)/i;
+/** Right after a span, a parenthetical that creates it: "(or create it)", "(created on …)". */
+const CREATED_AFTER =
+  /^\s*\((?:or\s+)?(?:create[sd]?|creating|(?:re-?)?generated?|(?:re-?)?generating|made|make)\b/i;
+/** Right after a span, a parenthetical that makes it optional: "(if it exists)" (CD-41). */
+const OPTIONAL_AFTER = /^\s*\((?:or\s+)?if\s+(?:it|they|present|any|needed)\b/i;
 /** Right after a span, its existence is the subject: "`x` exists", "`x` does not exist". */
 const EXISTS_AFTER = /^\s*(?:exists?|(?:does|do)(?:\s+not|n['’]t)\s+exist)\b/i;
 /** Right before a span: "no `x`" (there is no such file). */
@@ -26,8 +25,11 @@ const EXAMPLE_BEFORE = /(?:\be\.\s?g\.|\beg\.|\bfor\s+(?:example|instance))[,:]?
 /** Between two spans of one list: commas, `and`, `or`. */
 const LIST_GAP = /^[\s,]*(?:(?:and|or)\s+)?$/i;
 
-/** What the text around a span says about it (CD-41). */
-export type SpanIntent = 'create' | 'example' | null;
+/**
+ * What the text around a span says about it (CD-41): a path to `create`, one that is `optional`
+ * (it may not exist), an `example`, or nothing.
+ */
+export type SpanIntent = 'create' | 'optional' | 'example' | null;
 
 const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
 
@@ -64,11 +66,12 @@ function createdLists(lines: readonly string[]): boolean[] {
 
 /**
  * What the text says about a code span (CD-41):
- * - `create`: a path to create, or one the text says may not exist. "Create `scripts/deploy.sh`"
- *   (a creation verb in its sentence before it on the same line, from the last `.`, `!`, `?` or
- *   `;` followed by whitespace; on a list item with no sentence break before it, the list's
- *   lead-in counts too, `createdLists`); "`x` (or create it)", "`x` (if it exists)" right after
- *   it; "no `x`"; "`x` exists", "`x` does not exist".
+ * - `create`: a path to create. "Create `scripts/deploy.sh`" (a creation verb in its sentence
+ *   before it on the same line, from the last `.`, `!`, `?` or `;` followed by whitespace; on a
+ *   list item with no sentence break before it, the list's lead-in counts too,
+ *   `createdLists`); "`x` (or create it)", "`x` (created on first run)" right after it.
+ * - `optional`: one the text says may not exist: "`x` (if it exists)" right after it; "no `x`";
+ *   "`x` exists", "`x` does not exist".
  * - `example`: in a list of examples after "e.g." or "for example".
  *
  * Spans must come in order; each line is scanned once, however many spans it holds, and the text
@@ -99,13 +102,9 @@ export function intentReader(text: string): (span: CodeSpan) => SpanIntent {
       EXAMPLE_BEFORE.test(gap.slice(-24));
     prevEnd = end;
     const after = line.slice(end, end + 64);
-    if (
-      created(span) ||
-      OPTIONAL_AFTER.test(after) ||
-      EXISTS_AFTER.test(after) ||
-      NO_BEFORE.test(gap.slice(-8))
-    ) {
-      return 'create';
+    if (created(span) || CREATED_AFTER.test(after)) return 'create';
+    if (OPTIONAL_AFTER.test(after) || EXISTS_AFTER.test(after) || NO_BEFORE.test(gap.slice(-8))) {
+      return 'optional';
     }
     return inExample ? 'example' : null;
   };
