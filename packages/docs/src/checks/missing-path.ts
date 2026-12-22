@@ -224,25 +224,31 @@ function resolutions(repo: Repo, file: string, c: Candidate): string[] {
 
 export const missingPath: Check = (ctx: CheckContext) => {
   const repo = repoOf(ctx);
-  const pending: { finding: Finding; resolved: string[]; dir: boolean }[] = [];
-  /** Paths an agent file says to create or says may not exist: never stale anywhere (CD-41). */
+  /** `link`: some markdown link names it, so the creation exemption does not apply. */
+  const pending: { finding: Finding; resolved: string[]; dir: boolean; link: boolean }[] = [];
+  /** Paths an agent file says to create: not stale in any code span of the report (CD-41). */
   const toCreate = new Set<string>();
   for (const file of ctx.files) {
     if (!isReadableMarkdown(ctx, file.path)) continue;
     const text = ctx.read(file.path);
-    const seen = new Set<string>();
+    const seen = new Map<string, (typeof pending)[number]>();
     const consider = (line: number, c: Candidate | null) => {
       if (!c) return;
       // Deduplicated among findings only: a span skipped as unanchored does not hide a link.
       // Root-only (`mdc:`) and ordinary candidates resolve differently, so they never share a key.
       const key = `${line}\0${c.rootOnly ? 'root' : 'rel'}\0${c.path}`;
-      if (seen.has(key)) return;
+      const known = seen.get(key);
+      if (known) {
+        // The same path on the line as a span and as a link: one finding, kept as a link's.
+        if (!c.span) known.link = true;
+        return;
+      }
       const resolved = staleness(repo, file.path, c);
       if (!resolved) return;
-      seen.add(key);
-      pending.push({
+      const entry: (typeof pending)[number] = {
         resolved,
         dir: c.dir,
+        link: !c.span,
         finding: {
           rule: MISSING_PATH,
           severity: 'warn',
@@ -255,7 +261,9 @@ export const missingPath: Check = (ctx: CheckContext) => {
           deadTokens: lineDeadTokens(ctx, file, line),
           deadLines: [line, line],
         },
-      });
+      };
+      seen.set(key, entry);
+      pending.push(entry);
     };
     const intent = intentReader(text);
     for (const s of codeSpans(text)) {
@@ -269,7 +277,8 @@ export const missingPath: Check = (ctx: CheckContext) => {
     const mdc = readsMdcLinks(file.path);
     for (const l of linkDestinations(text)) consider(l.line, linkCandidate(l.text, mdc));
   }
-  const left = pending.filter((p) => !p.resolved.some((r) => toCreate.has(r)));
+  // Links stay checked: the exemption is for code spans only (spec §6).
+  const left = pending.filter((p) => p.link || !p.resolved.some((r) => toCreate.has(r)));
   // One git call for everything that would be flagged: a gitignored path is local, not stale.
   // A directory is asked with its `/`, so a directory-only pattern matches it (CD-41).
   const asked = (p: (typeof left)[number], r: string) => (p.dir ? `${r}/` : r);

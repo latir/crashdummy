@@ -3,6 +3,7 @@
  * name to create, one the text says may not exist, or an example. Shared by
  * `stale/missing-path` and `stale/missing-symbol`. Readers are linear (spec §3).
  */
+import { proseLines } from '../references.js';
 import type { CodeSpan } from './markdown.js';
 
 /** A verb before the span in its sentence: the path is one to create, not one that exists. */
@@ -14,8 +15,13 @@ const TO_CREATE_ALL = new RegExp(TO_CREATE.source, 'gi');
 /** Right after a span, a parenthetical that creates it: "(or create it)", "(created on …)". */
 const CREATED_AFTER =
   /^\s*\((?:or\s+)?(?:create[sd]?|creating|(?:re-?)?generated?|(?:re-?)?generating|made|make)\b/i;
-/** Right after a span, a parenthetical that makes it optional: "(if it exists)" (CD-41). */
-const OPTIONAL_AFTER = /^\s*\((?:or\s+)?if\s+(?:it|they|present|any|needed)\b/i;
+/**
+ * Right after a span, a parenthetical that makes it optional (CD-41): "(if it exists)",
+ * "(if they are present)", "(if any)". A subject needs an existence predicate, so
+ * "(if it fails, …)" says nothing about the path.
+ */
+const OPTIONAL_AFTER =
+  /^\s*\((?:or\s+)?if\s+(?:(?:it|they)\s+(?:(?:already\s+)?exists?|(?:does|do)(?:\s+not|n['’]t)\s+exist|(?:is|are)\s+(?:present|there))|present|any|needed)\b/i;
 /** Right after a span, its existence is the subject: "`x` exists", "`x` does not exist". */
 const EXISTS_AFTER = /^\s*(?:exists?|(?:does|do)(?:\s+not|n['’]t)\s+exist)\b/i;
 /** Right before a span: "no `x`" (there is no such file). */
@@ -48,19 +54,21 @@ function lastSentence(line: string): string {
  * with `:` whose last sentence has a creation verb ("Configs are written per agent:"). Blank
  * and indented lines keep the list going; any other line starts over. One pass: linear.
  */
-function createdLists(lines: readonly string[]): boolean[] {
+function createdLists(lines: readonly string[], prose: readonly string[]): boolean[] {
   const out: boolean[] = [];
   let creates = false;
-  for (const line of lines) {
+  lines.forEach((line, n) => {
     if (LIST_ITEM.test(line)) out.push(creates);
     else {
       out.push(false);
       if (line.trim() !== '' && !/^\s/.test(line)) {
         const end = line.trimEnd();
-        creates = end.endsWith(':') && TO_CREATE.test(lastSentence(end));
+        // The verb is read from prose only: `make` in a code span is not one.
+        const words = (prose[n] ?? '').slice(0, end.length);
+        creates = end.endsWith(':') && TO_CREATE.test(lastSentence(words));
       }
     }
-  }
+  });
   return out;
 }
 
@@ -69,10 +77,11 @@ function createdLists(lines: readonly string[]): boolean[] {
  * - `create`: a path to create. "Create `scripts/deploy.sh`" (a creation verb in its sentence
  *   before it on the same line, from the last `.`, `!`, `?` or `;` followed by whitespace; on a
  *   list item with no sentence break before it, the list's lead-in counts too,
- *   `createdLists`); "`x` (or create it)", "`x` (created on first run)" right after it.
+ *   `createdLists`); "`x` (or create it)", "`x` (created on first run)" right after it. Verbs are read from prose, never from inside a
+ *   code span.
  * - `optional`: one the text says may not exist: "`x` (if it exists)" right after it; "no `x`";
  *   "`x` exists", "`x` does not exist".
- * - `example`: in a list of examples after "e.g." or "for example".
+ * - `example`: in a list of examples after "e.g." or "for example". This wins over the others.
  *
  * Spans must come in order; each line is scanned once, however many spans it holds, and the text
  * around a span is read within a bounded window (spec §3: readers are linear).
@@ -102,17 +111,22 @@ export function intentReader(text: string): (span: CodeSpan) => SpanIntent {
       EXAMPLE_BEFORE.test(gap.slice(-24));
     prevEnd = end;
     const after = line.slice(end, end + 64);
+    // An example never makes a path one to create (spec §6), so it is read first.
+    if (inExample) return 'example';
     if (created(span) || CREATED_AFTER.test(after)) return 'create';
     if (OPTIONAL_AFTER.test(after) || EXISTS_AFTER.test(after) || NO_BEFORE.test(gap.slice(-8))) {
       return 'optional';
     }
-    return inExample ? 'example' : null;
+    return null;
   };
 }
 
 /** Whether a code span is a path to create, from the verbs before it (see `intentReader`). */
 function creationReader(text: string): (span: CodeSpan) => boolean {
   const lines = text.split(/\r?\n/);
+  // Code spans and fences blanked, offsets kept: a verb inside a span (`src/new.ts`) or a `.` in
+  // one is not prose.
+  const prose = proseLines(text);
   let lists: boolean[] | undefined;
   let current = -1;
   let line = '';
@@ -125,7 +139,7 @@ function creationReader(text: string): (span: CodeSpan) => boolean {
   return (span) => {
     if (span.line !== current) {
       current = span.line;
-      line = lines[span.line - 1] ?? '';
+      line = prose[span.line - 1] ?? '';
       // A list marker (`1.`) is not a sentence break.
       const marker = LIST_ITEM.exec(line)?.[0].length ?? 0;
       boundaries = [...line.matchAll(/[.!?;](?=\s)/g)]
@@ -142,6 +156,6 @@ function creationReader(text: string): (span: CodeSpan) => boolean {
     while (v < verbs.length && verbs[v]!.end <= at) verb = verbs[v++]!.start;
     if (/[.!?;]/.test(line[at - 1] ?? '')) return false; // the sentence before it is empty
     if (verb > boundary) return true;
-    return boundary === -1 && (lists ??= createdLists(lines))[span.line - 1] === true;
+    return boundary === -1 && (lists ??= createdLists(lines, prose))[span.line - 1] === true;
   };
 }

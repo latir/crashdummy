@@ -287,7 +287,9 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
         const said = new Map<string, boolean>();
         for (const s of codeSpans(text)) {
           const name = /^([A-Za-z_$][\w$]*)(?:\([^()]*\))?$/.exec(s.text)?.[1];
-          const quiet = intent(s) !== null;
+          // Only creation and examples: "`x` exists" is a claim the checks below test.
+          const spanIntent = intent(s);
+          const quiet = spanIntent === 'create' || spanIntent === 'example';
           if (name === undefined) continue;
           const key = `${s.line}\0${name}`;
           said.set(key, (said.get(key) ?? true) && quiet);
