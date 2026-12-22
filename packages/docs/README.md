@@ -23,19 +23,27 @@ It only reports. It never edits or deletes anything.
 
 ## Install
 
-> **Not yet published.** `@crashdummy/docs` is private until a release is approved. Run it from this repo for now. The unscoped name `crashdummy-docs` will point to this package.
+Once released, run it with npx (Node 20+), no install needed:
 
-From a clone of this repo (Node 20+, pnpm):
+```bash
+npx @crashdummy/docs            # audits the current directory
+npx @crashdummy/docs path/to/repo --format agent
+```
+
+Or add it to a project:
+
+```bash
+npm install --save-dev @crashdummy/docs
+npx crashdummy-docs
+```
+
+The command is `crashdummy-docs`. The unscoped package name `crashdummy-docs` will point to `@crashdummy/docs`.
+
+To run it from a clone of this repo (pnpm):
 
 ```bash
 pnpm install && pnpm build
 node packages/docs/dist/cli.js /path/to/your/repo
-```
-
-Once released:
-
-```bash
-npx @crashdummy/docs            # audits the current directory
 ```
 
 ## Quick start
@@ -103,7 +111,7 @@ Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is 
 
 **In a terminal.** Run it in a repo before you edit its agent files, and again after. The `pretty` format lists every agent file by how it is loaded, then the findings.
 
-**From a coding agent.** `--format agent` prints at most 25 plain lines, most costly finding first, each phrased as a fix. Tell the agent when to run it, for example in `AGENTS.md` or `CLAUDE.md` (until the package is released, use the repo command from [Install](#install)):
+**From a coding agent.** `--format agent` prints at most 25 plain lines, most costly finding first, each phrased as a fix. Tell the agent when to run it, for example in `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 After you change AGENTS.md, CLAUDE.md or any file under .claude/, .cursor/ or .github/instructions/,
