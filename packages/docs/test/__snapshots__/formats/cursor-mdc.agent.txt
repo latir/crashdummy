@@ -1,0 +1,2 @@
+crashdummy-docs (token counts are estimates): ~102 always-loaded tokens, score 86/100; ~0 conditional, ~24 on demand, ~14 dead; 3 files, 1 finding.
+Fix or remove `mdc:docs/setup.md` at .cursor/rules/repo.mdc:8 (~14 dead tokens): mdc:docs/setup.md does not exist relative to the report root.
