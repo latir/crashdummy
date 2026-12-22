@@ -1997,10 +1997,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         negated: resolved.negated,
         subjectIsMock: e.signals.viaMock || isMock(e.mock),
       };
-      if (e.subject) {
-        const text = sourceText(source, unwrap(e.subject)).replace(/\s+/g, ' ').trim();
-        if (text) use.subject = text.slice(0, 80);
-      }
+      if (e.subject) use.subjectKey = hashNode(unwrap(e.subject)).slice(0, 16);
+      use.argsKey = hashNode({
+        type: 'Arguments',
+        start: 0,
+        end: 0,
+        arguments: children(e.node, 'arguments'),
+      } as AstNode).slice(0, 16);
       if (resolved.known && resolved.chain !== undefined && resolved.rank !== undefined) {
         use.chain = resolved.chain;
         use.rank = resolved.rank;
