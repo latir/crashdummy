@@ -944,3 +944,114 @@ describe('paths to create: regenerated, written, and lists under a creating lead
     },
   );
 });
+
+// False positives found on the CD-41 dogfood repos. Each test names the repo it came from.
+describe('CD-41 dogfood: paths the text says may not exist', () => {
+  const rule = 'stale/missing-path';
+
+  // igniter-js "`src/__tests__/x.test.ts` (or create it)", "(if it exists)"; packmind
+  // "Read `.claude/skills/x/SKILL.md` (if it exists)"; livestore "recorded in
+  // `.decisions/mapping.md` (created on first rename)".
+  test('a parenthetical right after the span that creates it or makes it optional', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Tests: `src/__tests__/a.test.ts` (or create it if it does not exist).',
+            'Tests: `src/__tests__/b.test.ts` (or create it).',
+            'Types: `src/types.ts` (if it exists) or `src/index.ts`.',
+            'Log: `src/mapping.md` (created on first rename).',
+            'Read `src/c.md` (only if new wrappers are needed).',
+            'Read `src/d.md` (see below).',
+          ].join('\n'),
+          'src/index.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 src/c.md', 'AGENTS.md:6 src/d.md']);
+  });
+
+  // packmind "no `apps/doc/concepts/x.mdx` exists", "There is intentionally no
+  // `apps/playground/CLAUDE.md`"; flashlight "If no `docs/adr/` exists, create it".
+  test('a span the sentence says does not exist, or whose existence it tests', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'There is intentionally no `src/CLAUDE.md`.',
+            'If no `docs/adr/` exists, start one.',
+            'Flag it when `docs/x.mdx` does not exist.',
+            'Package `src/linter` exists but has no page.',
+            'Read `src/gone.md` now.',
+          ].join('\n'),
+          'src/a.ts': '',
+          'docs/a.md': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 src/gone.md']);
+  });
+
+  // packmind "(e.g. `packages/api/.claude/rules/packmind/`, `apps/backend/.claude/commands/`)",
+  // "(e.g. `scripts/rotate_pdf.py`)": examples, not references.
+  test('spans in an e.g. list are examples', async () => {
+    expect(
+      await refs(
+        {
+          'AGENTS.md': [
+            'Files may live anywhere (e.g. `src/api/rules/`, `src/web/commands/`).',
+            'Scripts, e.g., `src/rotate.py` or `src/other.py`.',
+            'For example: `src/one.ts`.',
+            'See `src/gone.ts` (e.g. for tests), and `src/gone2.ts`.',
+          ].join('\n'),
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:4 src/gone.ts', 'AGENTS.md:4 src/gone2.ts']);
+  });
+
+  // flashlight: ADR-FORMAT.md says "Create the `docs/adr/` directory lazily"; other skills name
+  // `docs/adr/` as where ADRs live. igniter-js names one test file "(or create it)" and again
+  // later on its own.
+  test('a path some agent file says to create is not stale anywhere in the report', async () => {
+    expect(
+      await refs(
+        {
+          '.claude/skills/adr/SKILL.md': '---\ndescription: ADRs.\n---\n\nCreate the `docs/adr/` directory lazily.\n',
+          '.claude/skills/arch/SKILL.md': '---\ndescription: Arch.\n---\n\nADRs in `docs/adr/` record decisions.\n',
+          'AGENTS.md': 'Test file: `src/t.test.ts` (or create it).\n\nLater: `src/t.test.ts`.\n\nGone: `docs/old/`.\n',
+          'docs/a.md': '',
+          'src/a.ts': '',
+        },
+        rule,
+      ),
+    ).toEqual(['AGENTS.md:5 docs/old/']);
+  });
+
+  test('the intent checks are linear in the spans on a line', { timeout: GROWTH_TIMEOUT }, async () => {
+    const text = (n: number) =>
+      `${Array.from({ length: n }, (_, i) => `e.g. \`src/x${i}.ts\`, (or \`src/y${i}.ts\``).join(' ')} no\n`;
+    await expectLinearAsync(async (n) => {
+      const dir = repo({ 'AGENTS.md': text(n), 'src/a.ts': '' });
+      return () => report(dir);
+    }, 2_000);
+  });
+
+  // packmind: `apps/e2e-tests/test-results/` and `.claude/plans/` match `test-results/` and
+  // `.claude/plans/` in .gitignore, patterns that only match a directory.
+  test('a directory written with a trailing slash is checked against directory-only ignores', async () => {
+    const dir = repo({
+      'AGENTS.md': 'Reports land in `app/test-results/`; plans in `.claude/plans/`; gone `app/old/`.\n',
+      'app/x.ts': '',
+      '.claude/settings.json': '{}',
+      '.gitignore': 'test-results/\n.claude/plans/\n',
+    });
+    const { spawnSync } = await import('node:child_process');
+    if (spawnSync('git', ['init', '-q'], { cwd: dir }).status !== 0) return; // no git here
+    let out = '';
+    await run(['--format', 'json'], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    const findings = (JSON.parse(out) as DocsReport).findings;
+    expect(findings.map((f) => f.ref)).toEqual(['app/old/']);
+  });
+});
