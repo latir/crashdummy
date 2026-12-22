@@ -292,6 +292,6 @@ function finding(
     message,
     ref,
     deadTokens: lineDeadTokens(ctx, file, line),
-    deadLines: [line, line],
+    deadLines: [[line, line]],
   };
 }

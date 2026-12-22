@@ -63,12 +63,13 @@ export interface Finding {
 }
 
 /**
- * A finding as a check returns it. `deadLines` (1-based, inclusive) is the text the finding makes
- * dead where it is always loaded (spec §8): a stale finding's own line, a dead duplicate copy's
- * section. Internal: `buildReport` reads it for the dead-token totals and drops it.
+ * A finding as a check returns it. `deadLines` lists the line ranges (1-based, inclusive) the
+ * finding makes dead where they are always loaded (spec §8): a stale finding's own line, a dead
+ * duplicate copy's section, or each dead section of a whole copied file. Internal: `buildReport`
+ * reads it for the dead-token totals and drops it.
  */
 export interface CheckFinding extends Finding {
-  deadLines?: readonly [number, number];
+  deadLines?: readonly (readonly [number, number])[];
 }
 
 export interface DocsReport {

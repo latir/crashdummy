@@ -26,7 +26,7 @@ const stale = (file: string, line: number): CheckFinding => ({
   file,
   line,
   message: 'x',
-  deadLines: [line, line],
+  deadLines: [[line, line]],
 });
 
 /** A report built from in-memory texts. */
@@ -168,12 +168,38 @@ describe('buildReport fills the score and dead totals', () => {
       file: 'CLAUDE.md',
       line: 1,
       message: 'x',
-      deadLines: [1, 4],
+      deadLines: [[1, 4]],
     };
     const r = reportOf({ 'CLAUDE.md': text }, [file], [dup, stale('CLAUDE.md', 3)]);
     const m = measure(file, text);
     expect(r.totals.deadTokens).toBe(deadTokensOf(m, [[1, 4]]));
     expect(r.score).toBe(scoreOf(file.tokens, deadTokensOf(m, [[1, 4]])));
+  });
+
+  test('one finding with several dead ranges counts each once, merged with the others', () => {
+    const text = '## A\n\nOne two three.\n\n## B\n\nFour five six.\n\n## C\n\nSeven.\n';
+    const file = agentFile('CLAUDE.md', text);
+    const whole: CheckFinding = {
+      rule: 'duplicate/section',
+      severity: 'warn',
+      file: 'CLAUDE.md',
+      line: 1,
+      message: 'x',
+      deadLines: [
+        [1, 3],
+        [5, 7],
+      ],
+    };
+    const r = reportOf({ 'CLAUDE.md': text }, [file], [whole, stale('CLAUDE.md', 3)]);
+    const m = measure(file, text);
+    expect(r.totals.deadTokens).toBe(
+      deadTokensOf(m, [
+        [1, 3],
+        [5, 7],
+      ]),
+    );
+    expect(r.totals.deadTokens).toBeGreaterThan(deadTokensOf(m, [[1, 3]]));
+    expect(r.totals.deadTokens).toBeLessThan(file.tokens);
   });
 
   test('stale lines merged per file: not the sum of rounded per-finding numbers', () => {

@@ -415,7 +415,7 @@ export const duplicateSection: Check = (ctx) => {
       message: `${name} repeats ${related.file.path}:${related.line}.`,
       related: { file: related.file.path, line: related.line },
       deadTokens,
-      ...(deadLines && { deadLines }),
+      ...(deadLines && { deadLines: [deadLines] }),
     });
   }
   return findings;
