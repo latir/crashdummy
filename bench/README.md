@@ -10,6 +10,8 @@ tinybench suites for 10, 100 and 500 files, and the 300 ms tier 0 budget check. 
 Large-repo history: record the pinned dogfood monorepos before a release, and with any change aimed at speed, so the history shows the trend on one kind of machine:
 
 ```sh
+# fetch.mjs falls back to <tmpdir>/crashdummy-dogfood; resolve the same directory here.
+export CRASHDUMMY_DOGFOOD_DIR="$(node --input-type=module -e "import { dogfoodDir } from './packages/docs/test/dogfood/paths.mjs'; console.log(dogfoodDir())")"
 node packages/docs/test/dogfood/fetch.mjs
 pnpm build && node bench/docs.mjs --runs 5 --record \
   "$CRASHDUMMY_DOGFOOD_DIR"/{twentyhq__twenty,mastra-ai__mastra,PackmindHub__packmind,getsentry__sentry-javascript,vercel__ai,triggerdotdev__trigger.dev}
