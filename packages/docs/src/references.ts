@@ -22,8 +22,26 @@ export function quotePrefix(line: string): { depth: number; length: number } {
  * With `markSpans`, each code span opened and closed by a single backtick on one line keeps
  * `SPAN_MARK` in place of its two backticks, so a caller can find exactly those spans (a
  * backtick inside a longer span is content, never a delimiter). Positions are unchanged.
+ *
+ * Memoized per text (CD-44): discovery and several checks ask for the same file's lines, about
+ * eight times per agent file. The result is frozen, so no caller can change a shared one.
  */
-export function proseLines(text: string, markSpans = false): string[] {
+export function proseLines(text: string, markSpans = false): readonly string[] {
+  const cache = markSpans ? markedCache : plainCache;
+  let lines = cache.get(text);
+  if (lines === undefined) {
+    if (cache.size >= PROSE_CACHE_LIMIT) cache.clear();
+    cache.set(text, (lines = Object.freeze(computeProseLines(text, markSpans))));
+  }
+  return lines;
+}
+
+/** Texts kept by the `proseLines` caches before they are emptied: agent files, not sources. */
+const PROSE_CACHE_LIMIT = 2048;
+const plainCache = new Map<string, readonly string[]>();
+const markedCache = new Map<string, readonly string[]>();
+
+function computeProseLines(text: string, markSpans: boolean): string[] {
   const out: string[] = [];
   // Consecutive prose lines: a code span may cross line breaks inside one, never out of it.
   let paragraph: string[] = [];
