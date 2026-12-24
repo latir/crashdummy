@@ -6,6 +6,7 @@ import {
   REGISTRY,
   applyEntry,
   entryMatches,
+  globLiteral,
   globToRegExp,
   skillDir,
   type EntryLoad,
@@ -77,6 +78,64 @@ describe('globs', () => {
     expect(globToRegExp('.windsurf/rules/*.md').test('.windsurf/rules/x/a.md')).toBe(false);
     expect(globToRegExp('.cursor/rules/**/*.mdc').test('.cursor/rules/a.mdc')).toBe(true);
     expect(globToRegExp('.cursor/rules/**/*.mdc').test('.cursor/rules/x/y/a.mdc')).toBe(true);
+  });
+
+  test('each glob literal is a run every matching path contains (CD-44 prefilter)', () => {
+    expect(globLiteral('**/AGENTS.md')).toBe('AGENTS.md');
+    expect(globLiteral('**/.claude/skills/*/**')).toBe('.claude/skills/');
+    expect(globLiteral('.claude/commands/**/*.md')).toBe('.claude/commands/');
+    expect(globLiteral('.windsurf/rules/*.md')).toBe('.windsurf/rules/');
+    expect(globLiteral('a?b')).toBe('a');
+    expect(globLiteral('**')).toBe('');
+  });
+
+  test('entryMatches with the literal prefilter matches the plain regex on every glob', () => {
+    const segments = [
+      '',
+      'a',
+      '.claude',
+      '.cursor',
+      '.github',
+      '.agents',
+      '.windsurf',
+      'skills',
+      'rules',
+      'commands',
+      'instructions',
+      'x',
+    ];
+    const names = [
+      'AGENTS.md',
+      'CLAUDE.md',
+      'GEMINI.md',
+      'SKILL.md',
+      'a.md',
+      'a.mdc',
+      'copilot-instructions.md',
+      'b.instructions.md',
+      '.cursorrules',
+      '.windsurfrules',
+      'AGENTS.mdx',
+      'CLAUDE.md.bak',
+    ];
+    const paths: string[] = [];
+    for (const a of segments)
+      for (const b of segments)
+        for (const n of names) paths.push([a, b, n].filter((s) => s !== '').join('/'));
+    paths.push(
+      '.claude/skills/x/y/z.md',
+      '.github/instructions/a/b.instructions.md',
+      'a/.claude/CLAUDE.md',
+    );
+    let matched = 0;
+    for (const e of REGISTRY) {
+      for (const path of paths) {
+        const plain = e.paths.some((g) => globToRegExp(g).test(path));
+        expect(entryMatches(e, path), `${e.id} ${path}`).toBe(plain);
+        if (plain) matched++;
+      }
+    }
+    expect(matched).toBeGreaterThan(100);
   });
 
   test('paths match the entries from the spec table', () => {

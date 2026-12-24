@@ -268,15 +268,45 @@ export function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${re}$`);
 }
 
-const compiled = new Map<string, RegExp>();
-function matcher(glob: string): RegExp {
-  let re = compiled.get(glob);
-  if (!re) compiled.set(glob, (re = globToRegExp(glob)));
-  return re;
+/**
+ * The longest run of characters a glob matches literally: every path it matches contains it, so
+ * a path without it is rejected before the regex runs (CD-44: discovery tests every walked path
+ * against every glob). Read as `globToRegExp` reads the glob: a leading `**` segment and its slash are optional; `**`, `*`
+ * and `?` are wildcards.
+ */
+export function globLiteral(glob: string): string {
+  let longest = '';
+  let run = '';
+  const end = () => {
+    if (run.length > longest.length) longest = run;
+    run = '';
+  };
+  for (let i = 0; i < glob.length; i++) {
+    if (glob.startsWith('**/', i)) {
+      end();
+      i += 2;
+    } else if (glob.startsWith('**', i)) {
+      end();
+      i += 1;
+    } else if (glob[i] === '*' || glob[i] === '?') end();
+    else run += glob[i];
+  }
+  end();
+  return longest;
+}
+
+const compiled = new Map<string, { re: RegExp; literal: string }>();
+function matcher(glob: string): { re: RegExp; literal: string } {
+  let m = compiled.get(glob);
+  if (!m) compiled.set(glob, (m = { re: globToRegExp(glob), literal: globLiteral(glob) }));
+  return m;
 }
 
 export function entryMatches(entry: RegistryEntry, path: string): boolean {
-  return entry.paths.some((glob) => matcher(glob).test(path));
+  return entry.paths.some((glob) => {
+    const { re, literal } = matcher(glob);
+    return path.includes(literal) && re.test(path);
+  });
 }
 
 /** Whether a file's `mdc:` links are repo paths: a registry entry that reads them matches it. */

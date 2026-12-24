@@ -11,7 +11,7 @@
  * "Nowhere in the code" is textual and errs towards silence: the name as a whole word on any
  * line of a source file that is not a comment line (strings count). Parsing is only needed to
  * confirm a near-miss export or a tied file, so a name in the comments of every file costs one
- * regex pass, not a parse per file.
+ * text scan (`presence.ts`), not a parse per file.
  */
 import { child, isNode, memberPath, parseFile, str, type AstNode } from '@crashdummy/shared';
 import { realpathSync, statSync } from 'node:fs';
@@ -24,6 +24,7 @@ import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
 import { intentReader } from './intent.js';
 import { codeSpans } from './markdown.js';
+import { foundInText } from './presence.js';
 import { symbolCandidates, type SymbolCandidate } from './symbols.js';
 
 export const MISSING_SYMBOL = 'stale/missing-symbol';
@@ -36,10 +37,6 @@ const COMPONENT = /\.(?:vue|svelte|astro)$/;
 const MARKDOWN = /\.(?:md|mdc|markdown)$|(?:^|\/)\.(?:cursorrules|windsurfrules)$/i;
 /** AST nodes that carry an identifier name. */
 const NAME_NODES = new Set(['Identifier', 'JSXIdentifier', 'PrivateIdentifier']);
-/** A line that is only comment: `// x`, `/* x`, ` * x` (JSDoc), `<!-- x`. */
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|<!--)/;
-/** A Unicode escape, which may spell an identifier (`load\u0043onfig`). */
-const ESCAPE = /\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})/g;
 /**
  * Names after `export` at the start of a line, in a declaration (`export async function x`,
  * `export const x`) or a list (`export { a, b as c }`). A textual shortlist only: each near miss
@@ -78,63 +75,7 @@ export interface MissingSymbolOptions {
   timer?: Timer;
 }
 
-/** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
-function decodeEscapes(text: string): string {
-  if (!text.includes('\\u')) return text;
-  return text.replace(ESCAPE, (raw, braced: string | undefined, four: string | undefined) => {
-    const code = parseInt(braced ?? four!, 16);
-    return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
-  });
-}
-
 const escapeRegExp = (s: string) => s.replace(/[$]/g, '\\$&');
-
-/** A regex for any of `names` as a whole word, longest first. */
-function wordPattern(names: Iterable<string>): RegExp {
-  const pattern = [...names]
-    .sort((a, b) => b.length - a.length || (a < b ? -1 : 1))
-    .map(escapeRegExp)
-    .join('|');
-  return new RegExp(`(?<![\\w$])(?:${pattern})(?![\\w$])`, 'g');
-}
-
-/**
- * The names among `names` that occur as a whole word on a non-comment line of some file in
- * `texts`. One regex pass per file; stops once every name is found. Once the names still sought
- * are at most half of those the regex was built from, it is rebuilt from them, so names found
- * early stop costing on the remaining files (CD-34: the regex's cost grows with its
- * alternatives). Rebuilding only on halving keeps the total build cost linear in the names
- * (Copilot round 1 on PR #36: rebuilding after every file that found a name was quadratic).
- * Linear: line starts are tracked forward, never searched backwards.
- */
-function foundInText(texts: Iterable<string>, names: ReadonlySet<string>): Set<string> {
-  const found = new Set<string>();
-  if (names.size === 0) return found;
-  let word = wordPattern(names);
-  let sought = names.size; // the names `word` was built from
-  for (const raw of texts) {
-    const text = decodeEscapes(raw);
-    let lineStart = 0;
-    let lineEnd = -1;
-    let comment = false;
-    for (const m of text.matchAll(word)) {
-      if (found.has(m[0])) continue;
-      if (m.index > lineEnd) {
-        lineStart = text.lastIndexOf('\n', m.index) + 1;
-        lineEnd = text.indexOf('\n', m.index);
-        if (lineEnd === -1) lineEnd = text.length;
-        comment = COMMENT_LINE.test(text.slice(lineStart, Math.min(lineEnd, lineStart + 200)));
-      }
-      if (!comment && found.add(m[0]).size === names.size) return found;
-    }
-    if (names.size - found.size <= sought / 2) {
-      const left = [...names].filter((n) => !found.has(n));
-      word = wordPattern(left);
-      sought = left.length;
-    }
-  }
-  return found;
-}
 
 /** The words of a camelCase or PascalCase name: `getHTTPResponse` → get, HTTP, Response. */
 function words(name: string): string[] {
@@ -433,17 +374,24 @@ function nearMissIndex(
   const wantedKeys = new Set<string>();
   // tail length → tails, so an exported name is looked up once per distinct length
   const wantedTails = new Map<number, Set<string>>();
+  // Exact numeric pre-checks, so most exported names cost no string (CD-44): the first and last
+  // code units of a wanted key, and the last two code units of a wanted tail.
+  const pair = (s: string, i: number, j: number) => s.charCodeAt(i) * 65536 + s.charCodeAt(j);
+  const wantedEnds = new Set<number>();
+  const tailEnds = new Set<number>();
   for (const name of names) {
     const key = keyOf(name);
     const keys: string[] = [];
     if (key.ends !== undefined) {
       for (let d = -2; d <= 2; d++) keys.push(`${key.ends}\0${key.length + d}`);
       for (const k of keys) wantedKeys.add(k);
+      wantedEnds.add(pair(key.ends, 0, 1));
     }
     if (key.tail !== '') {
       let tails = wantedTails.get(key.tail.length);
       if (!tails) wantedTails.set(key.tail.length, (tails = new Set()));
       tails.add(key.tail);
+      tailEnds.add(pair(key.tail, key.tail.length - 2, key.tail.length - 1));
     }
     if (keys.length > 0 || key.tail !== '') probes.push({ name, keys, tail: key.tail });
   }
@@ -461,8 +409,13 @@ function nearMissIndex(
       const text = ctx.read(path);
       if (!text.includes('export')) continue;
       for (const e of exportedNames(text)) {
-        const key = `${e[0]!}${e[e.length - 1]!}\0${e.length}`;
-        if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        const n = e.length;
+        if (wantedEnds.has(pair(e, 0, n - 1))) {
+          const key = `${e[0]!}${e[n - 1]!}\0${n}`;
+          if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        }
+        // A tail has at least 6 characters, so an `e` that ends with it has the same last two.
+        if (n < 2 || !tailEnds.has(pair(e, n - 2, n - 1))) continue;
         for (const [length, tails] of wantedTails) {
           if (e.length < length) continue;
           const tail = e.slice(e.length - length);
