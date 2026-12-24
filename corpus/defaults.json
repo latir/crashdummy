@@ -1,23 +1,23 @@
 {
   "oracle/no-assertion": {
     "default": "off",
-    "reason": "only 8 labelled findings, need 20"
+    "reason": "precision 24% is below 90%"
   },
   "oracle/weak-matcher": {
     "default": "off",
-    "reason": "precision 48% is below 90%"
+    "reason": "precision 42% is below 90%"
   },
   "oracle/interaction-only": {
     "default": "off",
-    "reason": "only 0 labelled findings, need 20"
+    "reason": "only 1 labelled findings, need 20"
   },
   "oracle/tautological-assertion": {
-    "default": "off",
-    "reason": "only 1 labelled findings, need 20"
+    "default": "on",
+    "reason": "precision 100% over 21 findings"
   },
   "oracle/swallowed-async": {
     "default": "off",
-    "reason": "only 1 labelled findings, need 20"
+    "reason": "only 7 labelled findings, need 20"
   },
   "oracle/mocks-subject": {
     "default": "off",
@@ -25,15 +25,15 @@
   },
   "oracle/tautological-mock": {
     "default": "off",
-    "reason": "only 0 labelled findings, need 20"
+    "reason": "only 3 labelled findings, need 20"
   },
   "integrity/assertions-dropped": {
     "default": "off",
-    "reason": "precision 11% is below 90%"
+    "reason": "precision 29% is below 90%"
   },
   "integrity/matcher-weakened": {
     "default": "off",
-    "reason": "only 6 labelled findings, need 20"
+    "reason": "only 11 labelled findings, need 20"
   },
   "integrity/modifier-added": {
     "default": "off",
@@ -41,6 +41,6 @@
   },
   "integrity/test-removed": {
     "default": "off",
-    "reason": "precision 64% is below 90%"
+    "reason": "precision 62% is below 90%"
   }
 }

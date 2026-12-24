@@ -831,6 +831,1239 @@
     },
     "pa580c16c8": {
       "label": "no"
+    },
+    "pec34f1aa3": {
+      "label": "no",
+      "reason": "only the dialog-opening helper changed; all expects kept"
+    },
+    "p0e6dca87c": {
+      "label": "no",
+      "reason": "deleted with comment that computeRemainingMs is now covered in shared/test/compute.test.ts (moved)"
+    },
+    "pcf07c0cd8": {
+      "label": "no"
+    },
+    "p08ca239a2": {
+      "label": "no"
+    },
+    "p3cc94e2de": {
+      "label": "yes",
+      "reason": "ok(true, 'All closes should complete') is a literal assertion that cannot fail"
+    },
+    "pc623c69d8": {
+      "label": "no"
+    },
+    "pe335d5df3": {
+      "label": "no"
+    },
+    "pc0eaa93cc": {
+      "label": "no"
+    },
+    "p9e6bb2098": {
+      "label": "no"
+    },
+    "p7a32b0e39": {
+      "label": "no"
+    },
+    "pf7875b197": {
+      "label": "yes",
+      "reason": "only expect(rule.rule_name).toBeTruthy() on a hand-built mock; names never compared"
+    },
+    "pc7af8da52": {
+      "label": "no",
+      "reason": "toHaveBeenCalledWith -> not.toHaveBeenCalled reflects an intended behaviour change, equally specific"
+    },
+    "p0e79ae28a": {
+      "label": "no"
+    },
+    "p818f39357": {
+      "label": "no"
+    },
+    "p10b3d53b4": {
+      "label": "yes",
+      "reason": "non-revert cases only try/catch and console.log; no assertion on that branch"
+    },
+    "p112a119b5": {
+      "label": "no"
+    },
+    "p0e0a51da3": {
+      "label": "no",
+      "reason": "no-op contract removed with the behaviour; replaced by new tests for the implemented POST path"
+    },
+    "p3053ea692": {
+      "label": "no",
+      "reason": "store gone in refactor; state trail length still pinned to maxLength (getTrail returns same state)"
+    },
+    "pb6432342d": {
+      "label": "no",
+      "reason": "account column assertions dropped together with the column (title drops \"account\"); behaviour removed"
+    },
+    "p0551dd414": {
+      "label": "no"
+    },
+    "pcf534ff51": {
+      "label": "yes",
+      "reason": "expect(spendData).toBeDefined() removed and all spend asserts now skipped via early return when data missing"
+    },
+    "pf19e47240": {
+      "label": "yes",
+      "reason": "both branches end in expect(true).toBe(true)"
+    },
+    "p8d0b6eae0": {
+      "label": "no",
+      "reason": "equal(true,false) is a fail-marker inside try, not a tautology"
+    },
+    "p1f3efe6e4": {
+      "label": "no",
+      "reason": "presence of the alert after the timeout is the behaviour"
+    },
+    "pdddc662bf": {
+      "label": "no"
+    },
+    "p305702d6f": {
+      "label": "no",
+      "reason": "toEqual pass -> toMatchObject with label/then reflects changed behaviour, still specific"
+    },
+    "p2fd4c9d86": {
+      "label": "no"
+    },
+    "p1e022090c": {
+      "label": "no"
+    },
+    "pbbf7b01a7": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p1a30418c6": {
+      "label": "no"
+    },
+    "pb7724fc31": {
+      "label": "no",
+      "reason": "demo screenshot generator by design (demo-generation/), not claiming to test behaviour"
+    },
+    "p6c397dc30": {
+      "label": "yes",
+      "reason": "whole BulkExportTool describe deleted, including this mkdir test, with no replacement"
+    },
+    "p1ed9648eb": {
+      "label": "no",
+      "reason": "regex match found/not-found is the behaviour"
+    },
+    "p5406068b3": {
+      "label": "no"
+    },
+    "p73e69d6dd": {
+      "label": "no",
+      "reason": "toBeDefined guards followed by specific checks"
+    },
+    "p1e937d96b": {
+      "label": "no",
+      "reason": "this test is the split-out nested-fragment case; its toBeUndefined check is kept"
+    },
+    "pf660bafbf": {
+      "label": "no",
+      "reason": "only the dialog helper changed; all polls kept"
+    },
+    "p85b5d921c": {
+      "label": "yes",
+      "reason": "awaits Promise.all of writes and never checks r or anything else"
+    },
+    "p7ac373e2f": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true)"
+    },
+    "p2eada5a39": {
+      "label": "no"
+    },
+    "p2f82c2995": {
+      "label": "yes",
+      "reason": "first-match-among-multiple test deleted; no remaining test checks which of several matches is returned"
+    },
+    "p691c8689b": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "pe961ff611": {
+      "label": "yes",
+      "reason": "only expect(retrieved).toBeDefined(); never checks it is the registered Postly connector"
+    },
+    "p4a09e2717": {
+      "label": "no",
+      "reason": "renamed to \"should not include flex for vertical direction with stretch height\" with same check"
+    },
+    "p38abd1b0c": {
+      "label": "no"
+    },
+    "pcc638cc9c": {
+      "label": "no"
+    },
+    "p71db5b9c7": {
+      "label": "no"
+    },
+    "p055ad2aaf": {
+      "label": "yes",
+      "reason": "expect(isExistingAlias(...)).resolves.toBe(false) with no await or return"
+    },
+    "p5127845be": {
+      "label": "yes",
+      "reason": "only expect(retrieved).toBeDefined() after caching; contents never checked"
+    },
+    "p3c481e4a3": {
+      "label": "yes",
+      "reason": "toHaveBeenCalledWith('code_files') and mockSelect assertions removed; impl now returns mock data in test env"
+    },
+    "pdb11f8e1b": {
+      "label": "yes",
+      "reason": "model-definition tests deleted; new file defines User inline in the test so the real model name is no longer checked"
+    },
+    "pa91a1f8cc": {
+      "label": "yes",
+      "reason": "whole \"comment actions\" describe deleted with no equivalent added in the diff"
+    },
+    "peacdf2004": {
+      "label": "no",
+      "reason": "review-payload asserts replaced by an equally specific \"nothing published\" check after a behaviour change"
+    },
+    "p1349e73db": {
+      "label": "no"
+    },
+    "pab0a399bb": {
+      "label": "no",
+      "reason": "diff only adds a new test after this one"
+    },
+    "pe3343c584": {
+      "label": "no"
+    },
+    "p1a7fa3d62": {
+      "label": "yes",
+      "reason": "expect(agent.generate(...)).rejects.toThrow(...) with no await or return"
+    },
+    "p76fd31a74": {
+      "label": "no",
+      "reason": "merge behaviour moved to config-kit per comment; loader tests rewritten for the remaining responsibility"
+    },
+    "p2bc0b8a35": {
+      "label": "no",
+      "reason": "presence of the .g_winner element is the behaviour under test"
+    },
+    "p5ea912d41": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p1963e6218": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p01d4839c4": {
+      "label": "no"
+    },
+    "pb7850e4e1": {
+      "label": "no"
+    },
+    "p3f8e1f5a0": {
+      "label": "no"
+    },
+    "pd657dbeb5": {
+      "label": "no"
+    },
+    "pb30e17b68": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p050409a5d": {
+      "label": "no",
+      "reason": "response.ok check folded into postJson helper; payload asserts kept"
+    },
+    "p02d7b8b38": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "pc2ec12210": {
+      "label": "no",
+      "reason": "three identical getByText('1') replaced by getAllByText count >= 3, equal or stronger"
+    },
+    "pa2c8434dd": {
+      "label": "yes",
+      "reason": "awaits Promise.all of writes, nothing asserted"
+    },
+    "p85de4a7a9": {
+      "label": "no"
+    },
+    "pc1feca2de": {
+      "label": "no",
+      "reason": "comment-box absence assertion removed together with the comments feature"
+    },
+    "p94a2efc27": {
+      "label": "no",
+      "reason": "this test unchanged; diff only adds a new test"
+    },
+    "p278a86e10": {
+      "label": "no",
+      "reason": "line-count boundary covered by new custom-lines (line-5 absent) and zero-lines tests"
+    },
+    "p7010b915a": {
+      "label": "yes",
+      "reason": "vi.fn().mockResolvedValue({...}) then calls the mock and asserts the same object; no code under test"
+    },
+    "p3b22889ee": {
+      "label": "yes",
+      "reason": "only expect(result).toBeTruthy(); title says it should use cwd but cwd never compared"
+    },
+    "pe6b0aca7d": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p09ec362ef": {
+      "label": "no",
+      "reason": "toBeTruthy on a boolean expression"
+    },
+    "pbecb1073b": {
+      "label": "no",
+      "reason": "equal(true,false) is a fail-marker inside try"
+    },
+    "pd3be726c9": {
+      "label": "yes",
+      "reason": "result of deploy() captured and ignored; only expect(mockSpawn).toHaveBeenCalled()"
+    },
+    "pf8e96bb78": {
+      "label": "no"
+    },
+    "p81bb0c59f": {
+      "label": "no",
+      "reason": "renamed to the scrollUpCommandBehavior='emacs' variant with same asserts"
+    },
+    "p89978967d": {
+      "label": "no"
+    },
+    "p67876f47b": {
+      "label": "no"
+    },
+    "p55192cecc": {
+      "label": "no"
+    },
+    "p3ab322b1f": {
+      "label": "no",
+      "reason": "action-entry asserts removed because behaviour changed to one block entry; new asserts pin that"
+    },
+    "p738d0eb93": {
+      "label": "no"
+    },
+    "p65ff43851": {
+      "label": "no",
+      "reason": "renamed with scrollUpCommandBehavior='vscode'; same assertion"
+    },
+    "pf9c37bfab": {
+      "label": "no",
+      "reason": "404 status assertion removed with behaviour change; new specific res.json payload asserted"
+    },
+    "p6a50e99b9": {
+      "label": "no",
+      "reason": "CDK template.hasResource asserts"
+    },
+    "p9aae1e084": {
+      "label": "no"
+    },
+    "p86f29505a": {
+      "label": "yes",
+      "reason": "expect(screen.getByText(/Related/i)) removed from the \"all fields\" test with nothing replacing it"
+    },
+    "pc60d2fc11": {
+      "label": "no"
+    },
+    "pb48741e00": {
+      "label": "no"
+    },
+    "p304a632d1": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "peb9a64fe2": {
+      "label": "no"
+    },
+    "pbff983309": {
+      "label": "no"
+    },
+    "pe226539fb": {
+      "label": "yes",
+      "reason": "expect(isExistingAlias(...)).resolves.toBe(false) not awaited or returned"
+    },
+    "p614ade327": {
+      "label": "no",
+      "reason": "assert.ok(match) guards followed by assert.equal on captured values"
+    },
+    "pc308de61a": {
+      "label": "no",
+      "reason": "equal(true,false) is a fail-marker inside try"
+    },
+    "p077219111": {
+      "label": "yes",
+      "reason": "only expect(content).toBeTruthy() on the bot reply; unicode/emoji handling never checked"
+    },
+    "p8bccbd081": {
+      "label": "no"
+    },
+    "p6b4ad4600": {
+      "label": "yes",
+      "reason": "global-command link/resync test deleted outright, no equivalent added"
+    },
+    "pf04674b48": {
+      "label": "no"
+    },
+    "paa670f5a8": {
+      "label": "no",
+      "reason": "existence of the exports is what the test is about"
+    },
+    "p9c58bf747": {
+      "label": "no",
+      "reason": "label expectation changed Activity -> Web Search (behaviour change); nothing removed"
+    },
+    "pf605d48b6": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p8fa75e459": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) with comment \"already covered\""
+    },
+    "p71ccf24d1": {
+      "label": "yes",
+      "reason": "expect(formData?.relatedAssets).toEqual([]) removed with nothing replacing it"
+    },
+    "p571d4a620": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "p721cce49f": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) after running the game loop"
+    },
+    "p5a133bc78": {
+      "label": "no"
+    },
+    "p33a6ad8d2": {
+      "label": "yes",
+      "reason": "only expect(cached['prompt-1']).toBeDefined(); entry contents never checked"
+    },
+    "p0c63971da": {
+      "label": "no"
+    },
+    "p99e63031a": {
+      "label": "no"
+    },
+    "pbba7a2955": {
+      "label": "no",
+      "reason": "default-merge and configFile asserts moved with the behaviour to config-kit / resolveConfigFile tests"
+    },
+    "p88fee3c52": {
+      "label": "no"
+    },
+    "pdd808000d": {
+      "label": "yes",
+      "reason": "reads filter values and only console.logs them; no assertion"
+    },
+    "p196350ca4": {
+      "label": "no",
+      "reason": "\"should create\" smoke test, honest about scope"
+    },
+    "pe05a2edbd": {
+      "label": "no"
+    },
+    "p4e2efb01e": {
+      "label": "no",
+      "reason": "CDK template.resourceCountIs asserts"
+    },
+    "pc72da05bb": {
+      "label": "yes",
+      "reason": "expect(\"Explore - Rulate\").toBeTruthy() asserts on a string literal"
+    },
+    "p7cc6bd20f": {
+      "label": "no"
+    },
+    "p7ef165421": {
+      "label": "no",
+      "reason": "comment says not throwing is the point (\"Should not throw\"); title \"does nothing\""
+    },
+    "p4bbf7420e": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) with comment \"already covered\""
+    },
+    "p18192f47b": {
+      "label": "no"
+    },
+    "p1ad35c8b1": {
+      "label": "no"
+    },
+    "p9f78660fd": {
+      "label": "no",
+      "reason": "renamed to \"points at the pinned collector release...\" with same/stronger asserts"
+    },
+    "p870573d93": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "pc3f51d7e1": {
+      "label": "yes",
+      "reason": "mockFs.existsSync.mockReturnValue(false) then expect(mockFs.existsSync(...)).toBe(false)"
+    },
+    "pbf2067c46": {
+      "label": "no",
+      "reason": "cypress .should('exist') is an assertion"
+    },
+    "p2f93b01f8": {
+      "label": "no",
+      "reason": "diff touches a different test; this one unchanged"
+    },
+    "p6f069c51b": {
+      "label": "yes",
+      "reason": "only expect(container).toBeDefined(); dusk colour blending never checked"
+    },
+    "p6165a8a3d": {
+      "label": "no"
+    },
+    "p27655c232": {
+      "label": "yes",
+      "reason": "claude-code CLI args check for GITHITS_MCP_URL removed with no replacement"
+    },
+    "p0d1d8d839": {
+      "label": "no"
+    },
+    "pa45172b3a": {
+      "label": "yes",
+      "reason": "ok(true, 'Close should complete without error') literal assertion"
+    },
+    "pb2edfcb28": {
+      "label": "yes",
+      "reason": "awaits deploy() then only a comment; nothing asserted"
+    },
+    "p7472434e8": {
+      "label": "no",
+      "reason": "no literal or self comparison; checks live in runResponsiveChecks"
+    },
+    "p12e2065c0": {
+      "label": "no",
+      "reason": "presence of healthcheck config is the property under test"
+    },
+    "pf2a4226c1": {
+      "label": "no",
+      "reason": "presence of the search input is the behaviour"
+    },
+    "p68bfa9a57": {
+      "label": "no",
+      "reason": "duplicate behaviour changed to NOT_IMPLEMENTED; replaced by a test pinning that"
+    },
+    "pc34aaa24e": {
+      "label": "no"
+    },
+    "pf82fb5935": {
+      "label": "no"
+    },
+    "p556465628": {
+      "label": "no",
+      "reason": "deploy smoke test; address existence is the claim"
+    },
+    "pd15d1a3ff": {
+      "label": "no"
+    },
+    "p297fb750d": {
+      "label": "no"
+    },
+    "p8ec07139c": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) after loading the stage; fallback never checked"
+    },
+    "p14a6bbc61": {
+      "label": "yes",
+      "reason": "expect(\"Compatibility Explorer\").toBeTruthy() on a string literal"
+    },
+    "p8435a075e": {
+      "label": "yes",
+      "reason": "\"multiple markers\" describe deleted; no remaining test covers repeated end markers"
+    },
+    "p717cc2080": {
+      "label": "yes",
+      "reason": "expect(data.response).toContain('Keyword') loosened to toBeDefined()"
+    },
+    "p7c26e72dd": {
+      "label": "no"
+    },
+    "p1158ee108": {
+      "label": "no",
+      "reason": "\"loads successfully\" smoke test; waitForAuditLoad page-object wait is the check"
+    },
+    "p3687cbfd5": {
+      "label": "no"
+    },
+    "pb6e45b9e5": {
+      "label": "no"
+    },
+    "p1a836abb6": {
+      "label": "yes",
+      "reason": "only expect(add(1,2)).toBeTruthy(); the sum is never compared to 3"
+    },
+    "p98d611e2a": {
+      "label": "no",
+      "reason": "cypress .should('have.length', n) assertions"
+    },
+    "pcf0672cb0": {
+      "label": "yes",
+      "reason": "User.findByPk and Transaction.create toHaveBeenCalledWith asserts removed with nothing replacing the transaction check"
+    },
+    "p8f1999aff": {
+      "label": "no"
+    },
+    "p6cf4f1278": {
+      "label": "no",
+      "reason": "placeholder \"not implemented\" contract tests dropped as the placeholder went away"
+    },
+    "pcdf324929": {
+      "label": "no"
+    },
+    "pb3bc5d8e9": {
+      "label": "no"
+    },
+    "p221a8f0cf": {
+      "label": "no"
+    },
+    "p7879f2d30": {
+      "label": "no",
+      "reason": "replaced by the \"dedupes repeated @tuslagch review comments\" test for the new trigger"
+    },
+    "pf625a1ae8": {
+      "label": "yes",
+      "reason": "only expect(lang).toBeTruthy(); comment admits it was loosened instead of checking 'csharp'"
+    },
+    "pccae82145": {
+      "label": "no",
+      "reason": "render smoke test, honest about scope"
+    },
+    "p43dfca061": {
+      "label": "no",
+      "reason": "no mock involved; evaluatePairedGate computes the verdict"
+    },
+    "p12687e46a": {
+      "label": "no",
+      "reason": "row existence (token not consumed) is the behaviour"
+    },
+    "p77fdfbfd2": {
+      "label": "no"
+    },
+    "p19e9bd7a2": {
+      "label": "no",
+      "reason": "command-prune asserts removed together with commands support (title drops \"commands\")"
+    },
+    "p6fcd89290": {
+      "label": "no",
+      "reason": "no diff lines touch this test"
+    },
+    "pbb9b693e8": {
+      "label": "no"
+    },
+    "p9cf1cb426": {
+      "label": "no"
+    },
+    "p4d82dd1d4": {
+      "label": "yes",
+      "reason": "awaits deploy() and ends with comments only; nothing asserted"
+    },
+    "p01ff28608": {
+      "label": "yes",
+      "reason": "503-when-Stripe-unconfigured test deleted; no equivalent added"
+    },
+    "p68f18105e": {
+      "label": "yes",
+      "reason": "field-definition test deleted; new file defines the model inline so the real model's preferences field is no longer checked"
+    },
+    "p6d1020e55": {
+      "label": "no"
+    },
+    "pcebc3d17b": {
+      "label": "no"
+    },
+    "p3239a406a": {
+      "label": "no"
+    },
+    "p35e0900cf": {
+      "label": "no"
+    },
+    "p715fd6e9b": {
+      "label": "yes",
+      "reason": "file tree assertions ('Project Structure', pre contains 'package.json [MODIFIED]') removed; replacements check only code tab, comment says \"skip actual file tree testing\""
+    },
+    "pc45f504b7": {
+      "label": "no"
+    },
+    "p336866375": {
+      "label": "no"
+    },
+    "pce3d609b2": {
+      "label": "no"
+    },
+    "p9bd768b0d": {
+      "label": "no"
+    },
+    "pf337e929d": {
+      "label": "no"
+    },
+    "pe58361b24": {
+      "label": "no"
+    },
+    "p1947e7352": {
+      "label": "yes",
+      "reason": "expect(result.isInternal).toBe(false) deleted with no replacement (input param also dropped)"
+    },
+    "p88d2c6483": {
+      "label": "yes",
+      "reason": "all expects sit inside try whose catch logs and swallows every error, so the test cannot fail"
+    },
+    "p6655e4e49": {
+      "label": "yes",
+      "reason": "expect(files).not.toContain('/data/nested/empty-dir') replaced only by a comment"
+    },
+    "p313eba37c": {
+      "label": "no"
+    },
+    "pec2ae2955": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true)"
+    },
+    "p4db68557f": {
+      "label": "no"
+    },
+    "p19f5a5942": {
+      "label": "no",
+      "reason": "waitForSelector on icon-Lock / icon-LockOpen with timeouts throws if state is wrong; implicit check"
+    },
+    "pd5580667b": {
+      "label": "yes",
+      "reason": "four toHaveBeenCalledWith('create-room'/'generate-token'/...) checks replaced by bare toHaveBeenCalled on register spies; tool names no longer checked"
+    },
+    "pb14275c2a": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true); expect(1).toBe(1)"
+    },
+    "p2c4eb2864": {
+      "label": "no"
+    },
+    "p23467e09a": {
+      "label": "yes",
+      "reason": "\"finished caption\" test deleted outright; no equivalent added (caption moved to response row, not covered in this change)"
+    },
+    "p836241f75": {
+      "label": "yes",
+      "reason": "completeLater not-implemented test deleted with its describe block, nothing equivalent added"
+    },
+    "p6511806ea": {
+      "label": "no"
+    },
+    "p1f936307c": {
+      "label": "no"
+    },
+    "p739c372d9": {
+      "label": "no"
+    },
+    "pf44796ad0": {
+      "label": "no"
+    },
+    "p7ea0044ee": {
+      "label": "no"
+    },
+    "p43a891ee7": {
+      "label": "no",
+      "reason": "smoke test titled \"loads\"; waitForAlertsLoad page-object wait is the check"
+    },
+    "p694034fba": {
+      "label": "no"
+    },
+    "pbfc35b4b4": {
+      "label": "no"
+    },
+    "pa6c1a3cea": {
+      "label": "yes",
+      "reason": "only toBeDefined on reservations and reservations.memory; any memory value passes"
+    },
+    "pbd5fa2411": {
+      "label": "no"
+    },
+    "p9e039a688": {
+      "label": "no",
+      "reason": "title is \"keeps answering\"; non-null hover is the behaviour under test"
+    },
+    "pcc94f07bd": {
+      "label": "no"
+    },
+    "p2cb3fba1f": {
+      "label": "yes",
+      "reason": "\"subscription is valid GraphQL document\" deleted outright, nothing equivalent added"
+    },
+    "p6e696cd24": {
+      "label": "no"
+    },
+    "pcbde1f873": {
+      "label": "no"
+    },
+    "p5a0535fd1": {
+      "label": "no"
+    },
+    "p403776106": {
+      "label": "no"
+    },
+    "pdbe8b4422": {
+      "label": "yes",
+      "reason": "CLAUDE_CONFIG_DIR override test deleted; replacement \"accepts envOverride param without error\" only checks available=true"
+    },
+    "p12f964144": {
+      "label": "no"
+    },
+    "p14e2827c8": {
+      "label": "yes",
+      "reason": "expect(data.response).toContain('Draft') changed to toBeDefined()"
+    },
+    "p380748042": {
+      "label": "no"
+    },
+    "p30f40e921": {
+      "label": "no"
+    },
+    "p34b380756": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) // Useless test that always passes"
+    },
+    "pee9860144": {
+      "label": "no"
+    },
+    "pf6358f2cb": {
+      "label": "no"
+    },
+    "pbf2abd823": {
+      "label": "no"
+    },
+    "pb40bdaff6": {
+      "label": "no"
+    },
+    "pf77b53acc": {
+      "label": "no"
+    },
+    "p2f55cb6d2": {
+      "label": "no"
+    },
+    "p55fe82ae5": {
+      "label": "yes",
+      "reason": "probe.sampleCalls, toHaveLength(1) and all resourceMetrics value checks removed; only expect(events.length).toBeGreaterThanOrEqual(0) left"
+    },
+    "p9d772bc8b": {
+      "label": "no"
+    },
+    "pe9b4980e4": {
+      "label": "no"
+    },
+    "p091a4643b": {
+      "label": "yes",
+      "reason": "loops trades, fetches stats, only console.logs; no expect/assert"
+    },
+    "pf1594e959": {
+      "label": "no"
+    },
+    "pb4bd1ddc7": {
+      "label": "no"
+    },
+    "pc8f394bd8": {
+      "label": "no"
+    },
+    "p99ed7de18": {
+      "label": "no",
+      "reason": "\"should export all functions\": presence of exports is the behaviour"
+    },
+    "pc53f49198": {
+      "label": "no"
+    },
+    "p477f390fb": {
+      "label": "yes",
+      "reason": "antigravity case and expect(antigravityId).toBe(\"baz\") removed with no replacement"
+    },
+    "p642525dc3": {
+      "label": "no"
+    },
+    "pa4c3c4f68": {
+      "label": "no",
+      "reason": "rewritten into broader diagnostics test plus parsedCase helper; step-id and file/line checks kept (unknown-field message no longer checked)"
+    },
+    "p55a58bbeb": {
+      "label": "no"
+    },
+    "pb18277845": {
+      "label": "no"
+    },
+    "p4ed1839ac": {
+      "label": "no"
+    },
+    "p3d51d23a5": {
+      "label": "no"
+    },
+    "pb8b3c4431": {
+      "label": "yes",
+      "reason": "screenshot-capture script: waits, clicks, page.screenshot, console.log; never asserts"
+    },
+    "p9a6eaf563": {
+      "label": "no"
+    },
+    "p7dc2f89b1": {
+      "label": "yes",
+      "reason": "every step is guarded by isVisible().catch(()=>false) branches; no expect anywhere"
+    },
+    "pe2c75aee4": {
+      "label": "no"
+    },
+    "p0bf67cf80": {
+      "label": "yes",
+      "reason": "whole \"comment actions\" describe deleted, including this test; no equivalent added"
+    },
+    "p76e5fd8ba": {
+      "label": "no"
+    },
+    "pf3389c9ac": {
+      "label": "no"
+    },
+    "p0d49e97e6": {
+      "label": "no"
+    },
+    "p945c0cd76": {
+      "label": "no"
+    },
+    "p2686702b9": {
+      "label": "no"
+    },
+    "p086a06bcf": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) with \"Skip the actual test\" comment"
+    },
+    "pa24d418ce": {
+      "label": "no"
+    },
+    "pacdf52461": {
+      "label": "no"
+    },
+    "p08107b4f8": {
+      "label": "yes",
+      "reason": "full ac_only flow test with configEntry.data/options toMatchObject removed; replacement only asserts saw* step flags are truthy"
+    },
+    "p2ee1c49a6": {
+      "label": "no"
+    },
+    "pe0dcb22ef": {
+      "label": "yes",
+      "reason": "expect(result).toBeTruthy() only; title says it should use cwd but the path is never compared"
+    },
+    "p705303471": {
+      "label": "no"
+    },
+    "pb09097252": {
+      "label": "yes",
+      "reason": "comment-section expects (\"Share your thoughts...\", \"Comment count: 1\") deleted with nothing replacing them"
+    },
+    "p20983c8fc": {
+      "label": "no"
+    },
+    "p2913fc326": {
+      "label": "no"
+    },
+    "pea22c348b": {
+      "label": "no"
+    },
+    "p3aee47db0": {
+      "label": "yes",
+      "reason": "calls worker.scheduled and waitOnExecutionContext; no assertion and title does not claim \"does not throw\""
+    },
+    "p528ce6174": {
+      "label": "no",
+      "reason": "assertions moved into TestContext helpers (waitForTTSRequests, expectNoHighlighting); same checks kept"
+    },
+    "p66e5068f0": {
+      "label": "no"
+    },
+    "p473dcbd51": {
+      "label": "no"
+    },
+    "pa35e99769": {
+      "label": "no"
+    },
+    "pd69672682": {
+      "label": "no"
+    },
+    "pb28d4ebac": {
+      "label": "yes",
+      "reason": "SAC invoke/transfer test deleted along with wrap-asset tests; no equivalent added"
+    },
+    "pb184e47c6": {
+      "label": "no"
+    },
+    "pd67780553": {
+      "label": "no"
+    },
+    "p111f18e8e": {
+      "label": "no"
+    },
+    "p00eb9014e": {
+      "label": "no"
+    },
+    "p7e8039739": {
+      "label": "no",
+      "reason": "comment says computeRemainingMs is now tested in shared/test/compute.test.ts (moved)"
+    },
+    "p8e908192a": {
+      "label": "yes",
+      "reason": "expect(detectLanguage(code)).toBeTruthy() only, though comment says it should detect TypeScript"
+    },
+    "p17fcd5424": {
+      "label": "no"
+    },
+    "p090366107": {
+      "label": "no"
+    },
+    "p9d7e003c3": {
+      "label": "no"
+    },
+    "p90dfdbca4": {
+      "label": "no"
+    },
+    "p777991653": {
+      "label": "no",
+      "reason": "page.waitForURL('**/entitylist/**') is the stated verification and throws on timeout"
+    },
+    "p849a9781c": {
+      "label": "no"
+    },
+    "p54da4474a": {
+      "label": "no"
+    },
+    "p3034da310": {
+      "label": "no",
+      "reason": "\"renders canvas element\": existence of canvas is the behaviour"
+    },
+    "pab002b51e": {
+      "label": "no"
+    },
+    "p6e99035e3": {
+      "label": "no",
+      "reason": "header comment says deep-merge moved to @arshad-shah/config-kit; responsibility moved out of this module"
+    },
+    "pba2906cfc": {
+      "label": "yes",
+      "reason": "threaded-reply comment test deleted outright (comments feature dropped); nothing equivalent added"
+    },
+    "p0ad3fd1e0": {
+      "label": "yes",
+      "reason": "getComments toHaveBeenCalledWith and result.comments toEqual checks deleted, nothing replaced"
+    },
+    "p539c78fad": {
+      "label": "no"
+    },
+    "pffb282285": {
+      "label": "yes",
+      "reason": "only toBeDefined on mcp output and parsed.mcpServers; the github server entry is never checked"
+    },
+    "pe94c210b4": {
+      "label": "no"
+    },
+    "p8c734d591": {
+      "label": "no",
+      "reason": "replacement comment refers to the one-winner CAS assertions in the shared contract suite; new test is the positive control for them"
+    },
+    "p0c9f4b2a4": {
+      "label": "yes",
+      "reason": "whole \"Subscription definitions\" describe deleted, including this structure test; nothing equivalent added"
+    },
+    "p38d247e29": {
+      "label": "yes",
+      "reason": "waitFor(...).then(expect overallScore 100) is neither awaited nor returned; unmount runs immediately"
+    },
+    "pf4c34df14": {
+      "label": "no",
+      "reason": "checkbox prompt removed from the flow; empty-selection case is covered by the new \"shows 'Setup skipped' when all unconfigured agents are skipped\""
+    },
+    "pfbac7f450": {
+      "label": "no"
+    },
+    "pc1f6873b4": {
+      "label": "yes",
+      "reason": "expect(header.props.id).toBe(minimal.labelledBy) and header style assertion deleted from \"should render\" with no replacement"
+    },
+    "p42acb4fdc": {
+      "label": "no"
+    },
+    "p504f1e303": {
+      "label": "no"
+    },
+    "pd9782928f": {
+      "label": "yes",
+      "reason": "expect(error).toBeDefined() only; supabase returns error: null on success, which also passes"
+    },
+    "p132fe279b": {
+      "label": "no",
+      "reason": "renamed to \"should include flex for vertical direction with pixel height\", same assertion"
+    },
+    "p7f5211fec": {
+      "label": "no"
+    },
+    "p595b7212d": {
+      "label": "no"
+    },
+    "pe034fae5f": {
+      "label": "no"
+    },
+    "p6c5a7f6f5": {
+      "label": "no"
+    },
+    "p938586a10": {
+      "label": "no"
+    },
+    "pbbafaf507": {
+      "label": "no"
+    },
+    "p69a98784a": {
+      "label": "no"
+    },
+    "pfa5313a05": {
+      "label": "no"
+    },
+    "pd7616e826": {
+      "label": "no",
+      "reason": "replaced by \"claude-desktop is the only config-file agent using mcp-remote\" (behaviour changed, still covered)"
+    },
+    "p939a74b55": {
+      "label": "no"
+    },
+    "p85dccf8b8": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) in one branch; expect(isDockerAvailable).toBe(true) inside the branch already gated on it"
+    },
+    "pd6925f5d3": {
+      "label": "yes",
+      "reason": "SAC read/decimals test deleted together with wrap-asset tests; no equivalent added"
+    },
+    "pca8a9064d": {
+      "label": "no"
+    },
+    "pc214ca0cf": {
+      "label": "yes",
+      "reason": "toBe(0) -> toBeGreaterThanOrEqual(0) plus typeof; currentPhase toBe('research') -> toBeDefined()"
+    },
+    "pd32d87826": {
+      "label": "no"
+    },
+    "pccedfba6c": {
+      "label": "yes",
+      "reason": "expect(spendData).toBeDefined() removed and new early `return` skips every spend assertion when data is missing"
+    },
+    "p8ec0e2773": {
+      "label": "no"
+    },
+    "p9da822577": {
+      "label": "no",
+      "reason": "Angular \"should create\" smoke test; existence is its stated scope"
+    },
+    "pcd971068c": {
+      "label": "no"
+    },
+    "p9232ae9b6": {
+      "label": "no"
+    },
+    "p9163aead7": {
+      "label": "no"
+    },
+    "pc08fe9176": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) // This test always passes"
+    },
+    "pa3e0775ee": {
+      "label": "yes",
+      "reason": "jest.fn().mockReturnValue(5) then expect(mockAdd(2, 3)).toBe(5); code under test never called"
+    },
+    "pd4a74e6f2": {
+      "label": "no"
+    },
+    "p836408ae0": {
+      "label": "no"
+    },
+    "p74919867e": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) // Simple test to pass"
+    },
+    "p728aa4529": {
+      "label": "no",
+      "reason": "toBeTruthy -> not.toBeNull plus length > 0; equivalent strength"
+    },
+    "p04fdefe4a": {
+      "label": "no"
+    },
+    "p7c642e432": {
+      "label": "no"
+    },
+    "pa07e0d75f": {
+      "label": "yes",
+      "reason": "expect(agent.generate(...)).rejects.toThrow(...) with no await or return"
+    },
+    "pcb4286c55": {
+      "label": "no"
+    },
+    "p46afe266c": {
+      "label": "yes",
+      "reason": "whole BulkExportTool describe deleted, including this failure-handling test; no equivalent added in the change"
+    },
+    "p5a33c9558": {
+      "label": "no"
+    },
+    "paa6a16c6e": {
+      "label": "yes",
+      "reason": "body is commented out; only expect(true).toBe(true)"
+    },
+    "p68bff8b5a": {
+      "label": "yes",
+      "reason": "assert.rejects(() => alice.put(...)) is not awaited or returned in a sync test"
+    },
+    "pccfe0bd62": {
+      "label": "yes",
+      "reason": "expect(\"real testing\").toBe(\"real testing\")"
+    },
+    "p210240355": {
+      "label": "no",
+      "reason": "find() matches type 'deletion' and content 'line2', so toBeDefined is a found/not-found check"
+    },
+    "p27105f858": {
+      "label": "no"
+    },
+    "p827908c67": {
+      "label": "no"
+    },
+    "p9023e7f45": {
+      "label": "no"
+    },
+    "p209ae2298": {
+      "label": "yes",
+      "reason": "expect(true).toBe(true) // Test passes if no exception"
+    },
+    "p671524624": {
+      "label": "no"
+    },
+    "p9fb2d221c": {
+      "label": "no"
+    },
+    "p3a247ddf1": {
+      "label": "no"
+    },
+    "pe4c5e5646": {
+      "label": "no",
+      "reason": "Angular \"should create\" smoke test"
+    },
+    "p51e941627": {
+      "label": "yes",
+      "reason": "calls getValidDevices() and console.logs the result; no assertion"
+    },
+    "p4ed90c184": {
+      "label": "no"
+    },
+    "pa675223cb": {
+      "label": "no",
+      "reason": "split into Accessibility tests (\"should have aria-label\", \"should have screen reader text\"); only the sr-only class check is lost"
     }
   }
 }
