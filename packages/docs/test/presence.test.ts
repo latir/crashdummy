@@ -138,7 +138,7 @@ describe('foundInText (the presence search)', () => {
     }
   });
 
-  test('the tables are rebuilt only when the names halve or the shortest grows', () => {
+  test('the table is rebuilt only when the names halve', () => {
     // Copilot round 1 on PR #36: rebuilding after every text that found a name, each time over
     // all the names left, was quadratic in the names. Here each text finds one name.
     const n = 1000;
@@ -146,8 +146,8 @@ describe('foundInText (the presence search)', () => {
     const texts = [...names].map((x) => `const ${x} = 1;\n`);
     const work = { builds: 0 };
     expect(foundInText(texts, names, work).size).toBe(n);
-    // One initial build, one per halving, one per distinct length the shortest name grows to (7, 8, 9).
-    expect(work.builds).toBeLessThanOrEqual(1 + Math.ceil(Math.log2(n)) + 3);
+    // One initial build and one per halving.
+    expect(work.builds).toBeLessThanOrEqual(1 + Math.ceil(Math.log2(n)));
   });
 
   test('a crowded trigram bucket: the token lookup finds the same names as the regex', () => {
@@ -196,6 +196,24 @@ describe('foundInText (the presence search)', () => {
       return work.checks;
     };
     expect(checksFor(all.length)).toBeLessThanOrEqual(Math.max(checksFor(6), 1) * 2);
+  });
+
+  test('table insertions stay linear when names are found in increasing length', () => {
+    // Copilot round 2 on PR #54: each text finds the shortest name left, so the shortest length
+    // grows after every text; rebuilding the table each time was cubic in the names.
+    const n = 300;
+    const names = Array.from({ length: n }, (_, i) => `n${'x'.repeat(i + 5)}`);
+    const trigrams = names.reduce((sum, x) => sum + x.length - 2, 0);
+    const work = { builds: 0, inserts: 0 };
+    expect(
+      foundInText(
+        names.map((x) => `${x};`),
+        new Set(names),
+        work,
+      ).size,
+    ).toBe(n);
+    // The first build, then rebuilds only on halving: at most twice the first build in total.
+    expect(work.inserts).toBeLessThanOrEqual(3 * trigrams);
   });
 
   test('a name that is not an identifier is refused', () => {

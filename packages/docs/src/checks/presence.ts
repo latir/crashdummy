@@ -61,13 +61,14 @@ function trigramAt(text: string, e: number): number {
  * Shorter names are found with `indexOf`, or, past `MAX_INDEXOF` of them, by one pass over the
  * word tokens. Every candidate passes the same word boundary and comment-line tests as the regex
  * did. Linear in the texts whatever the names (`work.checks` counts the candidates, for tests),
- * and the trigram set is rebuilt only when the shortest name sought grows or the names sought
- * halve (`work.builds` counts the builds).
+ * and the trigram table is rebuilt only when the names sought halve (`work.builds` counts the
+ * builds, `work.inserts` the table insertions); when the shortest name sought grows, only the
+ * sampling stride does.
  */
 export function foundInText(
   texts: Iterable<string>,
   names: ReadonlySet<string>,
-  work?: { builds: number; checks?: number },
+  work?: { builds: number; checks?: number; inserts?: number },
 ): Set<string> {
   const found = new Set<string>();
   if (names.size === 0) return found;
@@ -100,6 +101,7 @@ export function foundInText(
       minLength = Math.min(minLength, name.length);
       for (let e = 2; e < name.length; e++) {
         const key = trigramAt(name, e);
+        if (work?.inserts !== undefined) work.inserts++;
         grams[key] = 1;
         const list = table.get(key);
         if (list) list.push(name, e - 2);
@@ -203,7 +205,13 @@ export function foundInText(
     const left = names.size - found.size;
     while (next < byLength.length && found.has(byLength[next]!)) next++;
     const shortest = next < byLength.length ? byLength[next]!.length : Infinity;
-    if (left <= sought / 2 || shortest > minLength) build();
+    if (left <= sought / 2) build();
+    else if (shortest > minLength) {
+      // Only the stride grows: the table keeps the found names, which are skipped (Copilot
+      // round 2 on PR #54: rebuilding here after every text was cubic in the names).
+      minLength = shortest;
+      step = shortest === Infinity ? 0 : shortest - 2;
+    }
   }
   return found;
 }
