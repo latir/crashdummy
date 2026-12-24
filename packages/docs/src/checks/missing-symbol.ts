@@ -374,17 +374,24 @@ function nearMissIndex(
   const wantedKeys = new Set<string>();
   // tail length → tails, so an exported name is looked up once per distinct length
   const wantedTails = new Map<number, Set<string>>();
+  // Exact numeric pre-checks, so most exported names cost no string (CD-44): the first and last
+  // code units of a wanted key, and the last two code units of a wanted tail.
+  const pair = (s: string, i: number, j: number) => s.charCodeAt(i) * 65536 + s.charCodeAt(j);
+  const wantedEnds = new Set<number>();
+  const tailEnds = new Set<number>();
   for (const name of names) {
     const key = keyOf(name);
     const keys: string[] = [];
     if (key.ends !== undefined) {
       for (let d = -2; d <= 2; d++) keys.push(`${key.ends}\0${key.length + d}`);
       for (const k of keys) wantedKeys.add(k);
+      wantedEnds.add(pair(key.ends, 0, 1));
     }
     if (key.tail !== '') {
       let tails = wantedTails.get(key.tail.length);
       if (!tails) wantedTails.set(key.tail.length, (tails = new Set()));
       tails.add(key.tail);
+      tailEnds.add(pair(key.tail, key.tail.length - 2, key.tail.length - 1));
     }
     if (keys.length > 0 || key.tail !== '') probes.push({ name, keys, tail: key.tail });
   }
@@ -402,8 +409,13 @@ function nearMissIndex(
       const text = ctx.read(path);
       if (!text.includes('export')) continue;
       for (const e of exportedNames(text)) {
-        const key = `${e[0]!}${e[e.length - 1]!}\0${e.length}`;
-        if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        const n = e.length;
+        if (wantedEnds.has(pair(e, 0, n - 1))) {
+          const key = `${e[0]!}${e[n - 1]!}\0${n}`;
+          if (wantedKeys.has(key)) push(byKey, key, { name: e, path });
+        }
+        // A tail has at least 6 characters, so an `e` that ends with it has the same last two.
+        if (n < 2 || !tailEnds.has(pair(e, n - 2, n - 1))) continue;
         for (const [length, tails] of wantedTails) {
           if (e.length < length) continue;
           const tail = e.slice(e.length - length);
