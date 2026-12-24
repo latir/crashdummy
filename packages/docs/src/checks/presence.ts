@@ -1,0 +1,160 @@
+/**
+ * The presence search of `stale/missing-symbol` (spec §6): which names occur as a whole word on
+ * a non-comment line of some source text. Split out in CD-44, which replaced one big alternation
+ * regex with a sampled trigram filter that gives the same answers several times faster.
+ */
+
+/** A line that is only comment: `// x`, `/* x`, ` * x` (JSDoc), `<!-- x`. */
+export const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*|<!--)/;
+/** A Unicode escape, which may spell an identifier (`load\u0043onfig`). */
+const ESCAPE = /\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})/g;
+/** What a name must be: ASCII word characters, as `symbolCandidates` gives them. */
+const NAME = /^[\w$]+$/;
+/** Names this long or longer are found by sampled trigrams; shorter ones by `indexOf`. */
+const SAMPLED = 6;
+
+/** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
+export function decodeEscapes(text: string): string {
+  if (!text.includes('\\u')) return text;
+  return text.replace(ESCAPE, (raw, braced: string | undefined, four: string | undefined) => {
+    const code = parseInt(braced ?? four!, 16);
+    return code <= 0x10ffff ? String.fromCodePoint(code) : raw;
+  });
+}
+
+/** `[\w$]` for a UTF-16 code unit, as the regex `\w` reads it without the `u` flag. */
+function isWord(c: number): boolean {
+  return (
+    (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95 || c === 36
+  );
+}
+
+/** The key of the three ASCII characters ending at `e`, or -1 when one is not ASCII. */
+function trigramAt(text: string, e: number): number {
+  const a = text.charCodeAt(e - 2);
+  const b = text.charCodeAt(e - 1);
+  const c = text.charCodeAt(e);
+  return (a | b | c) > 127 ? -1 : (a << 14) | (b << 7) | c;
+}
+
+/**
+ * The names among `names` that occur as a whole word (not next to `[\w$]`) on a non-comment
+ * line (`COMMENT_LINE`) of some text in `texts`, Unicode escapes decoded. Stops once every name
+ * is found. Names must be ASCII word characters (`[\w$]+`).
+ *
+ * Same answers as one regex `(?<![\w$])(?:a|b|…)(?![\w$])` over each text (CD-34), which it
+ * replaced (CD-44): such a regex scans every position at a few nanoseconds a character, and on a
+ * large monorepo the last names are found only near the end of the sources. Because a name is all
+ * word characters, a whole-word occurrence is a whole word token, so occurrences of two names
+ * never overlap and each name can be looked for on its own.
+ *
+ * A name of `SAMPLED` or more characters is found by trigrams. With `m` the shortest such name
+ * still sought, an occurrence of length `len >= m` holds the trigrams ending at `len - 2 >= m - 2`
+ * consecutive positions, so one of the positions `2, 2 + (m - 2), 2 + 2(m - 2), …` falls inside
+ * it. Only the trigrams ending there are looked up in the names' trigram table; each hit is
+ * verified in place. Shorter names are found with `indexOf`. Every candidate passes the same word
+ * boundary and comment-line tests as the regex did. Linear: per text, the sampled positions plus
+ * the hits, and the tables are rebuilt only when the shortest name sought grows or the names
+ * sought halve (`work.builds` counts the builds, for tests).
+ */
+export function foundInText(
+  texts: Iterable<string>,
+  names: ReadonlySet<string>,
+  work?: { builds: number },
+): Set<string> {
+  const found = new Set<string>();
+  if (names.size === 0) return found;
+  for (const name of names) {
+    if (!NAME.test(name)) throw new Error(`not an identifier: ${JSON.stringify(name)}`);
+  }
+  const grams = new Uint8Array(1 << 21); // trigram key → 1 when some sampled name holds it
+  let table = new Map<number, (string | number)[]>(); // trigram key → name, offset, name, offset …
+  let short: string[] = [];
+  let step = 0; // 0: no sampled name left
+  let minLength = 0;
+  let sought = 0; // the names the tables were built from
+  const build = () => {
+    if (work) work.builds++;
+    grams.fill(0);
+    table = new Map();
+    short = [];
+    minLength = Infinity;
+    sought = 0;
+    for (const name of names) {
+      if (found.has(name)) continue;
+      sought++;
+      if (name.length < SAMPLED) {
+        short.push(name);
+        continue;
+      }
+      minLength = Math.min(minLength, name.length);
+      for (let e = 2; e < name.length; e++) {
+        const key = trigramAt(name, e);
+        grams[key] = 1;
+        const list = table.get(key);
+        if (list) list.push(name, e - 2);
+        else table.set(key, [name, e - 2]);
+      }
+    }
+    step = minLength === Infinity ? 0 : minLength - 2;
+  };
+  build();
+  // The sampled names, shortest first, and the first that may be unfound: the shortest name
+  // still sought is found in amortized constant time.
+  const byLength = [...names]
+    .filter((x) => x.length >= SAMPLED)
+    .sort((a, b) => a.length - b.length);
+  let next = 0;
+
+  for (const raw of texts) {
+    const text = decodeEscapes(raw);
+    const n = text.length;
+    // The line of the last candidate and whether it is a comment line, as the regex pass had it.
+    let lineStart = 0;
+    let lineEnd = -1;
+    let comment = false;
+    const counts = (at: number, length: number): boolean => {
+      if (at > 0 && isWord(text.charCodeAt(at - 1))) return false;
+      if (at + length < n && isWord(text.charCodeAt(at + length))) return false;
+      if (at < lineStart || at > lineEnd) {
+        lineStart = text.lastIndexOf('\n', at) + 1;
+        lineEnd = text.indexOf('\n', at);
+        if (lineEnd === -1) lineEnd = n;
+        comment = COMMENT_LINE.test(text.slice(lineStart, Math.min(lineEnd, lineStart + 200)));
+      }
+      return !comment;
+    };
+    const before = found.size;
+    for (const name of short) {
+      if (found.has(name)) continue;
+      for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+        if (counts(at, name.length)) {
+          found.add(name);
+          break;
+        }
+      }
+    }
+    if (found.size === names.size) return found;
+    if (step > 0) {
+      for (let e = 2; e < n; e += step) {
+        const key = trigramAt(text, e);
+        if (key === -1 || grams[key] === 0) continue;
+        const list = table.get(key)!;
+        for (let i = 0; i < list.length; i += 2) {
+          const name = list[i] as string;
+          if (found.has(name)) continue;
+          const at = e - 2 - (list[i + 1] as number);
+          if (at >= 0 && text.startsWith(name, at) && counts(at, name.length)) {
+            if (found.add(name).size === names.size) return found;
+          }
+        }
+      }
+    }
+    if (found.size === before) continue;
+    const left = names.size - found.size;
+    while (next < byLength.length && found.has(byLength[next]!)) next++;
+    const shortest = next < byLength.length ? byLength[next]!.length : Infinity;
+    if (left <= sought / 2 || shortest > minLength) build();
+  }
+  return found;
+}
