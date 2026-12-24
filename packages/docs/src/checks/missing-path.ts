@@ -151,21 +151,33 @@ function found(repo: Repo, path: string): boolean {
   return (dir === '' || repo.exists(dir)) && moduleMatch(posix.basename(path), repo.list(dir));
 }
 
-/** Some repo path is `path` or ends with `/path`, also as a module specifier. */
-function foundAsSuffix(repo: Repo, path: string): boolean {
+/**
+ * Some repo path is `path` or ends with `/path`, also as a module specifier (`moduleMatch`).
+ * `moduleMatch` holds for a directory listing when it holds for one of its names, so instead of
+ * grouping every repo path by directory (CD-44: linear in the repo per span), only the entries
+ * named as `moduleMatch` asks are looked up, and their parents tested against `path`'s directory.
+ */
+export function foundAsSuffix(repo: Repo, path: string): boolean {
   if (repo.hasSuffix(path)) return true;
   const name = posix.basename(path);
   const dir = posix.dirname(path) === '.' ? '' : posix.dirname(path);
-  const byDir = new Map<string, string[]>();
-  for (const p of repo.paths()) {
-    const at = p.lastIndexOf('/');
-    const parent = at === -1 ? '' : p.slice(0, at);
-    if (dir !== '' && parent !== dir && !parent.endsWith(`/${dir}`)) continue;
-    const names = byDir.get(parent) ?? [];
-    names.push(p.slice(at + 1));
-    byDir.set(parent, names);
+  const under = (parent: string) => dir === '' || parent === dir || parent.endsWith(`/${dir}`);
+  if (name === '') {
+    // Unreachable for a candidate (never empty), kept exact: any dot-file matches.
+    return repo.paths().some((p) => {
+      const at = p.lastIndexOf('/');
+      return p[at + 1] === '.' && under(at === -1 ? '' : p.slice(0, at));
+    });
   }
-  return [...byDir.values()].some((names) => moduleMatch(name, names));
+  // `${name}.…` for an extensionless name: entries whose stem is `name`.
+  if (extensionless(name) && repo.parentsOfStem(name).some(under)) return true;
+  const ext = posix.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  const exact = [
+    ...MODULE_EXTENSIONS.map((e) => `${name}${e}`),
+    ...(OUTPUT_TO_SOURCE[ext] ?? []).map((e) => `${stem}${e}`),
+  ];
+  return exact.some((n) => repo.parentsOf(n).some(under));
 }
 
 /** The root-relative directory of a root-relative path ('' for the root). */

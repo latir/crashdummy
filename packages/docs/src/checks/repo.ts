@@ -23,6 +23,15 @@ export interface Repo {
   hasSuffix(path: string): boolean;
   /** Every file and directory under the root (as `hasSuffix` sees them), in walk order. */
   paths(): readonly string[];
+  /** The parent directories ('' for the root) of every entry in `paths` named `name`. */
+  parentsOf(name: string): readonly string[];
+  /**
+   * The parent directories of every entry in `paths` whose name, up to its first `.` after the
+   * first character, is `stem` (`vite.config.ts` and `vite.ts` under `vite`; `.env.local`
+   * under `.env`). For a `stem` with no `.` after its first character, these are exactly the
+   * entries whose name starts with `${stem}.`.
+   */
+  parentsOfStem(stem: string): readonly string[];
   /** Root-relative paths of every `package.json`, sorted. */
   packageJsons(): readonly string[];
   /**
@@ -74,6 +83,29 @@ function createRepo(root: string): Repo {
     all = { paths, packages: packages.sort() };
     return all;
   };
+  /** Entry name → parents, and stem → parents, over `index().paths`; built on first use. */
+  let names: { byName: Map<string, string[]>; byStem: Map<string, string[]> } | null = null;
+  const nameIndex = () => {
+    if (names) return names;
+    const byName = new Map<string, string[]>();
+    const byStem = new Map<string, string[]>();
+    const add = (map: Map<string, string[]>, key: string, parent: string) => {
+      const list = map.get(key);
+      if (list) list.push(parent);
+      else map.set(key, [parent]);
+    };
+    for (const p of index().paths) {
+      const at = p.lastIndexOf('/');
+      const name = p.slice(at + 1);
+      const parent = at === -1 ? '' : p.slice(0, at);
+      add(byName, name, parent);
+      const dot = name.indexOf('.', 1);
+      if (dot !== -1) add(byStem, name.slice(0, dot), parent);
+    }
+    names = { byName, byStem };
+    return names;
+  };
+  const none: readonly string[] = [];
   const listings = new Map<string, readonly string[]>();
   const list = (dir: string): readonly string[] => {
     let names = listings.get(dir);
@@ -101,8 +133,19 @@ function createRepo(root: string): Repo {
   return {
     exists,
     list,
-    hasSuffix: (path) => index().paths.some((p) => p === path || p.endsWith(`/${path}`)),
+    // `p === path || p.endsWith(`/${path}`)` over every path, asked of the paths named like
+    // `path`'s last segment only: such a `p` is `${parent}/${name}` with `parent` equal to
+    // `path`'s directory or ending with `/${directory}` (any parent when `path` has no `/`).
+    hasSuffix: (path) => {
+      const at = path.lastIndexOf('/');
+      const parents = nameIndex().byName.get(path.slice(at + 1)) ?? none;
+      if (at === -1) return parents.length > 0;
+      const dir = path.slice(0, at);
+      return parents.some((q) => q === dir || q.endsWith(`/${dir}`));
+    },
     paths: () => index().paths,
+    parentsOf: (name) => nameIndex().byName.get(name) ?? none,
+    parentsOfStem: (stem) => nameIndex().byStem.get(stem) ?? none,
     packageJsons: () => index().packages,
     ignored: (paths) => {
       if (paths.length === 0) return new Set();
