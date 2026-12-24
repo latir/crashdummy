@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 14;
+export const SUMMARY_VERSION = 15;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -1265,9 +1265,29 @@ interface RawTest {
   fnParam?: number;
   /** Returned by the helper (`return test(name, fn)`), so nothing after it runs. */
   returned?: boolean;
+  /** Returned with nothing guarding it (no `if`, loop, `try` or `switch`), so what follows never runs. */
+  exits?: boolean;
+  /** In a `finally` block: it runs whatever the rest of the helper does. */
+  inFinally?: boolean;
   /** A branch of a conditional (`ci ? test(...) : test.skip(...)`): where the conditional starts. */
   alternativeOf?: number;
 }
+
+/** Statements and expressions that may skip what they contain, or run it more than once. */
+const GUARDS = new Set([
+  'IfStatement',
+  'SwitchStatement',
+  'TryStatement',
+  'CatchClause',
+  'ForStatement',
+  'ForInStatement',
+  'ForOfStatement',
+  'WhileStatement',
+  'DoWhileStatement',
+  'LogicalExpression',
+  'ConditionalExpression',
+  'LabeledStatement',
+]);
 
 /** A call to a function that may register tests, made where tests are declared. */
 interface Invocation {
@@ -1438,10 +1458,40 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    */
   const testCallbackFns = new Map<AstNode, Set<number>>();
   /** The function a name refers to from inside `ancestors`, or undefined when it is not one. */
+  /**
+   * The last `name = value` written as a statement in these blocks before `before`: what a `let`
+   * or `var` holds at a call (`let wrapped; wrapped = (name, fn) => test(name, fn)`).
+   */
+  const assignedBefore = (
+    name: string,
+    blocks: readonly AstNode[],
+    before: number,
+  ): AstNode | undefined => {
+    let last: AstNode | undefined;
+    for (const block of blocks) {
+      if (
+        block.type !== 'Program' &&
+        block.type !== 'BlockStatement' &&
+        block.type !== 'StaticBlock'
+      ) {
+        continue;
+      }
+      for (const stmt of children(block, 'body')) {
+        if (stmt.start >= before || stmt.type !== 'ExpressionStatement') continue;
+        const e = child(stmt, 'expression');
+        const left = e?.type === 'AssignmentExpression' ? child(e, 'left') : undefined;
+        if (str(e ?? stmt, 'operator') !== '=' || left?.type !== 'Identifier') continue;
+        if (str(left, 'name') !== name) continue;
+        if (!last || stmt.start > last.start) last = child(e!, 'right');
+      }
+    }
+    return last;
+  };
   const resolveFunction = (
     name: string,
     ancestors: readonly AstNode[],
     depth = 0,
+    before = Number.POSITIVE_INFINITY,
   ): AstNode | undefined => {
     for (let i = ancestors.length - 1; i >= 0; i--) {
       const a = ancestors[i]!;
@@ -1461,11 +1511,21 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           for (const d of children(stmt, 'declarations')) {
             const id = child(d, 'id');
             if (id?.type !== 'Identifier' || str(id, 'name') !== name) continue;
-            const init = child(d, 'init');
+            // a `let` or `var` holds what was last assigned to it before the call
+            const assigned =
+              str(stmt, 'kind') === 'const'
+                ? undefined
+                : assignedBefore(name, ancestors.slice(i), before);
+            const init = assigned ?? child(d, 'init');
             const fn = init ? unwrap(init) : undefined;
             // `const alias = wrapped`: the function the other name holds, from where it is declared
             if (fn?.type === 'Identifier' && depth < 4) {
-              return resolveFunction(str(fn, 'name') ?? '', ancestors.slice(0, i + 1), depth + 1);
+              return resolveFunction(
+                str(fn, 'name') ?? '',
+                ancestors.slice(0, i + 1),
+                depth + 1,
+                assigned ? assigned.start : before,
+              );
             }
             return fn && isFunction(fn) ? fn : undefined;
           }
@@ -1558,7 +1618,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const callee = child(node, 'callee');
       const c = callee ? unwrap(callee) : undefined;
       const wrapper =
-        c?.type === 'Identifier' ? resolveFunction(str(c, 'name') ?? '', ancestors) : undefined;
+        c?.type === 'Identifier'
+          ? resolveFunction(str(c, 'name') ?? '', ancestors, 0, node.start)
+          : undefined;
       const args = children(node, 'arguments');
       for (const slot of wrapper ? slotsOf(wrapper) : []) {
         const arg = args[slot.fnParam] ? unwrap(args[slot.fnParam]!) : undefined;
@@ -1567,7 +1629,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           wrapperCallbacks.add(arg);
           markCallback(arg, slot.contextParam);
         } else if (arg?.type === 'Identifier') {
-          const target = resolveFunction(str(arg, 'name') ?? '', ancestors);
+          const target = resolveFunction(str(arg, 'name') ?? '', ancestors, 0, node.start);
           if (target) {
             wrapperCallbacks.add(target);
             markCallback(target, slot.contextParam);
@@ -1916,6 +1978,17 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             ) {
               raw.returned = true;
             }
+            // what lies between the registration and the helper's own function
+            const top = ctx.ancestors.lastIndexOf(helper.def.node);
+            let guarded = raw.alternativeOf !== undefined;
+            for (let k = Math.max(top, 0) + 1; k < ctx.ancestors.length; k++) {
+              const a = ctx.ancestors[k]!;
+              const inner = ctx.ancestors[k + 1] ?? node;
+              if (a.type === 'TryStatement' && child(a, 'finalizer') === inner)
+                raw.inFinally = true;
+              if (GUARDS.has(a.type)) guarded = true;
+            }
+            if (raw.returned && !guarded && !raw.inFinally) raw.exits = true;
           }
           // a function that registers tests only does so where it is called
           if (helper?.def) helper.def.templates.push(raw);
@@ -2501,7 +2574,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const byTitle = new Map<string, RawTest[]>();
       const out: RawTest[] = [];
       for (const t of templates) {
-        if (t.nameParam === undefined) out.push(t);
+        // a registration in `finally` runs whatever happened before it: never an alternative
+        if (t.nameParam === undefined || t.inFinally) out.push(t);
         else {
           const key = `${t.nameParam}\u0000${t.path.join('\u0000')}`;
           byTitle.set(key, [...(byTitle.get(key) ?? []), t]);
@@ -2511,7 +2585,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         // the branches of one conditional register one test between them
         const branches = new Map<number, RawTest[]>();
         const group: RawTest[] = [];
-        for (const t of [...raw].sort((a, b) => a.order - b.order)) {
+        const sorted = [...raw].sort((a, b) => a.order - b.order);
+        // an unguarded `return test(...)` ends the helper: what is written after it never runs
+        const exit = sorted.findIndex((t) => t.exits === true);
+        for (const t of exit < 0 ? sorted : sorted.slice(0, exit + 1)) {
           if (t.alternativeOf === undefined) group.push(t);
           else if (branches.has(t.alternativeOf)) branches.get(t.alternativeOf)!.push(t);
           else {
@@ -2548,9 +2625,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const out: Partial<RawTest> = {};
       const titleArg =
         template.nameParam !== undefined ? call.args?.[template.nameParam] : undefined;
-      const title = titleArg ? staticString(titleArg) : undefined;
-      if (title !== undefined) {
-        out.name = title;
+      // the call's title, as a direct test would have it: its text when it is not a literal
+      if (titleArg) {
+        out.name = nameOf(source, titleArg);
         if (call.loc) out.loc = call.loc;
       }
       const bodyArg = template.fnParam !== undefined ? call.args?.[template.fnParam] : undefined;
@@ -2572,7 +2649,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         out.fnRef = { node: fn, scope: call.scope, ...(def !== undefined ? { def } : {}) };
         out.bodyHash = undefined;
         // a named body that skips itself skips the test; a body declared below is found by name
-        const mod = (def ?? call.scope.lookup(str(fn, 'name') ?? '')?.helper)?.modifier;
+        // `null` was captured: not a local helper at the call, whatever the name holds later
+        const resolved =
+          def !== undefined ? (def ?? undefined) : call.scope.lookup(str(fn, 'name') ?? '')?.helper;
+        const mod = resolved?.modifier;
         if (mod) {
           out.modifier = pickModifier(
             [template.modifier, mod].filter((m): m is TestModifier => m !== undefined),
