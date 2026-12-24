@@ -70,6 +70,31 @@ const BOOLEAN_SUBJECT =
 /** Whether source text reads as a yes/no value. */
 export const looksBoolean = (text) => BOOLEAN_SUBJECT.test(text.trim());
 
+const QUERY_NAME =
+  /^((get|query|find)(All)?By\w+|querySelector(All)?|find|locator|attributes|getAttribute)$/;
+
+/**
+ * A page query, whose result is the check: `screen.getByText('x')`. `oracle/weak-matcher` leaves
+ * `toBeTruthy()` on one alone, so weakening a check on one to it is not a defect the rule should
+ * report. Read from the syntax, as the rule's `isPresenceQuery` does: a property of the result
+ * (`.textContent`, `.textContent.trim()`) is not the query.
+ */
+export function looksLikeQuery(node) {
+  let n = node;
+  while (n && (n.type === 'ParenthesizedExpression' || n.type === 'AwaitExpression')) {
+    n = n.type === 'AwaitExpression' ? n.argument : n.expression;
+  }
+  if (n?.type !== 'CallExpression') return false;
+  const c = n.callee;
+  const name =
+    c?.type === 'Identifier'
+      ? c.name
+      : c?.type === 'MemberExpression' && !c.computed
+        ? c.property?.name
+        : undefined;
+  return QUERY_NAME.test(name ?? '');
+}
+
 /** The assertions of a test that are plain `expect(...).matcher(...)` chains written in the test. */
 function expectChains(f) {
   return f.assertions.filter(
@@ -179,6 +204,7 @@ export function candidates(analysis, source) {
           !a.negated &&
           a.node.callee.property &&
           !looksBoolean(a.subjectText ?? '') &&
+          !looksLikeQuery(a.subject) &&
           !(
             a.node.arguments?.[0]?.type === 'Literal' &&
             typeof a.node.arguments[0].value === 'boolean'
