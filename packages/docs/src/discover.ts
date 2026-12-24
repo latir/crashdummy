@@ -40,6 +40,7 @@ export const HARNESS_DIRS: ReadonlySet<string> = new Set([
   '.claude',
   '.cursor',
   '.github',
+  '.opencode',
   '.windsurf',
 ]);
 /** Committed fixture files carry this suffix and are never agent files (ADR 0005). */

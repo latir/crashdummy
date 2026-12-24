@@ -44,12 +44,27 @@ export type LoadRule =
    * `SKILL.md`). Every file in it is on-demand. `SKILL.md`'s description is loaded always at
    * the report root, conditional below it, and never with `disable-model-invocation: true`.
    */
-  | { kind: 'skill'; roots: readonly string[] }
+  | {
+      kind: 'skill';
+      roots: readonly string[];
+      /**
+       * Only a `description` is loaded: without one, nothing is (OpenCode). Otherwise the body's
+       * first paragraph stands in, as in Claude Code.
+       */
+      requireDescription?: true;
+    }
   /**
    * A one-file skill (a Claude Code command): the file is on-demand, its description (or first
    * paragraph) is loaded always, and never with `disable-model-invocation: true`.
    */
-  | { kind: 'command' };
+  | { kind: 'command' }
+  /**
+   * A subagent definition (CD-53): the file (its system prompt) is on-demand, its `description`
+   * is loaded always under `root` at the report root, conditional in a copy of `root` below it,
+   * and not at all without one. With `requireName` a file without a usable `name` or without a
+   * `description` is not an agent definition (Claude Code skips it).
+   */
+  | { kind: 'agent'; root: string; requireName?: true };
 
 export interface RegistryEntry {
   /** Stable id, reported in `AgentFile.harnesses`. */
@@ -128,6 +143,20 @@ export const REGISTRY: readonly RegistryEntry[] = [
     source: 'https://code.claude.com/docs/en/skills',
   },
   {
+    // https://code.claude.com/docs/en/sub-agents (read 2026-12-24): "Those descriptions take up
+    // context, so keep them short ... move detail into each subagent's system prompt, which only
+    // loads when that subagent runs"; "every .claude/agents/ between there and the repository
+    // root is scanned" (nested folders: conditional, like a nested CLAUDE.md); "Claude Code scans
+    // .claude/agents/ and ~/.claude/agents/ recursively"; "No name: Claude Code treats the file as
+    // documentation kept beside your agents" and "A name but no description: Claude Code skips
+    // the file" (not claimed).
+    id: 'claude-agents',
+    tool: 'claude-code',
+    paths: ['**/.claude/agents/**/*.md'],
+    load: { kind: 'agent', root: '.claude/agents', requireName: true },
+    source: 'https://code.claude.com/docs/en/sub-agents',
+  },
+  {
     // https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/gemini-md.md
     // Nested files: the docs disagree on when they load (spec §14.3); treated as conditional.
     id: 'gemini-md',
@@ -145,6 +174,20 @@ export const REGISTRY: readonly RegistryEntry[] = [
     load: { kind: 'fixed', load: 'always' },
     source:
       'https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions',
+  },
+  {
+    // https://docs.github.com/en/copilot/concepts/customizations/agent-skills (read 2026-12-24
+    // from its source in github/docs; docs.github.com is not reachable here): "Project skills,
+    // stored in your repository (.github/skills, .claude/skills, or .agents/skills)"; "Copilot
+    // will decide when to use your skills based on your prompt and the skill's description. When
+    // Copilot chooses to use a skill, the SKILL.md file will be injected in the agent's context".
+    // Root `.github` only, as for Copilot instructions. Its reads of `.claude/skills` and
+    // `.agents/skills` are not modelled (spec §3).
+    id: 'copilot-skills',
+    tool: 'copilot',
+    paths: ['.github/skills/*/**'],
+    load: { kind: 'skill', roots: ['.github/skills'] },
+    source: 'https://docs.github.com/en/copilot/concepts/customizations/agent-skills',
   },
   {
     // https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions
@@ -209,6 +252,32 @@ export const REGISTRY: readonly RegistryEntry[] = [
     paths: ['**/.cursor/skills/*/**', '**/.agents/skills/*/**'],
     load: { kind: 'skill', roots: ['.cursor/skills', '.agents/skills'] },
     source: 'https://docs.grok.com/build/agents-window/skills',
+  },
+  {
+    // https://docs.grok.com/build/agents-window/subagents (cursor.com redirects there; read
+    // 2026-12-24): project subagents live in `.cursor/agents/`; `description` is the "Short
+    // description shown in Task tool hints. Agent reads this to decide delegation"; `name` is
+    // optional ("Derived from filename"). Subfolders and nested project folders are not
+    // documented: root, direct children only. Its read of `.claude/agents/` is not modelled.
+    id: 'cursor-agents',
+    tool: 'cursor',
+    paths: ['.cursor/agents/*.md'],
+    load: { kind: 'agent', root: '.cursor/agents' },
+    source: 'https://docs.grok.com/build/agents-window/subagents',
+  },
+  {
+    // https://opencode.ai/docs/skills (read 2026-12-24 from its source in the sst/opencode repo,
+    // services/site/src/docs/content/skills.mdx; opencode.ai is not reachable here): "Project |
+    // .opencode/skills"; "For project sources, OpenCode searches from the current directory to
+    // the filesystem root" (nested folders: conditional); "OpenCode lists permitted skills that
+    // have a description ... The list includes only the ID, name, and description, not the full
+    // Markdown body"; "skills without one are not advertised" (no first-paragraph fallback).
+    // Flat `skills/<id>.md` files and grouping folders are not read.
+    id: 'opencode-skills',
+    tool: 'opencode',
+    paths: ['**/.opencode/skills/*/**'],
+    load: { kind: 'skill', roots: ['.opencode/skills'], requireDescription: true },
+    source: 'https://opencode.ai/docs/skills',
   },
   {
     // https://docs.windsurf.com/windsurf/cascade/memories (legacy .windsurfrules); unverified,
@@ -417,11 +486,40 @@ export function applyEntry(
       const dir = skillDir(path, rule.roots)!;
       if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
       const atRoot = rule.roots.some((r) => dir.startsWith(`${r}/`));
-      return describedSkill(frontmatter, text, atRoot ? 'always' : 'conditional');
+      const at = atRoot ? 'always' : 'conditional';
+      if (rule.requireDescription && ownDescription(frontmatter) === null) {
+        return { load: 'on-demand' };
+      }
+      return describedSkill(frontmatter, text, at);
     }
     case 'command':
       return describedSkill(frontmatter, text, 'always');
+    case 'agent': {
+      const description = ownDescription(frontmatter);
+      if (rule.requireName && (!isAgentName(frontmatter.name) || description === null)) {
+        return null;
+      }
+      if (description === null) return { load: 'on-demand' };
+      const at = path.startsWith(`${rule.root}/`) ? 'always' : 'conditional';
+      return { load: 'on-demand', descriptionLoad: at, description };
+    }
   }
+}
+
+/** The frontmatter `description`, when it is a non-blank string. */
+function ownDescription(frontmatter: Frontmatter): string | null {
+  const own = frontmatter.description;
+  return typeof own === 'string' && own.trim() !== '' ? own : null;
+}
+
+/**
+ * A `name` Claude Code accepts for a subagent: a string that does not start with `-`, holds no
+ * `:` and has at most 256 characters (its sub-agents page, "Subagent files Claude Code skips").
+ */
+function isAgentName(name: Frontmatter[string] | undefined): boolean {
+  if (typeof name !== 'string') return false;
+  const n = name.trim();
+  return n !== '' && !n.startsWith('-') && !n.includes(':') && n.length <= 256;
 }
 
 /** A skill file's load: on-demand, its description loaded at `at` unless model invocation is off. */
@@ -430,8 +528,7 @@ function describedSkill(
   text: string,
   at: 'always' | 'conditional',
 ): EntryLoad {
-  const own = frontmatter.description;
-  const description = typeof own === 'string' && own !== '' ? own : firstParagraph(text);
+  const description = ownDescription(frontmatter) ?? firstParagraph(text);
   if (isTrue(frontmatter['disable-model-invocation'])) return { load: 'on-demand', description };
   return { load: 'on-demand', descriptionLoad: at, description };
 }
