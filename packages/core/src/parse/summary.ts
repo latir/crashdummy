@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 16;
+export const SUMMARY_VERSION = 17;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -2542,7 +2542,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           ) {
             continue;
           }
-          const use = toUse(entry);
+          const use =
+            inside.size > 0 ? { ...toUse(entry), viaHelper: true as const } : toUse(entry);
           const resolved = lattice.resolveMatcher(entry.ref);
           out.uses.push(use);
           out.facts.push({

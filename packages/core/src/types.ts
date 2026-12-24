@@ -101,6 +101,11 @@ export interface MatcherUse {
    */
   chain?: string;
   rank?: number;
+  /**
+   * Found in a helper the test calls, not in the test itself. Its subject is written in terms of
+   * the helper's parameters, so two calls with different arguments look like the same check.
+   */
+  viaHelper?: true;
 }
 
 /** Output of every rule. */
