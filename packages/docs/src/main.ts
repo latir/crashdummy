@@ -1,12 +1,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
-import { discover, walk, type DiscoverOptions, type GitRunner } from './discover.js';
-import { createChecks } from './checks/index.js';
+import { discover, runGit, walk, type DiscoverOptions, type GitRunner } from './discover.js';
+import { namedChecks } from './checks/index.js';
 import type { Check, CheckContext } from './checks/context.js';
 import { aliasesOf } from './aliases.js';
 import { buildReport, type CheckFinding } from './report.js';
+import { createTimer, noTimer, type Timer } from './timing.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
@@ -15,6 +17,11 @@ export interface Io {
   git?: GitRunner;
   /** ANSI colour in pretty output: the CLI sets it on a TTY without `NO_COLOR`. Default off. */
   color?: boolean;
+  /**
+   * Phase timings for benchmarks (CD-35): after the report, one JSON line on stderr. The CLI
+   * sets it from `CRASHDUMMY_DOCS_TIMING=1`. Default off: the report is the same either way.
+   */
+  timing?: boolean;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -64,10 +71,14 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
  * Run every check once over the discovered files; findings sorted by file, line, rule (spec §2).
  * The context's cached reader is shared with the score (spec §8), so no file is read twice.
  */
-function runChecks(ctx: CheckContext, checks: Check[]): CheckFinding[] {
+function runChecks(
+  ctx: CheckContext,
+  checks: readonly [name: string, check: Check][],
+  timer: Timer,
+): CheckFinding[] {
   const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0);
   return checks
-    .flatMap((check) => check(ctx))
+    .flatMap(([name, check]) => timer.phase(name, () => check(ctx)))
     .sort(
       (a, b) =>
         cmp(a.file, b.file) ||
@@ -121,21 +132,40 @@ function dispatch(argv: readonly string[], io: Io): number {
   }
 
   // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
-  const options: DiscoverOptions = io.git ? { git: io.git } : {};
-  const paths = walk(abs, options);
-  const files = discover(abs, { ...options, paths });
+  const timer = io.timing ? createTimer() : noTimer;
+  const git = io.git ?? runGit;
+  const options: DiscoverOptions = io.timing
+    ? { git: (args, cwd) => timer.phase('git', () => git(args, cwd)) }
+    : io.git
+      ? { git: io.git }
+      : {};
+  const start = performance.now();
+  const paths = timer.phase('walk', () => walk(abs, options));
+  const files = timer.phase('discovery', () => discover(abs, { ...options, paths }));
   const texts = new Map<string, string>();
+  const readFile = (path: string) => readFileSync(join(abs, path), 'utf8');
+  const load = io.timing ? (path: string) => timer.phase('read', () => readFile(path)) : readFile;
   const ctx: CheckContext = {
     root: abs,
     files,
     read(path) {
       let text = texts.get(path);
-      if (text === undefined) texts.set(path, (text = readFileSync(join(abs, path), 'utf8')));
+      if (text === undefined) texts.set(path, (text = load(path)));
       return text;
     },
   };
-  const findings = runChecks(ctx, createChecks({ paths }));
-  const report = buildReport(root, files, findings, ctx.read, aliasesOf(abs, files));
-  io.stdout(`${formatReport(report, format, { color: io.color === true })}\n`);
+  const findings = runChecks(ctx, namedChecks({ paths, timer }), timer);
+  const report = timer.phase('score', () =>
+    buildReport(root, files, findings, ctx.read, aliasesOf(abs, files)),
+  );
+  const out = timer.phase('format', () =>
+    formatReport(report, format, { color: io.color === true }),
+  );
+  io.stdout(`${out}\n`);
+  if (io.timing) {
+    const totalMs = Math.round((performance.now() - start) * 10) / 10;
+    const counts = { paths: paths.length, agentFiles: files.length, filesRead: texts.size };
+    io.stderr(`${JSON.stringify({ timing: { totalMs, ...counts, phases: timer.phases() } })}\n`);
+  }
   return EXIT.ok;
 }

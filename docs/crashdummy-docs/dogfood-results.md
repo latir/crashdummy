@@ -1,8 +1,10 @@
-# Dogfood results: crashdummy docs v0 (CD-34, CD-41, CD-42)
+# Dogfood results: crashdummy docs v0 (CD-34, CD-35, CD-41, CD-42)
 
 crashdummy docs v0 was run on this repo and on six open-source repos that keep agent files: AGENTS.md, CLAUDE.md, Claude rules and skills, Cursor rules and Copilot instructions. Every finding got a manual verdict. Every one of the 84 findings was a true positive. The tool takes under 100 ms on a normal repo. It is still too slow on large monorepos.
 
 CD-41 added eight more repos, chosen for formats the first set lacked: nested AGENTS.md and CLAUDE.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules and `.cursorrules`. The first run on them found 3 missed formats and 42 false positives (precision 98.1% on 2,184 findings); all are fixed test-first, and the 15-repo set now has 2,266 findings, every one a true positive. See [Second round (CD-41)](#second-round-cd-41).
+
+CD-35 records large-repo timings with a per-phase breakdown in `bench/docs-history.jsonl`, measures three ways to speed them up and keeps the current behaviour. See [Large repos (CD-35)](#large-repos-cd-35).
 
 CD-42 reports a whole copied agent file once instead of once per section (spec §7). On the same 15 repos the findings drop from 2,266 to 695 (duplicates 2,171 to 600), with every score and token total unchanged. See [Whole copied files (CD-42)](#whole-copied-files-cd-42).
 
@@ -197,8 +199,68 @@ Time is the median of 11 runs of the built bin with `--format json`, Node startu
 - **sentry-javascript and ai are slower than in CD-34** because CD-36 made them audit 54 and 28 more skill files (below). The other repos are faster mainly because this machine is less loaded: compare main's own times above.
 - **The budget is met where the bench measures it**: 10 agent files and this repo both run in about 75 ms (about 100 ms in CD-34). CI runs the bench, and it fails at 300 ms.
 - **What changed in CD-34.** On ai, `stale/missing-symbol` took ~480 of ~700 ms. It searched the whole JS/TS tree for every backticked name, but a name can only be reported when it is a near miss of an export or sits next to a named file. Now the export shortlist runs first. The search covers only names that could be reported, and it drops each name once found. The export scan jumps from one `export` to the next instead of trying a multiline regex at every position. Output is unchanged on every fixture and all seven repos, and a differential test pins the export scanner to the old regex.
-- **Large monorepos (8,500+ JS/TS files) are outside the budget.** The 300 ms budget (spec §10) is scoped to the bench cases: 10 agent files and this repo. On large monorepos, walking the tree, running `git ls-files` and reading every JS/TS file once (for the export shortlist) dominate; on twenty, reading 43,706 files alone takes about 0.5 s. This is a known limit, tracked in CD-35 with the CD-34 timings as its baseline. Options there include reading sources in parallel or from a `git grep` prefilter, or making the symbol search opt-in past a size (`stale/missing-symbol` reported one finding on these repos).
+- **Large monorepos (8,500+ JS/TS files) are outside the budget.** The 300 ms budget (spec §10) is scoped to the bench cases: 10 agent files and this repo. On large monorepos, walking the tree, running `git ls-files` and reading every JS/TS file once (for the export shortlist) dominate; on twenty, reading 43,706 files alone takes about 0.5 s. This is a known limit; CD-35 measured it phase by phase and weighed the options ([Large repos](#large-repos-cd-35)).
 - **CD-36 (symlinked skill folders).** On another machine (median of 11, the CD-36 build against main just before it): the two budget cases are unchanged (75 and 80 ms against 78 and 67 ms, within noise), as are trigger.dev, mastra and typescript-sdk, which have no symlinked folders. sentry-javascript went from 290 to 527 ms and ai from 316 to 508 ms: they now audit 54 and 28 more skill files (~114,000 and ~35,000 more on-demand tokens), so the duplicate check compares more sections and the symbol search looks for more names. The walk itself costs no more: following a link is one `realpath` per symlink, and a tree without symlinks takes the same path as before.
+
+## Large repos (CD-35)
+
+Measured on 2026-12-22 on a 4-core Intel Xeon at 2.1 GHz, 16 GB, Linux, Node 22.23, built bin at `936f7bc83b43` (this branch), the pinned checkouts above. This machine is slower than the CD-37 one: twenty took 1.1 s there and 1.6 s here with the same code. Every number below compares builds or options in one session on this machine.
+
+### History and phase timings
+
+- `CRASHDUMMY_DOCS_TIMING=1` makes the bin write one JSON line of phase self times to stderr after the report: `git`, walk, discovery, `read` (files read through the check context), each check, the `stale/missing-symbol` sub-phases, score, format. A nested phase is subtracted from its parent, so the phases add up to the run. Off by default; stdout is byte-identical either way (test), and the hook costs nothing measurable when off (main against this branch, median of 5, same session: twenty 1,926 / 1,830 ms, mastra 3,179 / 3,091 ms, this repo 123 / 120 ms).
+- `node bench/docs.mjs --record` appends one JSON line per target to [`bench/docs-history.jsonl`](../../bench/docs-history.jsonl) with the date, commit, machine, the target's commit, median wall time and phase medians. Its first lines are the baseline below; record again before each release and with each speed change ([bench/README.md](../../bench/README.md)).
+
+Median of 5 runs, in ms. "Startup" is the wall time minus the time inside the CLI (Node startup and module load). `missing-symbol` is the check's own time plus its export index, presence search and confirm sub-phases. `read` is almost all JS/TS sources, read once for the symbol check.
+
+| Repo              | JS/TS files | Agent files | Wall  | Startup | git | Walk | Discovery | Read | missing-symbol | missing-path | duplicate | Other |
+| ----------------- | ----------- | ----------- | ----- | ------- | --- | ---- | --------- | ---- | -------------- | ------------ | --------- | ----- |
+| twenty            | 43,706      | 21          | 1,579 | 79      | 173 | 159  | 207       | 535  | 252            | 28           | 105       | 41    |
+| mastra            | 23,301      | 193         | 2,668 | 88      | 68  | 71   | 162       | 539  | 1,185          | 223          | 246       | 86    |
+| packmind          | 3,938       | 406         | 1,889 | 65      | 24  | 25   | 159       | 144  | 429            | 341          | 540       | 162   |
+| sentry-javascript | 9,946       | 108         | 891   | 73      | 40  | 49   | 83        | 114  | 191            | 138          | 159       | 44    |
+| ai                | 8,549       | 55          | 695   | 59      | 23  | 33   | 64        | 127  | 202            | 63           | 73        | 51    |
+| trigger.dev       | 7,223       | 41          | 844   | 72      | 27  | 37   | 64        | 172  | 265            | 97           | 85        | 25    |
+
+- **twenty: the tree and the sources.** Listing the tree (`git ls-files` for ignored paths, the walk, discovery's path matching) takes 539 ms; reading 43,658 files (146 MB of JS/TS) and scanning them for exports takes ~770 ms. No name is left to search for after the export index, so the presence search never runs.
+- **mastra: the symbol search.** Reads (539 ms), the export index (406 ms) and the presence search (705 ms) are 65% of the run. The presence search is one regex of the sought names, alternated, over 192 MB; all 16 names it looks for are found in the end, some only late.
+- **packmind: agent text, not the repo.** 406 agent files: `duplicate/section` (540 ms), `stale/missing-path` (341 ms) and discovery (159 ms) lead; the symbol check is 23%.
+
+### Why long-string functions grow faster than linear
+
+The growth tests time code at n and 8n in CPU time of the process. Linear scanners (`findMarkdownLinks` on unclosed `](`, `[[[[`, `[a](<` lines) grow 7 to 9.5×. The code-span masking behind `proseLines` and `findImports` grows 11 to 20×. Measured on the bundled functions, best of 7, with Node's GC observer:
+
+- **Not regex backtracking:** the pure scanners stay at 7 to 9.5× at every n from 250 to 8,000; the span masker uses one linear `/`+/g` pass.
+- **Not cons strings or slicing:** flattening the input first gives the same ratios (spans 12 → 17, imports 15 → 15, noise).
+- **Garbage collection.** `maskCodeSpans` allocates two objects per backtick run (the match and `{ at, length }`) and keeps them all live. At small n everything fits in the young generation and the ratio is about 7×. Once the 8n run outgrows it, scavenges copy the live runs, and Node's parallel scavenger does that work on helper threads, which process CPU time counts while the GC pause stays short. With `--single-threaded-gc` the pause shows the cost: subtracting it brings spans from 14.8× to 9.1× and imports from 14.6× to 9.0×; `--max-semi-space-size=64` (no scavenge) brings imports to 9.1×. The ratio depends on where n falls against the young generation: imports grow 6.8× from 250, 9.2× from 2,000 and 20× from 8,000.
+- **Consequence:** the 32× ceiling in `test/helpers/growth.ts` is right for these functions; nothing is quadratic. On the large repos the collector shows up as 100 to 320 ms of CPU-profile samples, from reading 50 to 190 MB of source text into strings.
+
+### Options
+
+Each measured on this machine in one session.
+
+| Option                                       | twenty               | mastra               | packmind            | Output                                                                |
+| -------------------------------------------- | -------------------- | -------------------- | ------------------- | --------------------------------------------------------------------- |
+| Now (reading sources one by one, in order)   | 1,830                | 3,091                | 2,346               | as is                                                                 |
+| (a) parallel reads, best variant (4 workers) | no gain (374 vs 401) | slower (421 vs 279)  | slower (179 vs 128) | same                                                                  |
+| (a) `git grep` prefilter                     | no gain              | about −0.4 s at best | about −0.1 s        | same only with extra paths for untracked, symlinked and escaped names |
+| (b) `stale/missing-symbol` off past a size   | 940 (−890)           | 1,049 (−2,042)       | 1,658 (−688)        | loses both true positives on the dogfood set                          |
+| (c) export index cached between runs (warm)  | about −0.5 s         | about −0.4 s         | about −0.1 s        | same if invalidation is right; writes a cache                         |
+
+- **(a) Parallel reads.** Reading every tracked JS/TS file in a script: synchronously in order, twenty 401 to 477 ms, mastra 279 to 381 ms, packmind 128 to 138 ms. `fs.promises.readFile` with 16 to 64 in flight: 3.6 to 3.9 s, 1.9 to 2.5 s, 0.4 to 0.5 s; callback `fs.readFile`: the same. Four worker threads, each reading a quarter and scanning it for exports, returning nothing: 374 to 385, 421 to 450 and 179 to 195 ms, before sending any text back. Reads do not run in parallel on this file system, and the async API pays per call. A `git grep -l` prefilter: on twenty `git grep -w -F` for three names over tracked JS/TS takes 0.66 to 0.77 s (0.37 to 0.41 s with `--threads 1`), slower than reading everything; with `--untracked`, needed because the walk includes untracked files, 7.5 s. It cannot shrink the export index (36,176 of 43,706 files contain `export`). It could shrink mastra's presence search (0.19 to 0.22 s for its names against 705 ms plus reads), but only as a superset filter that adds untracked files, files behind symlinked folders, `.fixture` files and files with `\u` escapes, read the old way.
+- **(b) Opt-in past a size.** Measured by a build without the check: twenty 1,830 → 940 ms, mastra 3,091 → 1,049, packmind 2,346 → 1,658, sentry-javascript 1,239 → 797, this repo 120 → 112. Both true positives of `stale/missing-symbol` on the dogfood set (`clearGlobalScope` in sentry-javascript's mirrored write-tests skill) are in a repo with 9,946 JS/TS files, so any limit near the 8,500 files where time starts to climb would drop them. twenty would still take 940 ms: the tree alone is over the budget.
+- **(c) Cache.** A prototype cache of exported names per source file, checked by `mtime` and size: 7.3 MB for twenty, 3.5 MB for mastra; a warm run loads and validates it in 288 to 291 ms on twenty (233 ms of that is one `stat` per source), 135 to 164 ms on mastra, 26 to 29 ms on packmind, against ~770, ~945 and ~220 ms for reads plus export index now. mastra's presence search still reads every source, and the first run pays for writing the cache. A cache is a file the tool writes, which [ADR 0001](adr/0001-report-only.md) rules out ("No file is created, changed or deleted under the report root or anywhere else"), and an `mtime` and size check misses an edit that keeps both.
+
+### Decision
+
+**Keep the current behaviour: none of (a), (b) or (c).** (a) gains nothing on this machine and adds a second code path to keep equal; (b) gives up the only true positives the symbol check has found, and twenty still misses the budget; (c) saves about half a second at the price of writing files, against ADR 0001. Large monorepos stay outside the 300 ms budget (spec §10), measured in `bench/docs-history.jsonl` so a regression shows. No behaviour changes, so there is no ADR.
+
+The breakdown points at cheaper, output-identical work for a later ticket, each to be proven by unchanged fixtures and dogfood output:
+
+- `stale/missing-path` rescans every repo path once per span that is anchored but not found (`foundAsSuffix`): 341 ms on packmind, 223 ms on mastra.
+- The presence search's alternation regex: 705 ms on mastra.
+- Discovery tests every path against every registry pattern: 159 to 207 ms on the large repos.
+- The repo index used by `stale/missing-path` walks the tree a second time instead of reusing the walk.
 
 ## Outcome check (§11 row 6)
 

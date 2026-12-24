@@ -18,6 +18,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, posix, relative } from 'node:path';
 import { realPaths } from '../aliases.js';
 import { exportsOf } from '../exports.js';
+import { noTimer, type Timer } from '../timing.js';
 import type { AgentFile, CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { lineDeadTokens } from './dead.js';
@@ -73,6 +74,8 @@ export interface MissingSymbolOptions {
   paths: readonly string[];
   /** Work counter for tests: each near-miss ranking of an exported name adds one. */
   work?: { ranks: number };
+  /** Phase timer for benchmarks (CD-35); default records nothing. */
+  timer?: Timer;
 }
 
 /** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
@@ -309,21 +312,28 @@ export function createMissingSymbol(options: MissingSymbolOptions): Check {
     // name dominated the run). Near misses past the ranking budget are ranked only for the names
     // the search leaves missing (Copilot round 2 on PR #36).
     const names = new Set(occurrences.map((o) => o.name));
-    const index = nearMissIndex(ctx, sources, names, options.work);
+    const timer = options.timer ?? noTimer;
+    const index = timer.phase('stale/missing-symbol: export index', () =>
+      nearMissIndex(ctx, sources, names, options.work),
+    );
     const flaggable = new Set(index.flaggable);
     for (const o of occurrences) if (o.paths.length > 0) flaggable.add(o.name);
     if (flaggable.size === 0) return [];
     const searched = [...sources, ...options.paths.filter((p) => COMPONENT.test(p))];
-    const found = foundInText(
-      (function* () {
-        for (const p of searched) yield ctx.read(p);
-      })(),
-      flaggable,
+    const found = timer.phase('stale/missing-symbol: presence search', () =>
+      foundInText(
+        (function* () {
+          for (const p of searched) yield ctx.read(p);
+        })(),
+        flaggable,
+      ),
     );
     const missing = new Set([...flaggable].filter((n) => !found.has(n)));
     if (missing.size === 0) return [];
 
-    const near = confirmNearMisses(ctx, index.shortlist(missing), missing);
+    const near = timer.phase('stale/missing-symbol: confirm', () =>
+      confirmNearMisses(ctx, index.shortlist(missing), missing),
+    );
     const tiedFile = tiedFiles(ctx);
     const real = realPaths(ctx.root);
     const findings: Finding[] = [];
