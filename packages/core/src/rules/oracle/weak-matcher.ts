@@ -94,9 +94,44 @@ function isLookupResult(a: {
   // `Promise.resolve(x)`, also written `Promise['resolve'](x)`, asks nothing about `x`
   const object = c?.type === 'MemberExpression' ? child(c, 'object') : undefined;
   const property = c?.type === 'MemberExpression' ? child(c, 'property') : undefined;
-  const method = property ? (str(property, 'name') ?? staticString(property)) : undefined;
+  // a computed key is the string it holds, never the name of a variable that holds it
+  const method = !property
+    ? undefined
+    : c?.['computed'] === true
+      ? staticString(property)
+      : str(property, 'name');
+  // a string or array method that always gives a value back: `.textContent.trim()` is a string
+  // even for blank text, so asking whether it exists asks nothing
+  if (method !== undefined && TRANSFORMS.has(method)) return false;
   return !(object && str(unwrap(object), 'name') === 'Promise' && method === 'resolve');
 }
+
+/** Methods that transform a value and always give one back, whatever they are given. */
+const TRANSFORMS = new Set([
+  'trim',
+  'trimStart',
+  'trimEnd',
+  'toLowerCase',
+  'toUpperCase',
+  'toLocaleLowerCase',
+  'toLocaleUpperCase',
+  'toString',
+  'toFixed',
+  'toPrecision',
+  'normalize',
+  'padStart',
+  'padEnd',
+  'repeat',
+  'replace',
+  'replaceAll',
+  'slice',
+  'substring',
+  'split',
+  'concat',
+  'join',
+  'map',
+  'filter',
+]);
 
 /** Calls that turn a value into another and never give back nothing. */
 const CONVERSIONS = new Set([
