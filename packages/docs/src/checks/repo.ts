@@ -4,10 +4,10 @@
  * lazily and cached per check context, so a run that finds nothing to look up walks nothing.
  * Reads only.
  */
-import { readdirSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { realPaths } from '../aliases.js';
-import { ALWAYS_SKIP_DIRS, SKIP_SUFFIX, runGit } from '../discover.js';
+import { ALWAYS_SKIP_DIRS, SKIP_SUFFIX, listDir, runGit } from '../discover.js';
 import type { CheckContext } from './context.js';
 
 export interface Repo {
@@ -49,11 +49,11 @@ const cache = new WeakMap<CheckContext, Repo>();
 /** The repo index for one check context, shared by every check in a run. */
 export function repoOf(ctx: CheckContext): Repo {
   let repo = cache.get(ctx);
-  if (!repo) cache.set(ctx, (repo = createRepo(ctx.root)));
+  if (!repo) cache.set(ctx, (repo = createRepo(ctx.root, ctx.readdir ?? listDir)));
   return repo;
 }
 
-function createRepo(root: string): Repo {
+function createRepo(root: string, readdir: (dir: string) => Dirent[]): Repo {
   const real = realPaths(root);
   let all: { paths: string[]; packages: string[] } | null = null;
   const index = () => {
@@ -63,7 +63,7 @@ function createRepo(root: string): Repo {
     const visit = (rel: string) => {
       let entries;
       try {
-        entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
+        entries = readdir(rel === '' ? root : join(root, rel));
       } catch {
         return; // unreadable directory: nothing known inside it
       }
@@ -111,7 +111,7 @@ function createRepo(root: string): Repo {
     let names = listings.get(dir);
     if (!names) {
       try {
-        names = readdirSync(dir === '' ? root : join(root, dir));
+        names = readdir(dir === '' ? root : join(root, dir)).map((e) => e.name);
       } catch {
         names = []; // missing or unreadable: nothing known inside it
       }

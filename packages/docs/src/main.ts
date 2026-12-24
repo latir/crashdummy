@@ -1,9 +1,16 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, type Dirent } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
-import { discover, runGit, walk, type DiscoverOptions, type GitRunner } from './discover.js';
+import {
+  discover,
+  listDir,
+  runGit,
+  walk,
+  type DiscoverOptions,
+  type GitRunner,
+} from './discover.js';
 import { namedChecks } from './checks/index.js';
 import type { Check, CheckContext } from './checks/context.js';
 import { aliasesOf } from './aliases.js';
@@ -134,11 +141,18 @@ function dispatch(argv: readonly string[], io: Io): number {
   // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
   const timer = io.timing ? createTimer() : noTimer;
   const git = io.git ?? runGit;
+  // One listing per directory for the walk and the repo index of the stale checks (CD-44).
+  const listings = new Map<string, Dirent[]>();
+  const readdir = (dir: string): Dirent[] => {
+    let entries = listings.get(dir);
+    if (entries === undefined) listings.set(dir, (entries = listDir(dir)));
+    return entries;
+  };
   const options: DiscoverOptions = io.timing
-    ? { git: (args, cwd) => timer.phase('git', () => git(args, cwd)) }
+    ? { git: (args, cwd) => timer.phase('git', () => git(args, cwd)), readdir }
     : io.git
-      ? { git: io.git }
-      : {};
+      ? { git: io.git, readdir }
+      : { readdir };
   const start = performance.now();
   const paths = timer.phase('walk', () => walk(abs, options));
   const files = timer.phase('discovery', () => discover(abs, { ...options, paths }));
@@ -153,6 +167,7 @@ function dispatch(argv: readonly string[], io: Io): number {
       if (text === undefined) texts.set(path, (text = load(path)));
       return text;
     },
+    readdir,
   };
   const findings = runChecks(ctx, namedChecks({ paths, timer }), timer);
   const report = timer.phase('score', () =>

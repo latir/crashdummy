@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, type Dirent } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import type { CheckContext } from '../src/checks/context.js';
 import { foundAsSuffix } from '../src/checks/missing-path.js';
 import { repoOf, type Repo } from '../src/checks/repo.js';
+import { walk } from '../src/discover.js';
 
 const dirs: string[] = [];
 afterAll(() => {
@@ -166,5 +167,35 @@ describe('repo suffix index (CD-44)', () => {
         expect(foundAsSuffix(r, q)).toBe(scanFoundAsSuffix(r, q));
       }
     }
+  });
+});
+
+describe('shared directory listings (CD-44)', () => {
+  test('the walk and the repo index list directories through the shared lister', () => {
+    const root = mkdtempSync(join(tmpdir(), 'crashdummy-docs-listing-'));
+    dirs.push(root);
+    for (const f of ['AGENTS.md', 'src/a.ts', 'src/b/c.ts', 'dist/out.js', 'pkg/package.json']) {
+      mkdirSync(dirname(join(root, f)), { recursive: true });
+      writeFileSync(join(root, f), '');
+    }
+    const listed = new Map<string, number>();
+    const cache = new Map<string, Dirent[]>();
+    const readdir = (dir: string): Dirent[] => {
+      listed.set(dir, (listed.get(dir) ?? 0) + 1);
+      let entries = cache.get(dir);
+      if (!entries) cache.set(dir, (entries = readdirSync(dir, { withFileTypes: true })));
+      return entries;
+    };
+    const paths = walk(root, { git: () => null, readdir });
+    expect(paths).toEqual(['AGENTS.md', 'pkg/package.json', 'src/a.ts', 'src/b/c.ts']);
+    const repo = repoOf({ root, files: [], read: () => '', readdir });
+    expect(repo.hasSuffix('b/c.ts')).toBe(true);
+    expect(repo.hasSuffix('out.js')).toBe(true); // the repo index enters dist/, the walk does not
+    expect(repo.packageJsons()).toEqual(['pkg/package.json']);
+    expect(repo.exists('src/b')).toBe(true);
+    // Every directory went through the lister: listed by the walk, the repo index or both.
+    expect([...listed.keys()].sort()).toEqual(
+      ['', 'dist', 'pkg', 'src', 'src/b'].map((d) => (d === '' ? root : join(root, d))).sort(),
+    );
   });
 });
