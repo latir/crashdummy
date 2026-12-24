@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 17;
+export const SUMMARY_VERSION = 18;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -262,6 +262,17 @@ const CHAI_WORDS = new Set([
   'all',
   'itself',
 ]);
+/**
+ * Chai call matchers after which the chain asserts on something else: in
+ * `expect(o).to.have.property('count').that.equals(2)`, `equals` checks `o.count`.
+ */
+const CHAI_SUBJECT_CHANGERS = new Set([
+  'property',
+  'ownProperty',
+  'nestedProperty',
+  'ownPropertyDescriptor',
+]);
+
 /**
  * Chai assertions that are a property, not a call: `expect(x).to.be.true`,
  * `expect(spy).to.have.been.calledOnce` (sinon-chai), `await expect(p).to.be.rejected`
@@ -658,6 +669,7 @@ class AssertionFinder {
       const method = c['computed'] === true ? undefined : str(child(c, 'property') ?? c, 'name');
       if (
         method &&
+        !(written && this.localState(written) !== 'none') &&
         CDK_TEMPLATE_ASSERTIONS.has(method) &&
         CDK_ASSERTION_MODULES.some((m) => this.imports(m))
       ) {
@@ -780,6 +792,8 @@ class AssertionFinder {
     let chai = false;
     /** `value.should.equal(1)`: chai's `should` style, where the value is the object of `should`. */
     let should: AstNode | undefined;
+    /** The nearest earlier chai call that moved what the chain checks (`.property('count')`). */
+    let moved: AstNode | undefined;
     for (;;) {
       if (obj.type === 'MemberExpression' && obj['computed'] !== true) {
         const p = child(obj, 'property');
@@ -815,8 +829,14 @@ class AssertionFinder {
         const p = c?.type === 'MemberExpression' ? child(c, 'property') : undefined;
         const name = p ? str(p, 'name') : undefined;
         const inner = c ? child(c, 'object') : undefined;
-        if (!name || !inner || !TYPE_SELECTOR_CALLS.has(name)) break;
-        selectors = true;
+        if (!name || !inner) break;
+        if (TYPE_SELECTOR_CALLS.has(name)) selectors = true;
+        else if (CHAI_MATCHERS.has(name) && !isJestStyle(matcher)) {
+          // `expect(o).to.have.property('count').that.equals(2)`: an assertion earlier in the
+          // chain, recorded on its own, that the chain goes on past
+          chai = true;
+          if (CHAI_SUBJECT_CHANGERS.has(name)) moved ??= obj;
+        } else break;
         obj = unwrap(inner);
       } else break;
     }
@@ -854,7 +874,7 @@ class AssertionFinder {
       !isJestStyle(matcher) &&
       (chai || chaiExpect || CHAI_MATCHERS.has(matcher) || CHAI_PROPERTY_ASSERTIONS.has(matcher));
     const name = isChai ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
-    const subject = children(obj, 'arguments')[0];
+    const subject = moved ?? children(obj, 'arguments')[0];
     return {
       ref: {
         name,
