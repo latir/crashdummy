@@ -46,4 +46,4 @@ pnpm corpus:check    # CI: fails if either is out of date
 
 ## Limits
 
-The corpus is a few dozen files, so a rule that fires rarely cannot reach 20 labelled findings however good it is. Those rules say "not measured yet". Growing the corpus (`corpus/tools/harvest.mjs`, `select.mjs`) is how they get measured.
+The corpus is a few dozen files, so a rule that fires rarely cannot reach 20 labelled findings however good it is. Those rules say "not measured yet". Growing the corpus (`corpus/tools/harvest.mjs`, `select.mjs`) is how they get measured. The pool items (`corpus/pool-items.json`) come in batches: after the pool grows, `node corpus/tools/pool-items.mjs --add <n> --out <dir>` draws batch `n` from files no earlier batch used, and leaves the labelled items as they are. Some rules barely fire on real AI-written changes (`integrity/modifier-added` never has, in 2,428 files), so random batches will not measure them.
