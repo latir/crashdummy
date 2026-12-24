@@ -14,6 +14,7 @@ import {
 } from './helpers/fixtures.js';
 
 const NAMES = [
+  'agent-definitions',
   'clean',
   'cursor-mdc',
   'duplicated',
@@ -27,7 +28,7 @@ const NAMES = [
 
 // File names an agent tool would load. Used to check the expected lists are complete.
 const AGENT_FILE =
-  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules)$|(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$|(^|\/)\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$/;
+  /(^|\/)(AGENTS\.md|CLAUDE\.md|GEMINI\.md|\.cursorrules|\.windsurfrules)$|(^|\/)\.claude\/skills\/[^/]+\/SKILL\.md$|^\.cursor\/rules\/.+\.mdc$|(^|\/)\.github\/copilot-instructions\.md$|^\.claude\/rules\/.+\.md$|^\.github\/instructions\/.+\.instructions\.md$|^\.windsurf\/rules\/[^/]+\.md$|(^|\/)\.claude\/agents\/(?:.+\/)?(?!README\.md$)[^/]+\.md$|^\.cursor\/agents\/[^/]+\.md$|^\.github\/skills\/[^/]+\/SKILL\.md$|(^|\/)\.opencode\/skills\/[^/]+\/SKILL\.md$/;
 
 // Relative markdown links to .md files, resolved from the linking file (spec §3: one level,
 // on-demand), and a Cursor rule's `mdc:` links, resolved from the root. Their targets are agent
@@ -49,7 +50,7 @@ function linkedMarkdown(dir: string, file: string): string[] {
   return out;
 }
 
-test('the fixtures from CD-27, plus duplicated-same-tool (CD-32), symlinked-skills (CD-36), cursor-mdc (CD-37) and mirrored-skills (CD-42), exist', () => {
+test('the fixtures from CD-27, plus duplicated-same-tool (CD-32), symlinked-skills (CD-36), cursor-mdc (CD-37), mirrored-skills (CD-42) and agent-definitions (CD-53), exist', () => {
   expect(fixtureNames()).toEqual(NAMES);
 });
 

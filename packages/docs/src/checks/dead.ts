@@ -1,11 +1,12 @@
-import { readFrontmatter } from '../frontmatter.js';
+import { readFrontmatter, usableDescription } from '../frontmatter.js';
 import type { AgentFile } from '../report.js';
 import type { CheckContext } from './context.js';
 
 /**
  * The 0-based source lines `[start, end)` that hold a skill's description: the `description:`
  * key and its indented continuation lines in the frontmatter (the last such key wins, as in the
- * reader), or else the body's first paragraph (Claude Code's fallback). Null when there is none.
+ * reader) when the description is usable (`usableDescription`, as in discovery), or else the
+ * body's first paragraph (Claude Code's fallback). Null when there is none.
  */
 export function descriptionLines(text: string): [number, number] | null {
   const lines = text.split(/\r?\n/);
@@ -13,8 +14,7 @@ export function descriptionLines(text: string): [number, number] | null {
   if (lines[0]?.replace(/^﻿/, '').trimEnd() === '---') {
     const close = lines.findIndex((line, i) => i > 0 && /^(---|\.\.\.)\s*$/.test(line));
     if (close !== -1) {
-      const own = readFrontmatter(text).description;
-      if (typeof own === 'string' && own !== '') {
+      if (usableDescription(readFrontmatter(text)) !== null) {
         let key = -1;
         for (let i = 1; i < close; i++) if (/^description\s*:/.test(lines[i]!)) key = i;
         if (key !== -1) {

@@ -35,12 +35,16 @@ test('the registry has one entry per format from spec §3, with unique ids', () 
     'claude-rules',
     'claude-skills',
     'claude-commands',
+    'claude-agents',
     'gemini-md',
     'copilot',
+    'copilot-skills',
     'copilot-instructions',
     'cursor-legacy',
     'cursor-rules',
     'cursor-skills',
+    'cursor-agents',
+    'opencode-skills',
     'windsurf-legacy',
     'windsurf-rules',
   ]);
@@ -61,10 +65,9 @@ test('every entry names its source doc in the data and in a code comment', () =>
   );
   for (const e of REGISTRY) {
     expect(e.source, e.id).toMatch(/^https:\/\//);
-    const block = source.slice(
-      source.indexOf(`id: '${e.id}'`) - 400,
-      source.indexOf(`id: '${e.id}'`),
-    );
+    // The entry's own comment: from the `{` that opens it to its id, however long its quotes.
+    const at = source.indexOf(`id: '${e.id}'`);
+    const block = source.slice(source.lastIndexOf('  {\n', at), at);
     expect(block, e.id).toContain(`// ${e.source}`);
   }
 });
@@ -85,6 +88,8 @@ describe('globs', () => {
     expect(globLiteral('**/.claude/skills/*/**')).toBe('.claude/skills/');
     expect(globLiteral('.claude/commands/**/*.md')).toBe('.claude/commands/');
     expect(globLiteral('.windsurf/rules/*.md')).toBe('.windsurf/rules/');
+    expect(globLiteral('**/.claude/agents/**/*.md')).toBe('.claude/agents/');
+    expect(globLiteral('**/.opencode/skills/**')).toBe('.opencode/skills/');
     expect(globLiteral('a?b')).toBe('a');
     expect(globLiteral('**')).toBe('');
   });
@@ -98,6 +103,8 @@ describe('globs', () => {
       '.github',
       '.agents',
       '.windsurf',
+      '.opencode',
+      'agents',
       'skills',
       'rules',
       'commands',
@@ -126,6 +133,8 @@ describe('globs', () => {
       '.claude/skills/x/y/z.md',
       '.github/instructions/a/b.instructions.md',
       'a/.claude/CLAUDE.md',
+      '.claude/agents/x/y/a.md',
+      '.cursor/agents/x/a.md',
     );
     let matched = 0;
     for (const e of REGISTRY) {

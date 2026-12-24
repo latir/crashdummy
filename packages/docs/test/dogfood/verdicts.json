@@ -2708,6 +2708,1402 @@
           "reason": "Packmind renders each standard into .packmind/standards, .claude/rules, .cursor/rules, .github/instructions and the AGENTS.md next to them; the rule list is repeated nearly word for word."
         },
         {
+          "file": ".github/skills/agent-skill-frontmatter-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/agent-skill-frontmatter-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/agent-skill-frontmatter-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 3,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".github/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/amplitude-listener-events-adoption/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 56,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".github/skills/cli-e2e-test-authoring/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/cli-e2e-test-authoring/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/cli-e2e-test-authoring/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/creating-end-user-documentation-for-packmind/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/creating-end-user-documentation-for-packmind/SKILL.md: Whole copy (CD-42): the same body as .cursor/skills/creating-end-user-documentation-for-packmind/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/references/datadog_mcp.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/datadog_mcp.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/datadog_mcp.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/references/known_patterns.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/known_patterns.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/references/known_patterns.md",
+          "line": 11,
+          "rule": "stale/missing-path",
+          "ref": "packages/recipes/src/application/services/RecipeService.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: packages/recipes does not exist in the checkout."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/references/known_patterns.md",
+          "line": 12,
+          "rule": "stale/missing-path",
+          "ref": "packages/playbook-change-management/src/application/services/validateArtefactInSpace.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: packages/playbook-change-management does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".github/skills/datadog-analysis/references/report-template.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/report-template.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/report-template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/doc-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/doc-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/doc-audit/SKILL.md",
+          "line": 16,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/weekly-doc-review.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: No such workflow; .github/workflows has weekly-claude-md-improver.yml but no weekly-doc-review.yml."
+        },
+        {
+          "file": ".github/skills/doc-audit/SKILL.md",
+          "line": 89,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/weekly-doc-review.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: No such workflow; .github/workflows has weekly-claude-md-improver.yml but no weekly-doc-review.yml."
+        },
+        {
+          "file": ".github/skills/doc-audit/references/section-audit-instructions.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/references/section-audit-instructions.md: Whole copy (CD-42): the same body as .agents/skills/doc-audit/references/section-audit-instructions.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/doc-audit/references/section-audit-instructions.md",
+          "line": 73,
+          "rule": "stale/missing-path",
+          "ref": "packages/linter/src/index.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/references/section-audit-instructions.md: packages/linter does not exist in the checkout."
+        },
+        {
+          "file": ".github/skills/feature-flags-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-flags-audit/SKILL.md: Whole copy (CD-42): the same body as .cursor/skills/feature-flags-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-flags-audit/SKILL.md",
+          "line": 157,
+          "rule": "stale/missing-path",
+          "ref": "apps/mcp-server/",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-flags-audit/SKILL.md: There is no apps/mcp-server (apps holds api, cli, cli-e2e-tests, doc, e2e-tests, frontend, playground)."
+        },
+        {
+          "file": ".github/skills/feature-flags-authoring/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-flags-authoring/SKILL.md: Whole copy (CD-42): the same body as .cursor/skills/feature-flags-authoring/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-1-resolve-source.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-1-resolve-source.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-1-resolve-source.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-2-discovery-and-spec.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-2-discovery-and-spec.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-2-discovery-and-spec.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-3-implementation.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-3-implementation.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-3-implementation.md",
+          "line": 326,
+          "rule": "stale/missing-path",
+          "ref": ".claude/skills/create-or-update-model-and-typeorm-schemas/SKILL.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such skill; the guide is a command at packages/.claude/commands/create-or-update-model-and-typeorm-schemas.md."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-3-implementation.md",
+          "line": 330,
+          "rule": "stale/missing-path",
+          "ref": ".claude/commands/gateway-pattern-implementation-in-packmind-frontend.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such command anywhere in the repo."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-3-implementation.md",
+          "line": 331,
+          "rule": "stale/missing-path",
+          "ref": ".claude/commands/wrapping-chakra-ui-with-slot-components.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such command anywhere in the repo."
+        },
+        {
+          "file": ".github/skills/feature-spec/phase-4-finalize.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-4-finalize.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-4-finalize.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/references/context-schema.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/context-schema.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/context-schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/references/implementation-plan-prompt.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/implementation-plan-prompt.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/implementation-plan-prompt.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-spec/references/spec-templates.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/spec-templates.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/spec-templates.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/phase-1-init.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-1-init.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-1-init.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/phase-2-execute.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-2-execute.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-2-execute.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/phase-3-finalize.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-3-finalize.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-3-finalize.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/references/group-prompt-template.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/references/group-prompt-template.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/references/group-prompt-template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/scripts/parse_implementation_plan.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/parse_implementation_plan.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/parse_implementation_plan.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/scripts/resolve_ready_groups.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/resolve_ready_groups.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/resolve_ready_groups.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/feature-sprint/scripts/sync_checkboxes.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/sync_checkboxes.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/sync_checkboxes.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md: Whole copy (CD-42): the same body as .cursor/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/LICENSE.txt",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/LICENSE.txt: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/LICENSE.txt, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/README.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/README.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/README.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/SKILL.md",
+          "line": 7,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/packmind-versions/0.23.0/create-package.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.23.0/create-package.md: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/packmind-versions/0.35.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.35.0/create-items.md: Whole copy (CD-42): versioned copies of the same onboarding step as .agents/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md. Only the CLI version in the headings and the command name in fenced code differ (packmind-cli / packmind), neither compared. Read side by side."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/packmind-versions/0.35.0/create-package.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.35.0/create-package.md: The packmind-versions folders of one skill repeat the same step for each CLI version, nearly word for word."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/references/ci-local-workflow-parity.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/ci-local-workflow-parity.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/ci-local-workflow-parity.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/references/file-template-consistency.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/file-template-consistency.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/file-template-consistency.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/references/role-taxonomy-drift.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/role-taxonomy-drift.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/role-taxonomy-drift.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-onboard/references/test-data-construction.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/test-data-construction.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/test-data-construction.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/LICENSE.txt",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/LICENSE.txt: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/LICENSE.txt, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 11,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-standard-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 12,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-command-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 13,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-skill-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/references/agent-skills-specification.md",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/agent-skills-specification.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/agent-skills-specification.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/references/create-command-procedure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-command-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-command-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/references/create-skill-procedure.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-skill-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-skill-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/references/create-standard-procedure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-standard-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-standard-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/steps/analyze-commands.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-commands.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-commands.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/steps/analyze-skills.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-skills.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-skills.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/packmind-update-playbook/steps/analyze-standards.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-standards.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-standards.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/playbook-cli-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/playbook-cli-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/playbook-cli-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/product-map/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 30,
+          "rule": "stale/missing-path",
+          "ref": "packages/spaces-management",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/spaces-management does not exist (only stubs and types elsewhere)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 31,
+          "rule": "stale/missing-path",
+          "ref": "packages/linter",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/linter does not exist (only apps/doc/linter docs and stubs in packages/editions and packages/types)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 33,
+          "rule": "stale/missing-path",
+          "ref": "packages/recipes",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/recipes does not exist in the checkout."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 34,
+          "rule": "stale/missing-path",
+          "ref": "packages/playbook-change-management",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/playbook-change-management does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 38,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/amplitude does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 39,
+          "rule": "stale/missing-path",
+          "ref": "packages/crisp",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/crisp does not exist anywhere in the checkout."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 42,
+          "rule": "stale/missing-path",
+          "ref": "packages/import-practices-legacy",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/import-practices-legacy does not exist anywhere in the checkout."
+        },
+        {
+          "file": ".github/skills/product-map/SKILL.md",
+          "line": 126,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".github/skills/qa-review/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/qa-review/agents/code-map-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/code-map-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/code-map-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/qa-review/agents/code-review-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/code-review-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/code-review-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/qa-review/agents/functional-coverage-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/functional-coverage-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/functional-coverage-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/qa-review/em_template.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/em_template.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/em_template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/bump-versions.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/bump-versions.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/bump-versions.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/changelog-next.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/changelog-next.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/changelog-next.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/changelog-release.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/changelog-release.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/changelog-release.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/check-ci.sh",
+          "line": 9,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/check-ci.sh: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/check-oss-sync-pr.sh",
+          "line": 14,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/check-oss-sync-pr.sh: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/tag-release.sh",
+          "line": 20,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/tag-release.sh: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/tag-release.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/release-proprietary/scripts/wait-for-oss-sync.sh",
+          "line": 31,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/wait-for-oss-sync.sh: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/wait-for-oss-sync.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/upgrade-runtime-stack/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/upgrade-runtime-stack/references/file-map.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/file-map.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/references/file-map.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/upgrade-runtime-stack/references/file-map.md",
+          "line": 26,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/tmp-cli-lint-windows.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/file-map.md: No such workflow in .github/workflows."
+        },
+        {
+          "file": ".github/skills/upgrade-runtime-stack/references/plan-template.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/plan-template.md: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".github/skills/upgrade-runtime-stack/references/validation.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/validation.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/references/validation.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/working-with-playground-app/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-playground-app/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/working-with-playground-app/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/working-with-playground-app/references/frontend-domain-structure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-playground-app/references/frontend-domain-structure.md: Whole copy (CD-42): the same body as .agents/skills/working-with-playground-app/references/frontend-domain-structure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/working-with-pm-design-kit/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-pm-design-kit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".github/skills/working-with-pm-design-kit/references/component-catalog.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the Copilot skill folder .github/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-pm-design-kit/references/component-catalog.md: Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/references/component-catalog.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/agent-skill-frontmatter-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/agent-skill-frontmatter-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/agent-skill-frontmatter-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 3,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".opencode/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/amplitude-listener-events-adoption/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/amplitude-listener-events-adoption/SKILL.md",
+          "line": 56,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/amplitude-listener-events-adoption/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".opencode/skills/cli-e2e-test-authoring/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/cli-e2e-test-authoring/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/cli-e2e-test-authoring/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/references/datadog_mcp.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/datadog_mcp.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/datadog_mcp.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/references/known_patterns.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/known_patterns.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/references/known_patterns.md",
+          "line": 11,
+          "rule": "stale/missing-path",
+          "ref": "packages/recipes/src/application/services/RecipeService.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: packages/recipes does not exist in the checkout."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/references/known_patterns.md",
+          "line": 12,
+          "rule": "stale/missing-path",
+          "ref": "packages/playbook-change-management/src/application/services/validateArtefactInSpace.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/known_patterns.md: packages/playbook-change-management does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".opencode/skills/datadog-analysis/references/report-template.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/datadog-analysis/references/report-template.md: Whole copy (CD-42): the same body as .agents/skills/datadog-analysis/references/report-template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/doc-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/doc-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/doc-audit/SKILL.md",
+          "line": 16,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/weekly-doc-review.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: No such workflow; .github/workflows has weekly-claude-md-improver.yml but no weekly-doc-review.yml."
+        },
+        {
+          "file": ".opencode/skills/doc-audit/SKILL.md",
+          "line": 89,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/weekly-doc-review.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/SKILL.md: No such workflow; .github/workflows has weekly-claude-md-improver.yml but no weekly-doc-review.yml."
+        },
+        {
+          "file": ".opencode/skills/doc-audit/references/section-audit-instructions.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/references/section-audit-instructions.md: Whole copy (CD-42): the same body as .agents/skills/doc-audit/references/section-audit-instructions.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/doc-audit/references/section-audit-instructions.md",
+          "line": 73,
+          "rule": "stale/missing-path",
+          "ref": "packages/linter/src/index.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/doc-audit/references/section-audit-instructions.md: packages/linter does not exist in the checkout."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-1-resolve-source.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-1-resolve-source.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-1-resolve-source.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-2-discovery-and-spec.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-2-discovery-and-spec.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-2-discovery-and-spec.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-3-implementation.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-3-implementation.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-3-implementation.md",
+          "line": 326,
+          "rule": "stale/missing-path",
+          "ref": ".claude/skills/create-or-update-model-and-typeorm-schemas/SKILL.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such skill; the guide is a command at packages/.claude/commands/create-or-update-model-and-typeorm-schemas.md."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-3-implementation.md",
+          "line": 330,
+          "rule": "stale/missing-path",
+          "ref": ".claude/commands/gateway-pattern-implementation-in-packmind-frontend.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such command anywhere in the repo."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-3-implementation.md",
+          "line": 331,
+          "rule": "stale/missing-path",
+          "ref": ".claude/commands/wrapping-chakra-ui-with-slot-components.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-3-implementation.md: No such command anywhere in the repo."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/phase-4-finalize.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/phase-4-finalize.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/phase-4-finalize.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/references/context-schema.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/context-schema.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/context-schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/references/implementation-plan-prompt.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/implementation-plan-prompt.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/implementation-plan-prompt.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-spec/references/spec-templates.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-spec/references/spec-templates.md: Whole copy (CD-42): the same body as .agents/skills/feature-spec/references/spec-templates.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/phase-1-init.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-1-init.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-1-init.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/phase-2-execute.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-2-execute.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-2-execute.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/phase-3-finalize.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/phase-3-finalize.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/phase-3-finalize.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/references/group-prompt-template.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/references/group-prompt-template.md: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/references/group-prompt-template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/scripts/parse_implementation_plan.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/parse_implementation_plan.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/parse_implementation_plan.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/scripts/resolve_ready_groups.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/resolve_ready_groups.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/resolve_ready_groups.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/feature-sprint/scripts/sync_checkboxes.py",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/feature-sprint/scripts/sync_checkboxes.py: Whole copy (CD-42): the same body as .agents/skills/feature-sprint/scripts/sync_checkboxes.py, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/LICENSE.txt",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/LICENSE.txt: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/LICENSE.txt, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/README.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/README.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/README.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/SKILL.md",
+          "line": 7,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/packmind-versions/0.16.0/create-items.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/packmind-versions/0.23.0/create-package.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.23.0/create-package.md: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/packmind-versions/0.35.0/create-items.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.35.0/create-items.md: Whole copy (CD-42): versioned copies of the same onboarding step as .agents/skills/packmind-onboard/packmind-versions/0.23.0/create-items.md. Only the CLI version in the headings and the command name in fenced code differ (packmind-cli / packmind), neither compared. Read side by side."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/packmind-versions/0.35.0/create-package.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/packmind-versions/0.35.0/create-package.md: The packmind-versions folders of one skill repeat the same step for each CLI version, nearly word for word."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/references/ci-local-workflow-parity.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/ci-local-workflow-parity.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/ci-local-workflow-parity.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/references/file-template-consistency.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/file-template-consistency.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/file-template-consistency.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/references/role-taxonomy-drift.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/role-taxonomy-drift.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/role-taxonomy-drift.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-onboard/references/test-data-construction.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-onboard/references/test-data-construction.md: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/references/test-data-construction.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/LICENSE.txt",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/LICENSE.txt: Whole copy (CD-42): the same body as .agents/skills/packmind-onboard/LICENSE.txt, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 11,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-standard-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 12,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-command-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md",
+          "line": 13,
+          "rule": "stale/missing-path",
+          "ref": "../references/create-skill-procedure.md",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.21.0/apply-changes.md: The link resolves to packmind-versions/references/, which does not exist; the file is two levels up, in the skill's own references/."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.23.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md",
+          "line": 3,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/packmind-versions/0.35.0/apply-changes.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/references/agent-skills-specification.md",
+          "line": 2,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/agent-skills-specification.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/agent-skills-specification.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/references/create-command-procedure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-command-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-command-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/references/create-skill-procedure.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-skill-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-skill-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/references/create-standard-procedure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/references/create-standard-procedure.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/references/create-standard-procedure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/steps/analyze-commands.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-commands.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-commands.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/steps/analyze-skills.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-skills.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-skills.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/packmind-update-playbook/steps/analyze-standards.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/packmind-update-playbook/steps/analyze-standards.md: Whole copy (CD-42): the same body as .agents/skills/packmind-update-playbook/steps/analyze-standards.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/playbook-cli-audit/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/playbook-cli-audit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/playbook-cli-audit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/product-map/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 30,
+          "rule": "stale/missing-path",
+          "ref": "packages/spaces-management",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/spaces-management does not exist (only stubs and types elsewhere)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 31,
+          "rule": "stale/missing-path",
+          "ref": "packages/linter",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/linter does not exist (only apps/doc/linter docs and stubs in packages/editions and packages/types)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 33,
+          "rule": "stale/missing-path",
+          "ref": "packages/recipes",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/recipes does not exist in the checkout."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 34,
+          "rule": "stale/missing-path",
+          "ref": "packages/playbook-change-management",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/playbook-change-management does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 38,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/amplitude does not exist (only a stub in packages/editions/src/oss)."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 39,
+          "rule": "stale/missing-path",
+          "ref": "packages/crisp",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/crisp does not exist anywhere in the checkout."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 42,
+          "rule": "stale/missing-path",
+          "ref": "packages/import-practices-legacy",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/import-practices-legacy does not exist anywhere in the checkout."
+        },
+        {
+          "file": ".opencode/skills/product-map/SKILL.md",
+          "line": 126,
+          "rule": "stale/missing-path",
+          "ref": "packages/amplitude/src/application/AmplitudeEventListener.ts",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/product-map/SKILL.md: packages/amplitude is not in the repo (the open-source mirror has only a stub in packages/editions/src/oss/amplitude)."
+        },
+        {
+          "file": ".opencode/skills/qa-review/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .agents/skills/qa-review/SKILL.md: Whole copy (CD-42): the same body as .claude/skills/qa-review/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/qa-review/agents/code-map-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/code-map-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/code-map-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/qa-review/agents/code-review-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/code-review-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/code-review-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/qa-review/agents/functional-coverage-agent.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/agents/functional-coverage-agent.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/agents/functional-coverage-agent.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/qa-review/em_template.md",
+          "line": 5,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/qa-review/em_template.md: Whole copy (CD-42): the same body as .agents/skills/qa-review/em_template.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/bump-versions.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/bump-versions.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/bump-versions.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/changelog-next.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/changelog-next.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/changelog-next.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/changelog-release.mjs",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/changelog-release.mjs: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/changelog-release.mjs, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/check-ci.sh",
+          "line": 9,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/check-ci.sh: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/check-oss-sync-pr.sh",
+          "line": 14,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/check-oss-sync-pr.sh: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/tag-release.sh",
+          "line": 20,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/tag-release.sh: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/tag-release.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/release-proprietary/scripts/wait-for-oss-sync.sh",
+          "line": 31,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/release-proprietary/scripts/wait-for-oss-sync.sh: Whole copy (CD-42): the same body as .agents/skills/release-proprietary/scripts/wait-for-oss-sync.sh, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/upgrade-runtime-stack/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/upgrade-runtime-stack/references/file-map.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/file-map.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/references/file-map.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/upgrade-runtime-stack/references/file-map.md",
+          "line": 26,
+          "rule": "stale/missing-path",
+          "ref": ".github/workflows/tmp-cli-lint-windows.yml",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/file-map.md: No such workflow in .github/workflows."
+        },
+        {
+          "file": ".opencode/skills/upgrade-runtime-stack/references/plan-template.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/plan-template.md: The same skill file is kept in .claude/skills, .cursor/skills and .agents/skills; the copies repeat it word for word."
+        },
+        {
+          "file": ".opencode/skills/upgrade-runtime-stack/references/validation.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/upgrade-runtime-stack/references/validation.md: Whole copy (CD-42): the same body as .agents/skills/upgrade-runtime-stack/references/validation.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/working-with-playground-app/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-playground-app/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/working-with-playground-app/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/working-with-playground-app/references/frontend-domain-structure.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-playground-app/references/frontend-domain-structure.md: Whole copy (CD-42): the same body as .agents/skills/working-with-playground-app/references/frontend-domain-structure.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/working-with-pm-design-kit/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-pm-design-kit/SKILL.md: Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": ".opencode/skills/working-with-pm-design-kit/references/component-catalog.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of .claude/skills/working-with-pm-design-kit/references/component-catalog.md: Whole copy (CD-42): the same body as .agents/skills/working-with-pm-design-kit/references/component-catalog.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
           "file": ".packmind/standards/backend-tests-redaction.md",
           "line": 9,
           "rule": "duplicate/section",
@@ -3439,6 +4835,118 @@
           "rule": "duplicate/section",
           "verdict": "true-positive",
           "reason": "Whole copy (CD-42): the same body as .claude/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/adding-ai-agent-rendering-system/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/adding-ai-agent-rendering-system/SKILL.md: Whole copy (CD-42): the same body as packages/.agents/skills/adding-ai-agent-rendering-system/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/SKILL.md",
+          "line": 8,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/SKILL.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/adapter.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/adapter.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/adapter.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/contract.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/contract.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/contract.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/event.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/event.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/event.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/hexa-facade.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/hexa-facade.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/hexa-facade.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/listener.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/listener.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/listener.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/port.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/port.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/port.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/repository.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/repository.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/repository.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/schema.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/schema.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/schema.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/service.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/service.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/service.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/components/usecase.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/components/usecase.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/components/usecase.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/layers/application-layer.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/layers/application-layer.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/application-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/layers/domain-layer.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/layers/domain-layer.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/domain-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/hexagonal-architecture/layers/infrastructure-layer.md",
+          "line": 1,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/hexagonal-architecture/layers/infrastructure-layer.md: Whole copy (CD-42): the same body as packages/.agents/skills/hexagonal-architecture/layers/infrastructure-layer.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
+        },
+        {
+          "file": "packages/.opencode/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md",
+          "line": 6,
+          "rule": "duplicate/section",
+          "verdict": "true-positive",
+          "reason": "Same finding in the OpenCode skill folder .opencode/skills (discovered since CD-53), a byte-identical copy of packages/.claude/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md: Whole copy (CD-42): the same body as .claude/skills/how-to-write-typeorm-migrations-in-packmind/SKILL.md, word for word once frontmatter is dropped and whitespace collapsed (script check of every whole-file finding, spot-read side by side)."
         },
         {
           "file": "packages/.packmind/standards/domain-error-handling.md",

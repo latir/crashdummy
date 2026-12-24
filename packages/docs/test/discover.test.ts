@@ -236,6 +236,248 @@ describe('formats missed on the CD-41 dogfood repos', () => {
   });
 });
 
+/** path, load, description load and harnesses, for compact assertions. */
+const described = (dir: string) =>
+  discover(dir, noGit).map((f) => [f.path, f.load, f.descriptionLoad ?? null, f.harnesses]);
+
+describe('agent definitions and skill folders (CD-53)', () => {
+  // PackmindHub/packmind and triggerdotdev/trigger.dev keep `.claude/agents/`. Claude Code's
+  // sub-agents page: descriptions "take up context"; the system prompt "only loads when that
+  // subagent runs"; "every .claude/agents/ between there and the repository root is scanned",
+  // "recursively".
+  test('Claude agents: body on-demand, description always at the root, conditional below', () => {
+    const dir = tree({
+      '.claude/agents/reviewer.md': fm('name: reviewer\ndescription: Reviews code.', '# Review'),
+      '.claude/agents/review/deep.md': fm('name: deep\ndescription: Deep review.'),
+      'apps/web/.claude/agents/web.md': fm('name: web\ndescription: Web work.'),
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null, f.harnesses])).toEqual([
+      ['.claude/agents/review/deep.md', 'on-demand', 'always', ['claude-agents']],
+      ['.claude/agents/reviewer.md', 'on-demand', 'always', ['claude-agents']],
+      ['apps/web/.claude/agents/web.md', 'on-demand', 'conditional', ['claude-agents']],
+    ]);
+    expect(files[1]!.descriptionTokens).toBe(estimateTokens('Reviews code.'));
+  });
+
+  // "No name: Claude Code treats the file as documentation kept beside your agents"; "A name
+  // that starts with -, contains :, or is longer than 256 characters" and "A name but no
+  // description": skipped.
+  test('a Claude agent file without a usable name or a description is not an agent', () => {
+    const dir = tree({
+      '.claude/agents/README.md': '# Our agents\n\nSee each file.\n',
+      '.claude/agents/no-description.md': fm('name: lonely'),
+      '.claude/agents/empty-description.md': fm('name: empty\ndescription: ""'),
+      '.claude/agents/dash.md': fm('name: -x\ndescription: d'),
+      '.claude/agents/colon.md': fm('name: a:b\ndescription: d'),
+      '.claude/agents/long.md': fm(`name: ${'n'.repeat(257)}\ndescription: d`),
+      '.claude/agents/ok.md': fm(`name: "${'n'.repeat(256)}"\ndescription: 'Quoted.'`),
+    });
+    expect(described(dir)).toEqual([
+      ['.claude/agents/ok.md', 'on-demand', 'always', ['claude-agents']],
+    ]);
+  });
+
+  test('a file linked from a Claude agent is on demand; non-markdown files are not agents', () => {
+    const dir = tree({
+      '.claude/agents/a.md': fm('name: a\ndescription: d', 'See [guide](../../docs/guide.md).'),
+      '.claude/agents/notes.txt': 'name: x',
+      'docs/guide.md': '# Guide',
+    });
+    expect(described(dir)).toEqual([
+      ['.claude/agents/a.md', 'on-demand', 'always', ['claude-agents']],
+      ['docs/guide.md', 'on-demand', null, ['claude-agents']],
+    ]);
+  });
+
+  // Chia-Network/cadt keeps `.cursor/agents/test-runner.md`. Cursor's subagents page: project
+  // subagents in `.cursor/agents/`; `description` "Short description shown in Task tool hints.
+  // Agent reads this to decide delegation"; `name` optional.
+  test('Cursor agents: root .cursor/agents only; description always when set', () => {
+    const dir = tree({
+      '.cursor/agents/test-runner.md': fm('name: test-runner\ndescription: Runs tests.'),
+      '.cursor/agents/plain.md': '# Plain\n\nNo frontmatter.\n',
+      // Not documented: subfolders and nested project folders.
+      '.cursor/agents/sub/deep.md': fm('description: Deep.'),
+      'apps/web/.cursor/agents/web.md': fm('description: Web.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.cursor/agents/plain.md', 'on-demand', null, ['cursor-agents']],
+      ['.cursor/agents/test-runner.md', 'on-demand', 'always', ['cursor-agents']],
+    ]);
+  });
+
+  // PackmindHub/packmind keeps `.github/skills/`. GitHub's agent skills page: "Project skills,
+  // stored in your repository (.github/skills, ...)"; Copilot decides "based on your prompt and
+  // the skill's description".
+  test('Copilot skills: root .github/skills, description always; nested folders are not read', () => {
+    const dir = tree({
+      '.github/skills/ci/SKILL.md': fm('name: ci\ndescription: Debug CI.'),
+      '.github/skills/ci/references/logs.md': '# Logs',
+      '.github/skills/notes/README.md': '# not a skill',
+      'packages/.github/skills/ci/SKILL.md': fm('name: ci\ndescription: Nested.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.github/skills/ci/SKILL.md', 'on-demand', 'always', ['copilot-skills']],
+      ['.github/skills/ci/references/logs.md', 'on-demand', null, ['copilot-skills']],
+    ]);
+  });
+
+  // PackmindHub/packmind keeps `.opencode/skills/`. OpenCode's skills page: it lists "skills
+  // that have a description"; "skills without one are not advertised"; project sources are
+  // searched "from the current directory to the filesystem root".
+  test('OpenCode skills: description always at the root, conditional below, none without one', () => {
+    const dir = tree({
+      '.opencode/skills/release/SKILL.md': fm('name: release\ndescription: Cut a release.'),
+      '.opencode/skills/build/SKILL.md': fm('description: Build it.'),
+      '.opencode/skills/bare/SKILL.md': '# Bare\n\nNo description: not advertised.\n',
+      '.opencode/skills/manual/SKILL.md': fm('description: x\ndisable-model-invocation: true'),
+      'packages/.opencode/skills/api/SKILL.md': fm('description: API work.'),
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null, f.harnesses])).toEqual([
+      ['.opencode/skills/bare/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/build/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/manual/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/release/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['packages/.opencode/skills/api/SKILL.md', 'on-demand', 'conditional', ['opencode-skills']],
+    ]);
+    expect(files[0]!.descriptionTokens).toBeUndefined();
+  });
+
+  // GitHub's "Creating and adding a skill" (github/docs data/reusables/copilot/
+  // creating-adding-skills.md): "**description** (required): A description of what the skill
+  // does, and when Copilot should use it." No first-paragraph fallback, unlike Claude Code.
+  test('Copilot skills: a SKILL.md without a description advertises nothing', () => {
+    const dir = tree({
+      '.github/skills/bare/SKILL.md': '# Bare\n\nNo description here.\n',
+      '.github/skills/blank/SKILL.md': fm('name: blank\ndescription: "   "'),
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null])).toEqual([
+      ['.github/skills/bare/SKILL.md', 'on-demand', null],
+      ['.github/skills/blank/SKILL.md', 'on-demand', null],
+    ]);
+    expect(files.every((f) => f.descriptionTokens === undefined)).toBe(true);
+  });
+
+  // OpenCode's skills page: "Each source can contain either form" (`skills/review.md` and
+  // `skills/git-release/SKILL.md`); "Markdown files must be at the source root"; "Files named
+  // exactly `SKILL.md` can be nested in grouping directories, such as ...
+  // `skills/teams/release/SKILL.md`"; "A directory containing `SKILL.md` is one skill";
+  // "Search stops six directories below the source root".
+  test('OpenCode skills: flat Markdown files at the source root and SKILL.md in grouping folders', () => {
+    const dir = tree({
+      '.opencode/skills/review.md': fm('description: Review a change.'),
+      '.opencode/skills/notes.txt': 'not markdown',
+      '.opencode/skills/teams/release/SKILL.md': fm('description: Cut a release.'),
+      '.opencode/skills/teams/release/references/policy.md': '# Policy',
+      // Inside a skill: not searched for more skills.
+      '.opencode/skills/teams/release/inner/SKILL.md': fm('description: Inner.'),
+      '.opencode/skills/teams/loose.md': fm('description: Not at the source root.'),
+      '.opencode/skills/a/b/c/d/e/f/SKILL.md': fm('description: Six deep.'),
+      '.opencode/skills/z/b/c/d/e/f/g/SKILL.md': fm('description: Seven deep.'),
+      'packages/.opencode/skills/lint.md': fm('description: Lint.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/a/b/c/d/e/f/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/review.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/teams/release/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/teams/release/inner/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      [
+        '.opencode/skills/teams/release/references/policy.md',
+        'on-demand',
+        null,
+        ['opencode-skills'],
+      ],
+      ['packages/.opencode/skills/lint.md', 'on-demand', 'conditional', ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page: "Hidden files and directories and `node_modules` are skipped."
+  test('OpenCode skills: hidden files and folders below .opencode/skills are skipped', () => {
+    const dir = tree({
+      '.opencode/skills/.draft/SKILL.md': fm('description: Draft.'),
+      '.opencode/skills/.wip.md': fm('description: Hidden flat file.'),
+      '.opencode/skills/.group/ship/SKILL.md': fm('description: Hidden group.'),
+      '.opencode/skills/ok/SKILL.md': fm('description: Shown.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/ok/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+    ]);
+  });
+
+  // anomalyco/opencode@8d3fd1b packages/core/src/config/plugin/skill-scan.ts L18 drops entries in
+  // `FSUtil.ignoredDirectories`, packages/util/src/fs-util.ts L259:
+  // `["node_modules", ".git", ".venv", "venv", "__pycache__"]`.
+  test('OpenCode skills: venv and __pycache__ folders are skipped (FSUtil.ignoredDirectories)', () => {
+    const dir = tree({
+      '.opencode/skills/venv/SKILL.md': fm('description: In venv.'),
+      '.opencode/skills/group/__pycache__/x/SKILL.md': fm('description: In pycache.'),
+      '.opencode/skills/__pycache__/y/SKILL.md': fm('description: In pycache.'),
+      '.opencode/skills/venvy/SKILL.md': fm('description: Shown.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/venvy/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page: "A directory containing `SKILL.md` is one skill. OpenCode does not
+  // search inside it for more skills." skill-scan.ts L29-33 (anomalyco/opencode@8d3fd1b) applies
+  // this at depth 0 too: a `SKILL.md` in the source root ends the scan before flat files.
+  test('OpenCode skills: a SKILL.md at the source root makes the source one skill', () => {
+    const dir = tree({
+      '.opencode/skills/SKILL.md': fm('description: The whole source.'),
+      '.opencode/skills/review.md': fm('description: Review a change.'),
+      '.opencode/skills/inner/SKILL.md': fm('description: Inner.'),
+      '.opencode/skills/references/policy.txt': 'policy',
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/inner/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/references/policy.txt', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/review.md', 'on-demand', null, ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page, "IDs": `<source>/git-release.md` and `<source>/teams/release/SKILL.md`
+  // derive IDs from the path (skill-file.ts L44-47). skill-scan.ts L45 returns `files.toSorted()`
+  // and skill.ts L238-239 does `skills.set(skill.id, skill)` in that order, so within a source
+  // the file whose path sorts last keeps the ID (anomalyco/opencode@8d3fd1b).
+  test('OpenCode skills: an ID defined twice in one source keeps only the last in path order', () => {
+    const dir = tree({
+      '.opencode/skills/release.md': fm('description: Flat release.'),
+      '.opencode/skills/teams/release/SKILL.md': fm('description: Team release.'),
+      '.opencode/skills/zeta.md': fm('description: Flat zeta.'),
+      '.opencode/skills/a/zeta/SKILL.md': fm('description: Nested zeta.'),
+      '.opencode/skills/a/ship/SKILL.md': fm('description: Ship A.'),
+      '.opencode/skills/b/ship/SKILL.md': fm('description: Ship B.'),
+      // Another source: its own scan, so no collision within it.
+      'packages/.opencode/skills/release.md': fm('description: Package release.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/a/ship/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/a/zeta/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/b/ship/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/release.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/teams/release/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/zeta.md', 'on-demand', 'always', ['opencode-skills']],
+      ['packages/.opencode/skills/release.md', 'on-demand', 'conditional', ['opencode-skills']],
+    ]);
+  });
+
+  // Left out: no doc the registry cites says these load (spec §3).
+  test('nested .cursor/rules, .gitlab/duo/skills, .cursor/commands and nested commands stay undiscovered', () => {
+    const dir = tree({
+      'apps/web/.cursor/rules/a.mdc': fm('alwaysApply: true'),
+      '.gitlab/duo/skills/ci/SKILL.md': fm('name: ci\ndescription: d'),
+      '.cursor/commands/ship.md': '# Ship',
+      'packages/.claude/commands/x.md': fm('description: d'),
+    });
+    expect(described(dir)).toEqual([]);
+  });
+});
+
 describe('most expensive load wins across harnesses', () => {
   test('a nested AGENTS.md inside a skill folder is conditional, both harnesses listed', () => {
     const dir = tree({
