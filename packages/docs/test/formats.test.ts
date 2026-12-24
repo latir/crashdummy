@@ -82,6 +82,29 @@ describe('pretty', () => {
     expect(lines[1]).toMatch(/~10 dead tokens$/);
   });
 
+  // Copilot round 2 on PR #52: a whole copied file's span holds live sections and gaps; only its
+  // dead ranges can share dead lines with another finding.
+  test('a whole copied file shares dead lines only through its dead ranges, not its span', () => {
+    const whole = finding({
+      rule: 'duplicate/section',
+      file: 'CLAUDE.md',
+      line: 1,
+      endLine: 20,
+      message: 'This file repeats AGENTS.md, section for section (2 sections).',
+      related: { file: 'AGENTS.md', line: 1 },
+      deadTokens: 40,
+      deadLines: [[1, 5]],
+    });
+    const live = finding({ file: 'CLAUDE.md', line: 12, ref: 'a', deadTokens: 5 });
+    const inside = finding({ file: 'CLAUDE.md', line: 3, ref: 'b', deadTokens: 5 });
+    const shared = sharedCounts([whole, live, inside]);
+    expect(shared.get(live)).toBeUndefined();
+    expect(shared.get(whole)).toBe(1);
+    expect(shared.get(inside)).toBe(1);
+    const out = formatReport(report([whole, live], [file({ path: 'CLAUDE.md' })]), 'pretty');
+    expect(out).not.toContain('shared with');
+  });
+
   test('a skill shows its file bytes once, on its own row, never as a part size', async () => {
     const { out } = await exec([], materialize('mixed-harness'));
     expect(out).toMatch(/~14 tokens\s+\.claude\/skills\/release\/SKILL\.md \(description\)\n/);
@@ -164,6 +187,78 @@ describe('agent', () => {
     const { out } = await exec(['--format', 'agent'], materialize('duplicated'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
       'The "Testing" section in .cursor/rules/testing.mdc:6 repeats CLAUDE.md:3; keep one copy and reference it from the other file.',
+    ]);
+  });
+
+  test('whole copied files: one line per pair, about the file; partial copies stay per section', async () => {
+    const { out } = await exec(['--format', 'agent'], materialize('mirrored-skills'));
+    expect(out.trimEnd().split('\n').slice(1)).toEqual([
+      '.agents/skills/release/SKILL.md repeats .claude/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.',
+      'The "Commits" section in .claude/skills/commits/SKILL.md:6 repeats .cursor/skills/commits/SKILL.md:6; keep one copy and reference it from the other file.',
+      'The "Fixtures" section in .claude/skills/review/SKILL.md:8 repeats .claude/skills/testing/SKILL.md:8; keep one copy and reference it from the other file.',
+      'The "Running" section in .claude/skills/review/SKILL.md:13 repeats .claude/skills/testing/SKILL.md:13; keep one copy and reference it from the other file.',
+      '.cursor/skills/release/SKILL.md repeats .agents/skills/release/SKILL.md section for section; keep one copy and symlink or reference it from the other path.',
+    ]);
+  });
+
+  test('a dead whole copied file: remove the file; findings inside it are folded in', () => {
+    const out = formatReport(
+      report([
+        finding({
+          rule: 'duplicate/section',
+          file: '.claude/CLAUDE.md',
+          line: 3,
+          endLine: 20,
+          message: 'This file repeats CLAUDE.md, section for section (3 sections).',
+          related: { file: 'CLAUDE.md', line: 3 },
+          deadTokens: 90,
+          deadLines: [
+            [3, 8],
+            [10, 14],
+            [16, 20],
+          ],
+          removable: true,
+        }),
+        finding({ file: '.claude/CLAUDE.md', line: 12, ref: 'a/b', deadTokens: 5 }),
+        finding({
+          rule: 'duplicate/section',
+          file: 'CLAUDE.md',
+          line: 3,
+          endLine: 20,
+          message: 'This file repeats .claude/CLAUDE.md, section for section (3 sections).',
+          related: { file: '.claude/CLAUDE.md', line: 3 },
+          deadTokens: 0,
+        }),
+      ]),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'Remove the duplicate file .claude/CLAUDE.md (~90 dead tokens); it repeats CLAUDE.md section for section. That also fixes 1 finding inside it.',
+    ]);
+  });
+
+  // Copilot round 2 on PR #52: a whole copy with a live section is not deleted, and findings in
+  // its live sections are not folded into a removal.
+  test('a whole copied file with live sections: keep one copy; nothing inside it is folded in', () => {
+    const out = formatReport(
+      report([
+        finding({
+          rule: 'duplicate/section',
+          file: 'CLAUDE.md',
+          line: 1,
+          endLine: 10,
+          message: 'This file repeats AGENTS.md, section for section (2 sections).',
+          related: { file: 'AGENTS.md', line: 1 },
+          deadTokens: 40,
+          deadLines: [[1, 5]],
+        }),
+        finding({ file: 'CLAUDE.md', line: 8, ref: 'a/b', deadTokens: 5 }),
+      ]),
+      'agent',
+    );
+    expect(out.split('\n').slice(1)).toEqual([
+      'CLAUDE.md repeats AGENTS.md section for section (~40 dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.',
+      'Fix or remove `a/b` at CLAUDE.md:8 (~5 dead tokens): m.',
     ]);
   });
 

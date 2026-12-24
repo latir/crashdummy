@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".agents/skills/release/SKILL.md",
+      "harnesses": [
+        "cursor-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 672,
+      "tokens": 168,
+      "descriptionTokens": 18,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/commits/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 285,
+      "tokens": 72,
+      "descriptionTokens": 13,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/release/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 672,
+      "tokens": 168,
+      "descriptionTokens": 18,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/review/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 734,
+      "tokens": 184,
+      "descriptionTokens": 22,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/skills/testing/SKILL.md",
+      "harnesses": [
+        "claude-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 687,
+      "tokens": 172,
+      "descriptionTokens": 18,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".cursor/skills/commits/SKILL.md",
+      "harnesses": [
+        "cursor-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 285,
+      "tokens": 72,
+      "descriptionTokens": 13,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".cursor/skills/release/SKILL.md",
+      "harnesses": [
+        "cursor-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 685,
+      "tokens": 172,
+      "descriptionTokens": 18,
+      "descriptionLoad": "always"
+    }
+  ],
+  "findings": [
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".agents/skills/release/SKILL.md",
+      "line": 8,
+      "endLine": 21,
+      "message": "This file repeats .claude/skills/release/SKILL.md, section for section (3 sections).",
+      "related": {
+        "file": ".claude/skills/release/SKILL.md",
+        "line": 8
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/commits/SKILL.md",
+      "line": 6,
+      "endLine": 9,
+      "message": "The \"Commits\" section repeats .cursor/skills/commits/SKILL.md:6.",
+      "related": {
+        "file": ".cursor/skills/commits/SKILL.md",
+        "line": 6
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/release/SKILL.md",
+      "line": 8,
+      "endLine": 21,
+      "message": "This file repeats .agents/skills/release/SKILL.md, section for section (3 sections).",
+      "related": {
+        "file": ".agents/skills/release/SKILL.md",
+        "line": 8
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/review/SKILL.md",
+      "line": 8,
+      "endLine": 11,
+      "message": "The \"Fixtures\" section repeats .claude/skills/testing/SKILL.md:8.",
+      "related": {
+        "file": ".claude/skills/testing/SKILL.md",
+        "line": 8
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/review/SKILL.md",
+      "line": 13,
+      "endLine": 16,
+      "message": "The \"Running\" section repeats .claude/skills/testing/SKILL.md:13.",
+      "related": {
+        "file": ".claude/skills/testing/SKILL.md",
+        "line": 13
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/testing/SKILL.md",
+      "line": 8,
+      "endLine": 11,
+      "message": "The \"Fixtures\" section repeats .claude/skills/review/SKILL.md:8.",
+      "related": {
+        "file": ".claude/skills/review/SKILL.md",
+        "line": 8
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".claude/skills/testing/SKILL.md",
+      "line": 13,
+      "endLine": 16,
+      "message": "The \"Running\" section repeats .claude/skills/review/SKILL.md:13.",
+      "related": {
+        "file": ".claude/skills/review/SKILL.md",
+        "line": 13
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".cursor/skills/commits/SKILL.md",
+      "line": 6,
+      "endLine": 9,
+      "message": "The \"Commits\" section repeats .claude/skills/commits/SKILL.md:6.",
+      "related": {
+        "file": ".claude/skills/commits/SKILL.md",
+        "line": 6
+      },
+      "deadTokens": 0
+    },
+    {
+      "rule": "duplicate/section",
+      "severity": "warn",
+      "file": ".cursor/skills/release/SKILL.md",
+      "line": 9,
+      "endLine": 22,
+      "message": "This file repeats .agents/skills/release/SKILL.md, section for section (3 sections).",
+      "related": {
+        "file": ".agents/skills/release/SKILL.md",
+        "line": 8
+      },
+      "deadTokens": 0
+    }
+  ],
+  "score": 100,
+  "totals": {
+    "alwaysLoadedTokens": 120,
+    "conditionalTokens": 0,
+    "onDemandTokens": 888,
+    "deadTokens": 0
+  }
+}

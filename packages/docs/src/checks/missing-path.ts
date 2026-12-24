@@ -261,7 +261,7 @@ export const missingPath: Check = (ctx: CheckContext) => {
             : `${c.ref} does not exist relative to ${file.path} or to the report root.`,
           ref: c.ref,
           deadTokens: lineDeadTokens(ctx, file, line),
-          deadLines: [line, line],
+          deadLines: [[line, line]],
         },
       };
       seen.set(key, entry);

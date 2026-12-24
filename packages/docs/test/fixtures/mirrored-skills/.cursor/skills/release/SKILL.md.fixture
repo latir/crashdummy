@@ -1,0 +1,22 @@
+---
+name: release
+description: Cut a release of the npm package with Changesets and verify it on npm.
+license: MIT
+---
+
+# Release
+
+## Prepare
+
+Run `pnpm changeset` for every user-visible change and name the published package in it.
+Check that the changelog entry reads as one plain sentence a user would understand.
+
+## Publish
+
+Merge the Version PR only after CI is green on main; the Release workflow publishes to npm.
+Never run `npm publish` from a laptop: provenance comes from the workflow alone.
+
+## Verify
+
+Install the new version with `npx` in an empty folder and run `--version` against it.
+Open the npm page and confirm the README, the provenance badge and the tarball size.

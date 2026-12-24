@@ -269,6 +269,16 @@ export function sectionsOf(ctx: CheckContext): Section[] {
   return out;
 }
 
+/** A sentence of `n` words (rarest first) shares a word with any match within its first this many. */
+function prefixLength(n: number): number {
+  return n - Math.ceil(SENTENCE_MATCH * n) + 1;
+}
+
+/** How many of a section's `n` sentences (rarest first) must probe: one of them is matched. */
+function probeCount(n: number): number {
+  return n - Math.ceil(SECTION_THRESHOLD * n - 1e-9) + 1;
+}
+
 /**
  * Pairs of duplicate sections in different files, as `[lowerId, higherId]`, sorted.
  *
@@ -289,7 +299,6 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   const rank = new Int32Array(v.ids.size);
   [...df.keys()].sort((a, b) => df[a]! - df[b]! || a - b).forEach((w, i) => (rank[w] = i));
   const byRank = (sent: readonly number[]) => sent.map((w) => rank[w]!).sort((a, b) => a - b);
-  const prefixLength = (n: number) => n - Math.ceil(SENTENCE_MATCH * n) + 1;
   const wordAt = [...df.keys()].sort((a, b) => rank[a]! - rank[b]!);
 
   // Every sentence, numbered globally, with its words in rank order; the index over prefixes.
@@ -323,7 +332,7 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
     const ids = Array.from({ length: count }, (_, k) => first + k);
     first += count;
     ids.sort((a, b) => ordered[a]![0]! - ordered[b]![0]! || a - b);
-    const probes = ids.slice(0, count - Math.ceil(SECTION_THRESHOLD * count - 1e-9) + 1);
+    const probes = ids.slice(0, probeCount(count));
     for (const id of probes) {
       const x = ordered[id]!;
       for (let p = 0; p < prefixLength(x.length); p++) {
@@ -358,6 +367,151 @@ export function duplicatePairs(sections: readonly Section[]): [number, number][]
   return pairs;
 }
 
+/** Each file index's compared sections, in line order. */
+function sectionsByFile(sections: readonly Section[]): Map<number, Section[]> {
+  const byFile = new Map<number, Section[]>();
+  for (const s of sections) {
+    let list = byFile.get(s.fileIndex);
+    if (!list) byFile.set(s.fileIndex, (list = []));
+    list.push(s);
+  }
+  return byFile;
+}
+
+/** The message of a whole copied file's finding; the agent format recognizes it (spec §9). */
+export function wholeFileMessage(other: string, sectionCount: number): string {
+  return `This file repeats ${other}, section for section (${sectionCount} sections).`;
+}
+
+/** Whole copied files need at least this many compared sections: one section is one finding anyway. */
+export const MIN_WHOLE_SECTIONS = 2;
+
+/**
+ * For sections of `own`: whether a section of `theirs` duplicates it (`isDuplicate`), searched
+ * through the same prefix filtering as {@link duplicatePairs}, but with words ranked and capped by
+ * how many sentences of these two files hold them. A word too common across the repo to index is
+ * usually rare within one file pair, which is what a whole copy needs. Words in more than
+ * `POSTING_CAP` of the pair's sentences are not indexed, so each section costs at most
+ * probes × prefix × cap full comparisons (Copilot round 1 on PR #52). A duplicate is missed only
+ * when none of its probe sentences shares an indexed word with its match.
+ */
+function pairIndex(
+  own: readonly Section[],
+  theirs: readonly Section[],
+  isDuplicate: (a: Section, b: Section) => boolean,
+): (s: Section) => boolean {
+  const df = new Map<number, number>();
+  for (const s of [...own, ...theirs])
+    for (const sent of s.sentences) for (const w of sent) df.set(w, (df.get(w) ?? 0) + 1);
+  const order = (sent: readonly number[]) =>
+    [...sent].sort((x, y) => df.get(x)! - df.get(y)! || x - y);
+  /** The indexed words of a sentence's prefix, rarest first. */
+  const prefix = (x: readonly number[]) => {
+    const out: number[] = [];
+    for (let p = 0; p < prefixLength(x.length); p++) {
+      if (df.get(x[p]!)! > POSTING_CAP) break; // rank order: the rest are as common
+      out.push(x[p]!);
+    }
+    return out;
+  };
+  const postings = new Map<number, number[]>(); // word -> sections of `theirs` (indexes, ascending)
+  theirs.forEach((t, ti) => {
+    for (const sent of t.sentences) {
+      for (const w of prefix(order(sent))) {
+        let list = postings.get(w);
+        if (!list) postings.set(w, (list = []));
+        if (list.at(-1) !== ti) list.push(ti);
+      }
+    }
+  });
+  const rarity = (x: readonly number[]) =>
+    x.length === 0 ? Number.MAX_SAFE_INTEGER : df.get(x[0]!)!;
+  return (s) => {
+    const probes = s.sentences
+      .map(order)
+      .sort((x, y) => rarity(x) - rarity(y) || (x[0] ?? 0) - (y[0] ?? 0))
+      .slice(0, probeCount(s.sentences.length));
+    const seen = new Set<number>();
+    for (const x of probes) {
+      for (const w of prefix(x)) {
+        for (const ti of postings.get(w) ?? []) {
+          if (seen.has(ti)) continue;
+          seen.add(ti);
+          if (isDuplicate(s, theirs[ti]!)) return true;
+        }
+      }
+    }
+    return false;
+  };
+}
+
+/**
+ * Whole copies (spec §7): per file index, the other files it copies as a whole, in path order.
+ * Files F and G are whole copies when each has at least `MIN_WHOLE_SECTIONS` compared sections,
+ * every compared section of F duplicates a section of G, and every compared section of G one of
+ * F. Only file pairs that share a found pair are candidates. A section with no found pair in the
+ * other file is covered when that file has a section with the same normalized sentences, or one
+ * that duplicates it compared in full: the candidate index can miss a pair whose words are all
+ * too common to index (spec §7, Scale), which a repo that keeps every file three times makes
+ * likely, and identical text can score below the threshold when some of its sentences are too
+ * short to match (a sentence with one content word matches nothing, not even itself). Those
+ * extra comparisons only decide the report's shape: dead text still comes from found pairs.
+ * The sections compared in full come from {@link pairIndex}, so a file pair costs about its
+ * size, not the product of its section counts. Stops at a file pair's first uncovered section.
+ */
+export function wholeCopies(
+  sections: readonly Section[],
+  copies: ReadonlyMap<number, readonly number[]>,
+  byFile: ReadonlyMap<number, readonly Section[]> = sectionsByFile(sections),
+): Map<number, number[]> {
+  if (sections.length === 0) return new Map();
+  const v = sections[0]!.vocab;
+  const isDuplicate = (a: Section, b: Section) => {
+    const na = a.sentences.length;
+    const nb = b.sentences.length;
+    if (Math.min(na, nb) < SECTION_THRESHOLD * Math.max(na, nb)) return false;
+    return compareSections(a.sentences, b.sentences, v) >= SECTION_THRESHOLD;
+  };
+  const keyOf = (s: Section) => s.sentences.map((x) => x.join(',')).join('|');
+  const keys = new Map<number, Set<string>>();
+  const keysOf = (g: number) => {
+    let set = keys.get(g);
+    if (!set) keys.set(g, (set = new Set(byFile.get(g)!.map(keyOf))));
+    return set;
+  };
+  const coverage = new Map<string, boolean>();
+  /** Every compared section of `f` is in `g`: a found pair, the same text, or a full comparison. */
+  const covers = (f: number, g: number) => {
+    const key = `${f},${g}`;
+    let known = coverage.get(key);
+    if (known === undefined) {
+      let inG: ((s: Section) => boolean) | undefined; // built once a section needs it
+      known = byFile
+        .get(f)!
+        .every(
+          (s) =>
+            (copies.get(s.id) ?? []).some((c) => sections[c]!.fileIndex === g) ||
+            keysOf(g).has(keyOf(s)) ||
+            (inG ??= pairIndex(byFile.get(f)!, byFile.get(g)!, isDuplicate))(s),
+        );
+      coverage.set(key, known);
+    }
+    return known;
+  };
+  const out = new Map<number, number[]>();
+  for (const [f, own] of byFile) {
+    if (own.length < MIN_WHOLE_SECTIONS) continue;
+    const candidates = new Set<number>();
+    for (const s of own)
+      for (const c of copies.get(s.id) ?? []) candidates.add(sections[c]!.fileIndex);
+    const partners = [...candidates]
+      .filter((g) => byFile.get(g)!.length >= MIN_WHOLE_SECTIONS && covers(f, g) && covers(g, f))
+      .sort((a, b) => a - b);
+    if (partners.length > 0) out.set(f, partners);
+  }
+  return out;
+}
+
 export const duplicateSection: Check = (ctx) => {
   const sections = sectionsOf(ctx);
   const pairs = duplicatePairs(sections);
@@ -386,25 +540,71 @@ export const duplicateSection: Check = (ctx) => {
 
   // Dead copies: a copy is dead when one agent tool loads it always and also loads an earlier
   // copy of its group always (path, then line). Copies read by different tools are not dead.
+  // `deadForAll`: every tool that loads the copy loads an earlier one, so removing it loses
+  // nothing; a copy dead for one tool can still be the only copy another tool reads.
   const firstByTool = new Map<string, number>();
   const dead = new Set<number>();
+  const deadForAll = new Set<number>();
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const file = sections[id]!.file;
     if (file.load !== 'always') continue;
-    for (const tool of toolsOf(file.harnesses)) {
+    const tools = toolsOf(file.harnesses);
+    let all = tools.length > 0;
+    for (const tool of tools) {
       const key = `${find(id)}\0${tool}`;
-      if (!firstByTool.has(key)) firstByTool.set(key, id);
-      else dead.add(id);
+      if (!firstByTool.has(key)) {
+        firstByTool.set(key, id);
+        all = false;
+      } else dead.add(id);
     }
+    if (all) deadForAll.add(id);
   }
 
+  // Per section, its per-section dead lines and dead tokens (spec §8).
+  const deadOf = (id: number) => {
+    const s = sections[id]!;
+    if (!dead.has(id)) return { deadTokens: 0 };
+    const lines = [s.line, s.endLine] as const;
+    return { deadTokens: deadTokensOf(measuresOf(ctx, s.file), [lines]), deadLines: lines };
+  };
+
+  const byFile = sectionsByFile(sections);
+  const whole = wholeCopies(sections, copies, byFile);
+  const reported = new Set<number>(); // whole copied files already reported
   const findings: Finding[] = [];
   for (const id of [...copies.keys()].sort((a, b) => a - b)) {
     const s = sections[id]!;
+    const partners = whole.get(s.fileIndex);
+    if (partners) {
+      // A whole copied file: one finding, at its first compared section, carrying the dead
+      // lines and dead tokens its sections would have had (spec §7, §8). Its first section may
+      // have no found pair (see wholeCopies), so `s` can be a later one: start at `own[0]`, the
+      // line the other side's `related` names, or the agent format says the pair twice. It is
+      // `removable` only when every compared section is dead for every tool that loads it: the
+      // agent format then advises deleting the file, and never otherwise (Copilot round 2).
+      if (reported.has(s.fileIndex)) continue;
+      reported.add(s.fileIndex);
+      const own = byFile.get(s.fileIndex)!;
+      const other = byFile.get(partners[0]!)![0]!;
+      const parts = own.map((t) => deadOf(t.id));
+      const deadLines = parts.flatMap((p) => (p.deadLines ? [p.deadLines] : []));
+      findings.push({
+        rule: RULE,
+        severity: 'warn',
+        file: s.file.path,
+        line: own[0]!.line,
+        endLine: own.at(-1)!.endLine,
+        message: wholeFileMessage(other.file.path, own.length),
+        related: { file: other.file.path, line: other.line },
+        deadTokens: parts.reduce((sum, p) => sum + p.deadTokens, 0),
+        ...(deadLines.length > 0 && { deadLines }),
+        ...(own.every((t) => deadForAll.has(t.id)) && { removable: true as const }),
+      });
+      continue;
+    }
     const related = sections[Math.min(...copies.get(id)!)]!;
     // A dead copy's text is its section's lines (spec §8); a copy that is not dead has none.
-    const deadLines = dead.has(id) ? ([s.line, s.endLine] as const) : undefined;
-    const deadTokens = deadLines ? deadTokensOf(measuresOf(ctx, s.file), [deadLines]) : 0;
+    const { deadTokens, deadLines } = deadOf(id);
     const name = s.heading ? `The "${s.heading}" section` : 'This section';
     findings.push({
       rule: RULE,
@@ -415,7 +615,7 @@ export const duplicateSection: Check = (ctx) => {
       message: `${name} repeats ${related.file.path}:${related.line}.`,
       related: { file: related.file.path, line: related.line },
       deadTokens,
-      ...(deadLines && { deadLines }),
+      ...(deadLines && { deadLines: [deadLines] }),
     });
   }
   return findings;

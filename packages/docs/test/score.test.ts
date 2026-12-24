@@ -26,7 +26,7 @@ const stale = (file: string, line: number): CheckFinding => ({
   file,
   line,
   message: 'x',
-  deadLines: [line, line],
+  deadLines: [[line, line]],
 });
 
 /** A report built from in-memory texts. */
@@ -168,12 +168,38 @@ describe('buildReport fills the score and dead totals', () => {
       file: 'CLAUDE.md',
       line: 1,
       message: 'x',
-      deadLines: [1, 4],
+      deadLines: [[1, 4]],
     };
     const r = reportOf({ 'CLAUDE.md': text }, [file], [dup, stale('CLAUDE.md', 3)]);
     const m = measure(file, text);
     expect(r.totals.deadTokens).toBe(deadTokensOf(m, [[1, 4]]));
     expect(r.score).toBe(scoreOf(file.tokens, deadTokensOf(m, [[1, 4]])));
+  });
+
+  test('one finding with several dead ranges counts each once, merged with the others', () => {
+    const text = '## A\n\nOne two three.\n\n## B\n\nFour five six.\n\n## C\n\nSeven.\n';
+    const file = agentFile('CLAUDE.md', text);
+    const whole: CheckFinding = {
+      rule: 'duplicate/section',
+      severity: 'warn',
+      file: 'CLAUDE.md',
+      line: 1,
+      message: 'x',
+      deadLines: [
+        [1, 3],
+        [5, 7],
+      ],
+    };
+    const r = reportOf({ 'CLAUDE.md': text }, [file], [whole, stale('CLAUDE.md', 3)]);
+    const m = measure(file, text);
+    expect(r.totals.deadTokens).toBe(
+      deadTokensOf(m, [
+        [1, 3],
+        [5, 7],
+      ]),
+    );
+    expect(r.totals.deadTokens).toBeGreaterThan(deadTokensOf(m, [[1, 3]]));
+    expect(r.totals.deadTokens).toBeLessThan(file.tokens);
   });
 
   test('stale lines merged per file: not the sum of rounded per-finding numbers', () => {
@@ -200,15 +226,32 @@ describe('buildReport fills the score and dead totals', () => {
     expect(r.score).toBe(0);
   });
 
-  test('deadLines is internal: never in the report', () => {
+  test('deadLines that are just the finding span stay out of the report', () => {
     const text = 'x\n';
     const r = reportOf(
       { 'AGENTS.md': text },
       [agentFile('AGENTS.md', text)],
-      [stale('AGENTS.md', 1)],
+      [{ ...stale('AGENTS.md', 1), deadTokens: 1 }],
     );
     expect(r.findings[0]).not.toHaveProperty('deadLines');
     expect(JSON.stringify(r)).not.toContain('deadLines');
+  });
+
+  // Copilot round 2 on PR #52: a whole copied file's dead sections are not its span, so the
+  // formatter needs them to tell which findings share dead lines.
+  test('dead ranges other than the span are kept, but only with dead tokens', () => {
+    const text = 'a\nb\nc\nd\n';
+    const whole = (deadTokens: number): CheckFinding => ({
+      ...stale('AGENTS.md', 1),
+      rule: 'duplicate/section',
+      endLine: 4,
+      deadTokens,
+      deadLines: [[3, 4]],
+    });
+    const kept = reportOf({ 'AGENTS.md': text }, [agentFile('AGENTS.md', text)], [whole(2)]);
+    expect(kept.findings[0]!.deadLines).toEqual([[3, 4]]);
+    const none = reportOf({ 'AGENTS.md': text }, [agentFile('AGENTS.md', text)], [whole(0)]);
+    expect(none.findings[0]).not.toHaveProperty('deadLines');
   });
 
   test('without a reader, findings without dead lines still build (no score input)', () => {
