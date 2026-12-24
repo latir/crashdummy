@@ -839,6 +839,102 @@ describe('third review', () => {
       expect(s.tests.map((t) => t.id)).toEqual(['outer > inner > t']);
     });
 
+    test('a wrapper that takes the title and body declares one test per call, with both', () => {
+      const s = sum(`function wrapped(name, fn) {
+          if (ready) return test(name, fn);
+          return test.skip(name, fn);
+        }
+        wrapped('adds', () => { expect(add(1, 2)).toBe(3); expect(add(0, 0)).toBe(0); });
+        describe('s', () => { wrapped('subtracts', () => { expect(sub(2, 1)).toEqual(1); }); });`);
+      expect(shape(s)).toEqual({ adds: ['toBe:4', 'toBe:4'], 's > subtracts': ['toEqual:4'] });
+      expect(s.tests.map((t) => t.modifier)).toEqual([undefined, undefined]);
+    });
+
+    test('a wrapper given a named function runs that function as the body', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function body() { expect(1).toBe(1); }
+        wrapped('named', body);`);
+      expect(shape(s)).toEqual({ named: ['toBe:4'] });
+    });
+
+    test('a wrapper declared below its calls still reads the bodies', () => {
+      const s = sum(`wrapped('adds', () => { expect(add(1, 2)).toBe(3); });
+        function wrapped(name, fn) { return test(name, fn); }`);
+      expect(shape(s)).toEqual({ adds: ['toBe:4'] });
+    });
+
+    test('declarations that all run each register a test', () => {
+      const s = sum(`function twice(name, fn) { test(name, fn); test.only(name, fn); }
+        twice('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', undefined],
+        ['adds #2', 'only'],
+      ]);
+    });
+
+    test('a named body is the function the name holds at the call', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        let body = () => {};
+        wrapped('x', body);
+        body = () => { expect(1).toBe(1); };`);
+      expect(shape(s)).toEqual({ x: [] });
+    });
+
+    test('a named body passed to a wrapper gets the test context', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function body({ expect }) { expect(1).toBe(1); }
+        wrapped('named', body);`);
+      expect(shape(s)).toEqual({ named: ['toBe:4'] });
+    });
+
+    test('test.skip() inside a body passed to a wrapper skips that test', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        wrapped('adds', () => { test.skip(); expect(1).toBe(1); });
+        wrapped('subtracts', () => { if (slow) test.skip(); expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', 'skip'],
+        ['subtracts', undefined],
+      ]);
+    });
+
+    test('a named body that skips itself skips the test, declared above or below', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        function above() { test.skip(); expect(1).toBe(1); }
+        wrapped('a', above);
+        wrapped('b', below);
+        function below() { test.skip(); expect(1).toBe(1); }`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['a', 'skip'],
+        ['b', 'skip'],
+      ]);
+    });
+
+    test('a conditional that does not exit the wrapper is one test, and what follows another', () => {
+      const s = sum(`function twice(name, fn) {
+          ci ? test(name, fn) : test.skip(name, fn);
+          test.only(name, fn);
+        }
+        twice('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+        ['adds', undefined],
+        ['adds #2', 'only'],
+      ]);
+    });
+
+    test('a returned conditional picks one of its branches', () => {
+      const s =
+        sum(`function wrapped(name, fn) { return ci ? test.skip(name, fn) : test(name, fn); }
+        wrapped('adds', () => { expect(1).toBe(1); });`);
+      expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['adds', undefined]]);
+    });
+
+    test('a wrapper called through another name still reads its bodies', () => {
+      const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+        const alias = wrapped;
+        alias('x', () => { expect(1).toBe(1); });`);
+      expect(shape(s)).toEqual({ x: ['toBe:4'] });
+    });
+
     test('describe(name, namedFunction) puts its tests under that name', () => {
       const s = sum(`function register() { test('a', () => { expect(1).toBe(1); }); }
         describe('s', register);`);
@@ -1189,5 +1285,63 @@ describe('review round 5, scope and ordering', () => {
       `function setup() { jest.setTimeout(5000); }\njest.setTimeout(1000);\nsetup();\ntest('x', () => { expect(1).toBe(1); });`,
     );
     expect(t.tests[0]!.timeoutMs).toBe(5000);
+  });
+});
+
+describe('fourth review: wrappers', () => {
+  test('a wrapper assigned before its call reads its inline bodies', () => {
+    const s = sum(`let wrapped;
+      wrapped = (name, fn) => test(name, fn);
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(shape(s)).toEqual({ x: ['toBe:4'] });
+  });
+
+  test('a reassigned named body that skips itself skips the test', () => {
+    const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+      let body;
+      body = () => { test.skip(); expect(1).toBe(1); };
+      wrapped('x', body);`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['x', 'skip']]);
+  });
+
+  test('a registration in finally runs as well as the returned one', () => {
+    const s = sum(`function wrapped(name, fn) {
+        try { return test(name, fn); } finally { test.only(name, fn); }
+      }
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(s.tests.map((t) => t.modifier)).toEqual([undefined, 'only']);
+  });
+
+  test('an unguarded return ends the wrapper: what follows it is not a test', () => {
+    const s = sum(`function wrapped(name, fn) {
+        return test.skip(name, fn);
+        test(name, fn);
+      }
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['x', 'skip']]);
+  });
+
+  test('a title that is not a literal keeps the call text and location', () => {
+    const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+      const title = 'a';
+      wrapped(title, () => { expect(1).toBe(1); });
+      wrapped(\`b \${title}\`, () => { expect(2).toBe(2); });`);
+    expect(s.tests.map((t) => [t.id, t.loc.line])).toEqual([
+      ['title', 3],
+      ['`b ${title}`', 4],
+    ]);
+  });
+
+  test('a body that was not a local helper at the call keeps no later skip', () => {
+    const s = sum(`import { importedBody } from './bodies.js';
+      function wrapped(name, fn) { return test(name, fn); }
+      let body = importedBody;
+      wrapped('x', body);
+      body = () => { test.skip(); };
+      wrapped('y', body);`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+      ['x', undefined],
+      ['y', 'skip'],
+    ]);
   });
 });

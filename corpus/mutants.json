@@ -150,23 +150,18 @@
       "kind": "breaking",
       "expected": "oracle/weak-matcher",
       "n": 30,
-      "ok": 28,
+      "ok": 29,
       "failures": [
         {
-          "case": "thefixer3x-vortexcore-bc900a1fa22f",
-          "test": "LoginForm > renders login form correctly",
-          "got": []
-        },
-        {
-          "case": "tjorim-worktime-1a626e1f906a",
-          "test": "SettingsPage Account Section > saves profile changes for authenticated users",
+          "case": "learn-ukrainian-learn-ukrainian-github-io-902e29730ad0",
+          "test": "daily practice deck (K3 chunk 1) > again moves a completed lemma back to pending due; success moves it back to done",
           "got": []
         }
       ],
-      "rate": 0.9333333333333333,
+      "rate": 0.9666666666666667,
       "interval": {
-        "low": 0.7867618227892791,
-        "high": 0.9815233646723066
+        "low": 0.8332924860304112,
+        "high": 0.9940915620051425
       }
     },
     "weaken-matcher": {
