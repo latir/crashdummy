@@ -324,6 +324,7 @@ Built bin, `--format json`, CD-44 branch before and after (`13c43a0` and this br
 - **No false positive**, so no fix. The `.claude/agents` and `.cursor/agents` files were read by hand: every one has a `name` and a `description`.
 - **Speed** (median of 5, same session): packmind 1,131 → 1,458 ms (it audits 193 more files), trigger.dev 618 → 603 ms, cadt 127 → 124 ms.
 - **Review round 1** (Copilot skills require a `description`; OpenCode flat `skills/<id>.md` files, grouping folders and hidden entries; a blank `description` read as missing by the dead-token measure too): the `--format json` report is byte-identical before and after on all 15 repos, so the numbers above and `verdicts.json` stand. None of them has a Markdown file directly in `.opencode/skills/`, a `SKILL.md` in a grouping folder, a hidden entry there, or a `.github/skills/*/SKILL.md` without a `description:` line.
+- **Review round 2** (OpenCode also skips `venv`, `.venv` and `__pycache__`; a `SKILL.md` directly in `.opencode/skills/` makes the source one skill; of two skills in one source with the same path-derived ID only the one whose path sorts last is listed, all from anomalyco/opencode@8d3fd1b's code): the `--format json` report is byte-identical before and after on all 15 repos, so the numbers above and `verdicts.json` stand. No `.opencode/skills/` there holds a `SKILL.md` at its root, one of those folders, or two skills with the same ID.
 
 ## Outcome check (§11 row 6)
 
