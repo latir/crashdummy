@@ -55,8 +55,10 @@ export type LoadRule =
       /**
        * OpenCode's layout: a Markdown file directly in a root is a skill by itself, and a
        * `SKILL.md` may sit in grouping folders up to `MAX_SKILL_DEPTH` levels below the root (the
-       * outermost folder holding one is the skill). Hidden files and folders and `node_modules`
-       * below the root are skipped. Otherwise a skill is a `<root>/<name>/` folder.
+       * outermost folder holding one is the skill; one in the root itself makes the root one
+       * skill). Hidden entries and `node_modules`, `venv` and `__pycache__` below the root are
+       * skipped, and of two skills in one root with the same path-derived ID only the one whose
+       * path sorts last keeps its description load. Otherwise a skill is a `<root>/<name>/` folder.
        */
       grouped?: true;
     }
@@ -287,7 +289,13 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // directories, such as `skills/git-release/SKILL.md` or `skills/teams/release/SKILL.md`";
     // "A directory containing `SKILL.md` is one skill. OpenCode does not search inside it for
     // more skills"; "Hidden files and directories and `node_modules` are skipped"; "Search stops
-    // six directories below the source root".
+    // six directories below the source root"; "The file path determines the skill ID". Beyond
+    // the page, from the code at anomalyco/opencode@8d3fd1b49fa0bb8104e7e36d9cb8fdb79dac12dc:
+    // packages/core/src/config/plugin/skill-scan.ts L18 also skips `FSUtil.ignoredDirectories`
+    // (packages/util/src/fs-util.ts L259: node_modules, .git, .venv, venv, __pycache__);
+    // skill-scan.ts L29-33 stops at a source-root `SKILL.md` (the source is one skill);
+    // skill-scan.ts L45 sorts the files, skill-file.ts L44-47 derives the ID, and
+    // config/plugin/skill.ts L238-239 keeps the last file per ID (see `groupedSurvivors`).
     id: 'opencode-skills',
     tool: 'opencode',
     paths: ['**/.opencode/skills/**'],
@@ -474,9 +482,20 @@ function belowRoot(path: string, roots: readonly string[]): [string, string[]] |
   return m ? [m[1]!, m[2]!.split('/')] : null;
 }
 
-/** Skipped by OpenCode's skill search: hidden files and folders, and `node_modules`. */
+/**
+ * Skipped by OpenCode's skill search: hidden entries and `FSUtil.ignoredDirectories`
+ * (anomalyco/opencode@8d3fd1b packages/core/src/config/plugin/skill-scan.ts L18;
+ * packages/util/src/fs-util.ts L259: `["node_modules", ".git", ".venv", "venv", "__pycache__"]`).
+ */
+const OPENCODE_IGNORED: ReadonlySet<string> = new Set([
+  'node_modules',
+  '.git',
+  '.venv',
+  'venv',
+  '__pycache__',
+]);
 const skippedSegment = (segment: string): boolean =>
-  segment.startsWith('.') || segment === 'node_modules';
+  segment.startsWith('.') || OPENCODE_IGNORED.has(segment);
 
 /**
  * The file that defines the skill a path belongs to (its `SKILL.md`, or a grouped root's flat
@@ -494,6 +513,8 @@ function skillMain(
   const split = belowRoot(path, rule.roots);
   if (!split) return null;
   const [root, rest] = split;
+  // A `SKILL.md` in the source root makes the source one skill (skill-scan.ts L29-33, depth 0).
+  if (isFile(`${root}/SKILL.md`)) return `${root}/SKILL.md`;
   if (rest.length === 1) return !skippedSegment(rest[0]!) && rest[0]!.endsWith('.md') ? path : null;
   for (let i = 1; i < rest.length && i <= MAX_SKILL_DEPTH; i++) {
     if (skippedSegment(rest[i - 1]!)) return null;
@@ -501,6 +522,48 @@ function skillMain(
     if (isFile(main)) return main;
   }
   return null;
+}
+
+/**
+ * A grouped (OpenCode) skill file's path-derived ID (skill-file.ts L44-47): a flat file's name
+ * without `.md`, otherwise its folder's name (the source's own for a source-root `SKILL.md`).
+ */
+function groupedId(root: string, main: string): string {
+  const slash = main.lastIndexOf('/');
+  const dir = main.slice(0, slash);
+  const base = main.slice(slash + 1);
+  if (dir === root && base !== 'SKILL.md') return base.slice(0, -'.md'.length);
+  return dir.slice(dir.lastIndexOf('/') + 1);
+}
+
+const survivorCache = new WeakMap<readonly string[], Map<string, Set<string>>>();
+
+/**
+ * The grouped skill files that keep their ID, by rule. OpenCode scans each source into
+ * `files.toSorted()` (skill-scan.ts L45, UTF-16 code-unit order of the full path) and stores
+ * them with `skills.set(skill.id, skill)` in that order (config/plugin/skill.ts L197-212,
+ * L238-239), so of two files in one source with the same ID the one whose path sorts last
+ * wins. A later file OpenCode skips (empty, or frontmatter it cannot parse) is still counted
+ * as the winner here: the overridden description is then not charged (an undercount).
+ */
+function groupedSurvivors(
+  rule: Extract<LoadRule, { kind: 'skill' }>,
+  files: readonly string[],
+  isFile: (path: string) => boolean,
+): Set<string> {
+  let byRule = survivorCache.get(files);
+  if (!byRule) survivorCache.set(files, (byRule = new Map()));
+  const key = rule.roots.join('\0');
+  let survivors = byRule.get(key);
+  if (survivors) return survivors;
+  const winners = new Map<string, string>();
+  for (const path of [...files].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (skillMain(rule, path, isFile) !== path) continue;
+    const root = belowRoot(path, rule.roots)![0];
+    winners.set(`${root}\0${groupedId(root, path)}`, path);
+  }
+  byRule.set(key, (survivors = new Set(winners.values())));
+  return survivors;
 }
 
 /**
@@ -522,6 +585,8 @@ export function entryClaims(
  * the file after all (a file in a `.claude/skills/<name>/` folder without a `SKILL.md`).
  * `isFile` tells whether a root-relative path is a discovered file. `text` is the file's text,
  * for a skill without a `description` (its first paragraph stands in, as in Claude Code).
+ * `files`, every discovered path, lets a grouped (OpenCode) skill that another file in its
+ * source overrides by ID go uncharged; without it no override is resolved.
  */
 export function applyEntry(
   entry: RegistryEntry,
@@ -529,6 +594,7 @@ export function applyEntry(
   frontmatter: Frontmatter,
   isFile: (path: string) => boolean,
   text = '',
+  files?: readonly string[],
 ): EntryLoad | null {
   const rule = entry.load;
   switch (rule.kind) {
@@ -554,6 +620,9 @@ export function applyEntry(
       const atRoot = rule.roots.some((r) => path.startsWith(`${r}/`));
       const at = atRoot ? 'always' : 'conditional';
       if (rule.requireDescription && usableDescription(frontmatter) === null) {
+        return { load: 'on-demand' };
+      }
+      if (rule.grouped && files && !groupedSurvivors(rule, files, isFile).has(path)) {
         return { load: 'on-demand' };
       }
       return describedSkill(frontmatter, text, at);

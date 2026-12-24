@@ -249,7 +249,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
     for (const entry of REGISTRY) {
       // Claimed before read: an unclaimed file is never read, so it cannot stop the run.
       if (!entryMatches(entry, path) || !entryClaims(entry, path, isFile)) continue;
-      const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path));
+      const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path), files);
       if (!hit) continue;
       merge(path, hit.load, [entry.id], entry.provisional === true || hit.provisional === true);
       if (hit.description !== undefined) {

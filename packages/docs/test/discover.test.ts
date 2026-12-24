@@ -407,6 +407,65 @@ describe('agent definitions and skill folders (CD-53)', () => {
     ]);
   });
 
+  // anomalyco/opencode@8d3fd1b packages/core/src/config/plugin/skill-scan.ts L18 drops entries in
+  // `FSUtil.ignoredDirectories`, packages/util/src/fs-util.ts L259:
+  // `["node_modules", ".git", ".venv", "venv", "__pycache__"]`.
+  test('OpenCode skills: venv and __pycache__ folders are skipped (FSUtil.ignoredDirectories)', () => {
+    const dir = tree({
+      '.opencode/skills/venv/SKILL.md': fm('description: In venv.'),
+      '.opencode/skills/group/__pycache__/x/SKILL.md': fm('description: In pycache.'),
+      '.opencode/skills/__pycache__/y/SKILL.md': fm('description: In pycache.'),
+      '.opencode/skills/venvy/SKILL.md': fm('description: Shown.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/venvy/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page: "A directory containing `SKILL.md` is one skill. OpenCode does not
+  // search inside it for more skills." skill-scan.ts L29-33 (anomalyco/opencode@8d3fd1b) applies
+  // this at depth 0 too: a `SKILL.md` in the source root ends the scan before flat files.
+  test('OpenCode skills: a SKILL.md at the source root makes the source one skill', () => {
+    const dir = tree({
+      '.opencode/skills/SKILL.md': fm('description: The whole source.'),
+      '.opencode/skills/review.md': fm('description: Review a change.'),
+      '.opencode/skills/inner/SKILL.md': fm('description: Inner.'),
+      '.opencode/skills/references/policy.txt': 'policy',
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/inner/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/references/policy.txt', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/review.md', 'on-demand', null, ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page, "IDs": `<source>/git-release.md` and `<source>/teams/release/SKILL.md`
+  // derive IDs from the path (skill-file.ts L44-47). skill-scan.ts L45 returns `files.toSorted()`
+  // and skill.ts L238-239 does `skills.set(skill.id, skill)` in that order, so within a source
+  // the file whose path sorts last keeps the ID (anomalyco/opencode@8d3fd1b).
+  test('OpenCode skills: an ID defined twice in one source keeps only the last in path order', () => {
+    const dir = tree({
+      '.opencode/skills/release.md': fm('description: Flat release.'),
+      '.opencode/skills/teams/release/SKILL.md': fm('description: Team release.'),
+      '.opencode/skills/zeta.md': fm('description: Flat zeta.'),
+      '.opencode/skills/a/zeta/SKILL.md': fm('description: Nested zeta.'),
+      '.opencode/skills/a/ship/SKILL.md': fm('description: Ship A.'),
+      '.opencode/skills/b/ship/SKILL.md': fm('description: Ship B.'),
+      // Another source: its own scan, so no collision within it.
+      'packages/.opencode/skills/release.md': fm('description: Package release.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/a/ship/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/a/zeta/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/b/ship/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/release.md', 'on-demand', null, ['opencode-skills']],
+      ['.opencode/skills/teams/release/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/zeta.md', 'on-demand', 'always', ['opencode-skills']],
+      ['packages/.opencode/skills/release.md', 'on-demand', 'conditional', ['opencode-skills']],
+    ]);
+  });
+
   // Left out: no doc the registry cites says these load (spec §3).
   test('nested .cursor/rules, .gitlab/duo/skills, .cursor/commands and nested commands stay undiscovered', () => {
     const dir = tree({
