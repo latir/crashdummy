@@ -27,6 +27,15 @@ function covers(a: MatcherUse, m: MatcherUse): boolean {
   );
 }
 
+/**
+ * How many different checks there are: an exact copy of a check is not another one. A check with
+ * no recorded subject can't be told apart from another (two supertest `.expect(200)` on different
+ * requests look alike), so each of those counts.
+ */
+const distinct = (ms: readonly MatcherUse[]): number =>
+  new Set(ms.filter((m) => m.subjectKey !== undefined).map(shape)).size +
+  ms.filter((m) => m.subjectKey === undefined).length;
+
 /** The assertions of `before` that `after` no longer has, identical ones cancelling out. */
 function dropped(before: readonly MatcherUse[], after: readonly MatcherUse[]): MatcherUse[] {
   const rest = [...after];
@@ -76,7 +85,8 @@ export const assertionsDropped: IntegrityRule = {
       if (isDisabling(after)) continue;
       const was = before.matchers.length;
       const now = after.matchers.length;
-      if (now >= was) continue;
+      // the same check written twice is one check: dropping the copy loses nothing
+      if (distinct(after.matchers) >= distinct(before.matchers)) continue;
       // a new check on the same thing that covers the old one replaces it
       const newHere = dropped(after.matchers, before.matchers);
       const replaced = (m: MatcherUse): boolean => newHere.some((a) => covers(a, m));

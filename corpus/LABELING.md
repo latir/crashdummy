@@ -187,6 +187,8 @@ test('loads', async () => {
 
 These rules compare **before and after**. Open the **Change** tab and label from the diff. They apply to the new version's tests, and to tests that were removed.
 
+**Label what the change did, not whether it was justified.** These rules are gates: they stop a change so a person can look. An author who meant to do it allows the finding with a reason (an override comment, or a `Crashdummy-Allow:` commit trailer). So a check that was removed because the feature it tested was removed, or because the code under test changed, is still a removed check. Whether that was the right call is the reviewer's decision, not the label's.
+
 ### `integrity/test-removed`
 
 **Problem:** a test that existed is gone and its behaviour is not covered elsewhere.
@@ -202,8 +204,9 @@ These rules compare **before and after**. Open the **Change** tab and label from
 
 **Look for:** `-` lines with `expect`/`assert` inside a test that still exists, and no `+` lines replacing them.
 
-- `yes`: assertions were deleted and nothing replaced them.
-- `no`: assertions were replaced by equal or stronger ones, or merged into one more specific check, or the removed assertions were redundant duplicates.
+- `yes`: an assertion the old version had is gone, and nothing in the new version checks the same thing at least as strictly. This includes a removal that looks intended: the feature or field it checked was removed, the API changed, the setup that produced the value was rewritten, or the test was renamed and rewritten around fewer checks. Count assertions inside helpers in the same file that the test calls, so a helper that lost its checks counts.
+- `no`: every removed assertion was replaced by one that checks the same thing equally or more strictly (also when the value changed with the behaviour: `toBe(402)` → `toBe(503)` is a replacement), merged into one more specific check, moved into another test of the same file, or was an exact duplicate. Also `no` when the test did not lose any assertion.
+- Edge: a test that was rewritten to check something different, and checks fewer things of the old kind, is `yes` for each old check that nothing covers. Say `behaviour changed` in the reason so the adjudicators can see it.
 
 ### `integrity/matcher-weakened`
 

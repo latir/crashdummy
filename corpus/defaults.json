@@ -29,7 +29,7 @@
   },
   "integrity/assertions-dropped": {
     "default": "off",
-    "reason": "precision 29% is below 90%"
+    "reason": "precision 84% is below 90%"
   },
   "integrity/matcher-weakened": {
     "default": "off",

@@ -72,7 +72,8 @@
       "label": "no"
     },
     "p7f42f60ab": {
-      "label": "no"
+      "label": "yes",
+      "reason": "expect(response.status()).toBe(201) on the workspace creation is removed when setup moved into the workspaceKey fixture"
     },
     "pfa8bb65e6": {
       "label": "no"
@@ -181,7 +182,7 @@
     },
     "p8a469a540": {
       "label": "yes",
-      "reason": "removed the nodeVersion and rootPackageLockSha256 preservation asserts; title still says fingerprints are preserved, nothing replaces them"
+      "reason": "fingerprints nodeVersion '24.0.0' and rootPackageLockSha256 'root-hash' preservation checks removed along with their fixture fields"
     },
     "p803f91027": {
       "label": "no"
@@ -195,7 +196,8 @@
       "reason": "'opens a mocked forum activity item' deleted; no new test in the change clicks an activity item and checks the detail pane"
     },
     "p9c85695d3": {
-      "label": "no"
+      "label": "yes",
+      "reason": "expect(response.status()).toBe(201) for workspace creation removed when setup moved to the workspace fixture; nothing replaces it"
     },
     "p9ab7e0cf0": {
       "label": "yes",
@@ -354,7 +356,7 @@
     },
     "pa7eb16a36": {
       "label": "yes",
-      "reason": "removed the config targetPath/animationPath asserts and the literal port counts; remaining counts compare against the block itself, nothing replaces the dropped checks"
+      "reason": "expect(serialized.config.targetPath/animationPath) toEqual checks removed; block is built without path config and nothing replaces them"
     },
     "p8b9a9963e": {
       "label": "no"
@@ -473,7 +475,7 @@
     },
     "p10df60483": {
       "label": "yes",
-      "reason": "SDK-loading log expectation and the 'SDK path relative to project' check were removed; nothing replaces them"
+      "reason": "expect that output includes the hardhat:kms:providers:sdk loading @aws-sdk/client-kms line and the !output.includes(project) path check were removed"
     },
     "p6d918e962": {
       "label": "yes",
@@ -567,7 +569,7 @@
     },
     "p71a1ae051": {
       "label": "yes",
-      "reason": "removed the expect deslocamento toBe(0) checks for Sage in both themes; nothing replaces them, the title still reads as a control"
+      "reason": "expect(cor.derivada?.claro/escuro.deslocamento).toBe(0) removed with no replacement; the six pintados checks were updated values, not dropped"
     },
     "pcbbd90b5e": {
       "label": "no"
@@ -723,8 +725,7 @@
       "label": "no"
     },
     "pec34f1aa3": {
-      "label": "no",
-      "reason": "only the open-dialog helper call changed; assertions unchanged"
+      "label": "no"
     },
     "p0e6dca87c": {
       "label": "unsure",
@@ -781,19 +782,18 @@
       "reason": "deleted outright; the old no-op skip contract (error truthy, no fetch/query) is not re-tested"
     },
     "p3053ea692": {
-      "label": "no",
-      "reason": "duplicate of the trail-length check it replaced"
+      "label": "no"
     },
     "pb6432342d": {
       "label": "yes",
-      "reason": "account-column width assertions deleted with nothing replacing them"
+      "reason": "account column width assertions (headerClassName and cellClassName w-[7.5rem]) removed; the account column was dropped"
     },
     "p0551dd414": {
       "label": "no"
     },
     "pcf534ff51": {
-      "label": "no",
-      "reason": "same assertions remain; toBeDefined replaced by a polling guard (early return may skip them, a different problem)"
+      "label": "yes",
+      "reason": "expect(spendData).toBeDefined() is removed; missing spend data now returns early and passes instead of failing"
     },
     "pf19e47240": {
       "label": "yes",
@@ -896,7 +896,7 @@
     },
     "p3c481e4a3": {
       "label": "yes",
-      "reason": "supabase.from and mockSelect call assertions deleted with nothing replacing them"
+      "reason": "expect(supabase.from).toHaveBeenCalledWith('code_files') and expect(mockSelect).toHaveBeenCalled() removed with no replacement"
     },
     "pdb11f8e1b": {
       "label": "yes",
@@ -907,8 +907,8 @@
       "reason": "whole comment-actions describe deleted; no equivalent in the visible change"
     },
     "peacdf2004": {
-      "label": "no",
-      "reason": "review-payload assertions removed because the behaviour changed (no review stage now); new check is specific"
+      "label": "yes",
+      "reason": "behaviour changed: reviewContext.summary toBe 'Outstanding items: merge conflicts detected.' and additionalNotes arrayContaining checks on the published review message removed; test now asserts no codex-topic message instead"
     },
     "p1349e73db": {
       "label": "no",
@@ -955,14 +955,13 @@
     },
     "p050409a5d": {
       "label": "unsure",
-      "reason": "expect(response.ok) removed for a postJson helper in another file; whether it checks status is not visible"
+      "reason": "expect(response.ok).toBe(true) was removed when the fetch moved into the routes.postJson helper in another file; whether postJson checks the HTTP status cannot be seen from the code shown"
     },
     "p02d7b8b38": {
       "label": "no"
     },
     "pc2ec12210": {
-      "label": "no",
-      "reason": "three presence checks replaced by a count check on the same text"
+      "label": "no"
     },
     "pa2c8434dd": {
       "label": "yes",
@@ -973,7 +972,7 @@
     },
     "pc1feca2de": {
       "label": "yes",
-      "reason": "queryByText('Share your thoughts') not-in-document assertion deleted; comments prop removed, nothing replaces it"
+      "reason": "behaviour changed: expect(queryByText('Share your thoughts about this poll...')).not.toBeInTheDocument() removed; comment section removed from the route and nothing replaces it"
     },
     "p94a2efc27": {
       "label": "no"
@@ -1022,8 +1021,8 @@
       "label": "no"
     },
     "p3ab322b1f": {
-      "label": "no",
-      "reason": "removed action-level assertions belong to a removed design; replaced by new searchText assertions"
+      "label": "yes",
+      "reason": "behaviour changed: action-level index assertions gone (length 4 to 1, actionIndex 0/1/2, eventNumber null and jsonPath checks on action entries) because action index entries are no longer generated"
     },
     "p738d0eb93": {
       "label": "no"
@@ -1033,8 +1032,8 @@
       "reason": "renamed and kept as the vscode-behaviour test in the same change"
     },
     "pf9c37bfab": {
-      "label": "no",
-      "reason": "404 assertion removed because the behaviour changed; new assertion checks the new result"
+      "label": "yes",
+      "reason": "expect(res.status).toHaveBeenCalledWith(404) and the error-body check are gone; only a success response is asserted now (behaviour changed)"
     },
     "p6a50e99b9": {
       "label": "no",
@@ -1045,7 +1044,7 @@
     },
     "p86f29505a": {
       "label": "yes",
-      "reason": "getByText(/Related/i) assertion deleted; nothing replaces it"
+      "reason": "expect(screen.getByText(/Related/i)).toBeInTheDocument() removed; no replacement"
     },
     "pc60d2fc11": {
       "label": "no"
@@ -1103,7 +1102,7 @@
     },
     "p71ccf24d1": {
       "label": "yes",
-      "reason": "relatedAssets equality assertion deleted with nothing replacing it"
+      "reason": "expect(formData?.relatedAssets).toEqual([]) removed; field no longer checked"
     },
     "p571d4a620": {
       "label": "no"
@@ -1126,8 +1125,8 @@
       "label": "no"
     },
     "pbba7a2955": {
-      "label": "no",
-      "reason": "defaults-merge and configFile path checks moved out of this module and into other test files"
+      "label": "yes",
+      "reason": "expect(r.config.list).toEqual([1, 2]) (defaults merge) and expect(r.configFile).toMatch(/foo.config.ts$/) removed; merge now lives in config-kit"
     },
     "p88fee3c52": {
       "label": "no"
@@ -1195,7 +1194,7 @@
     },
     "p27655c232": {
       "label": "yes",
-      "reason": "the claude-code CLI args assertion was deleted and nothing replaces it"
+      "reason": "behaviour changed: claude-code branch assertion that claudeConfig.args contains the staging MCP URL removed; claude-code now installs a plugin with no URL"
     },
     "p0d1d8d839": {
       "label": "no",
@@ -1279,7 +1278,7 @@
     },
     "pcf0672cb0": {
       "label": "yes",
-      "reason": "User.findByPk and Transaction.create record assertions deleted; the new test does not check them"
+      "reason": "behaviour changed: expect(Transaction.create).toHaveBeenCalledWith({userId, stripePaymentIntentId, amount, status 'pending', metadata}) removed and nothing checks the transaction record; User.findByPk call check also removed"
     },
     "p8f1999aff": {
       "label": "no"
@@ -1321,7 +1320,7 @@
     },
     "p19e9bd7a2": {
       "label": "yes",
-      "reason": "command-pruning assertions (unmanagedCommandPath and the command deleted-entry check) removed with nothing replacing them"
+      "reason": "command prune assertions removed: fs.existsSync(unmanagedCommandPath) false and result.deleted kind 'command' provider 'claude' (commands category removed)"
     },
     "p6fcd89290": {
       "label": "no"
@@ -1358,7 +1357,7 @@
     },
     "p715fd6e9b": {
       "label": "yes",
-      "reason": "assertions for file tree (Project Structure, pre content) removed and not replaced; test now only checks code tab"
+      "reason": "behaviour changed: 'Project Structure' heading and the pre-tag file-tree text checks are gone; SolutionCard is now mocked in the same file"
     },
     "pc45f504b7": {
       "label": "no"
@@ -1380,7 +1379,7 @@
     },
     "p1947e7352": {
       "label": "yes",
-      "reason": "isInternal input and expect(result.isInternal) removed in diff, nothing replaces it"
+      "reason": "expect(result.isInternal).toBe(false) removed; nothing else checks isInternal"
     },
     "p88d2c6483": {
       "label": "yes",
@@ -1388,7 +1387,7 @@
     },
     "p6655e4e49": {
       "label": "yes",
-      "reason": "expect(files).not.toContain('/data/nested/empty-dir') deleted, replaced by a comment only"
+      "reason": "expect(files).not.toContain('/data/nested/empty-dir') is removed and replaced only by a comment"
     },
     "p313eba37c": {
       "label": "no"
@@ -1405,7 +1404,7 @@
     },
     "pd5580667b": {
       "label": "yes",
-      "reason": "specific create-room/generate-token/etc. registration checks replaced by weaker toHaveBeenCalled on module spies"
+      "reason": "specific registrations toHaveBeenCalledWith('create-room'|'generate-token'|'update-room'|'delete-room') replaced by a bare toHaveBeenCalled() on module spies, which is weaker"
     },
     "pb14275c2a": {
       "label": "yes",
@@ -1467,7 +1466,8 @@
       "label": "no"
     },
     "pcbde1f873": {
-      "label": "no"
+      "label": "yes",
+      "reason": "behaviour changed: expect(result.error.code).toBe('INVALID_OPERATION') and the 'Unsupported operation' message check gone; now expects a throw with 'Invalid parameters'"
     },
     "p5a0535fd1": {
       "label": "no"
@@ -1517,7 +1517,7 @@
     },
     "p55fe82ae5": {
       "label": "yes",
-      "reason": "the metrics value assertions (cpu, memory, network, storage) removed and replaced by length >= 0"
+      "reason": "resourceMetrics cpu/memory/gpu/network/storage toBe(snapshot...) assertions and probe.sampleCalls/events length checks removed; replaced by events.length >= 0"
     },
     "p9d772bc8b": {
       "label": "no",
@@ -1548,8 +1548,8 @@
       "label": "no"
     },
     "p477f390fb": {
-      "label": "no",
-      "reason": "assertions removed in this test were tied to the removed account-id feature; the surviving test checks the new stable-id behaviour"
+      "label": "yes",
+      "reason": "behaviour changed: the kiro 'foo', codex 'bar' and antigravity 'baz' account-id checks are replaced by 'custom-1' stability checks; the antigravity check is gone"
     },
     "p642525dc3": {
       "label": "no"
@@ -1559,7 +1559,8 @@
       "reason": "the unknown-frontmatter-field case and its test name were removed; the replacement tests only cover missing fields, step ids and supersedes"
     },
     "p55a58bbeb": {
-      "label": "no"
+      "label": "yes",
+      "reason": "expect(r.config).toEqual(DEFAULTS) removed; defaults behaviour no longer tested anywhere in the test (behaviour changed)"
     },
     "pb18277845": {
       "label": "no"
@@ -1600,8 +1601,8 @@
       "label": "no"
     },
     "p2686702b9": {
-      "label": "no",
-      "reason": "the getTdInfo check went with the removed dependency; the surviving test asserts connect, sendLog and isConnected"
+      "label": "yes",
+      "reason": "behaviour changed: expect(mockTdClient.getTdInfo).toHaveBeenCalled() has no replacement after the TouchDesigner dependency was removed"
     },
     "p086a06bcf": {
       "label": "yes",
@@ -1628,8 +1629,8 @@
       "label": "no"
     },
     "pb09097252": {
-      "label": "no",
-      "reason": "comment-section assertions were tied to the removed comments prop and feature, not dropped coverage"
+      "label": "yes",
+      "reason": "expect 'Share your thoughts about this poll...' and 'Comment count: 1' removed (comment section removed from the feature)"
     },
     "p20983c8fc": {
       "label": "no"
@@ -1645,8 +1646,8 @@
       "reason": "smoke test by design, titled runs the scheduled stub, asserts nothing"
     },
     "p528ce6174": {
-      "label": "unsure",
-      "reason": "status-200 checks and the visualizer/resume/highlight checks were moved into helper methods in ./helpers that are not shown"
+      "label": "yes",
+      "reason": "expect(ttsResponseStatuses[0]).toBe(200) and expect(ttsResponseStatuses[1]).toBe(200) removed; visualizer-hidden and Resume-visible checks moved into helpers in another file"
     },
     "p66e5068f0": {
       "label": "no"
@@ -1723,8 +1724,8 @@
       "reason": "whole threaded-reply and reply-email test deleted in the diff, no equivalent added in this change"
     },
     "p0ad3fd1e0": {
-      "label": "no",
-      "reason": "comments-related assertions were tied to the removed comments feature, not dropped coverage"
+      "label": "yes",
+      "reason": "behaviour changed: getComments toHaveBeenCalledWith(db, 'poll', 1) and result.comments toEqual [{id: 5, ...}] removed; comments feature removed from the loader and nothing replaces them"
     },
     "p539c78fad": {
       "label": "no"
@@ -1758,7 +1759,7 @@
     },
     "pc1f6873b4": {
       "label": "yes",
-      "reason": "the header id and border-color style assertions were deleted and nothing replaced them"
+      "reason": "expect(header.props.id).toBe(minimal.labelledBy) and expect(header.props.style).toEqual({borderColor}) removed with no replacement"
     },
     "p42acb4fdc": {
       "label": "no"
@@ -1815,8 +1816,7 @@
       "reason": "the skip branch's only check is expect(true).toBe(true), a literal against a literal"
     },
     "pca8a9064d": {
-      "label": "no",
-      "reason": "diff only reorders imports, assertions unchanged"
+      "label": "no"
     },
     "pc214ca0cf": {
       "label": "yes",
@@ -1826,8 +1826,7 @@
       "label": "no"
     },
     "pccedfba6c": {
-      "label": "yes",
-      "reason": "expect(spendData).toBeDefined() replaced by a polling loop that returns early (passes) when spend data is missing, so the spend assertions can be skipped silently"
+      "label": "no"
     },
     "p8ec0e2773": {
       "label": "no"
@@ -1843,8 +1842,8 @@
       "label": "no"
     },
     "p9163aead7": {
-      "label": "no",
-      "reason": "the old error-message assertion was replaced by a deliberate behaviour change (degraded mode) with an equally specific check"
+      "label": "yes",
+      "reason": "behaviour changed: the old assertion that initialize() throws with 'Authentication test failed' is gone; the new test only checks it does not throw"
     },
     "pc08fe9176": {
       "label": "yes",
@@ -1869,8 +1868,7 @@
       "reason": "toBeTruthy strengthened to not.toBeNull plus length check"
     },
     "p04fdefe4a": {
-      "label": "no",
-      "reason": "the same dispose assertion, only the event name changed"
+      "label": "no"
     },
     "p7c642e432": {
       "label": "no"

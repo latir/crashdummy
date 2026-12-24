@@ -218,32 +218,32 @@
     },
     "integrity/assertions-dropped": {
       "fired": 18,
-      "labelled": 15,
-      "truePositives": 0,
-      "precision": 0,
+      "labelled": 9,
+      "truePositives": 9,
+      "precision": 1,
       "precisionInterval": {
-        "low": 0,
-        "high": 0.20388926630434784
+        "low": 0.7008472464490407,
+        "high": 1
       },
       "randomSet": {
         "problems": 0,
         "caught": 0,
         "recall": null,
-        "falsePositives": 1,
-        "tests": 459
+        "falsePositives": 0,
+        "tests": 458
       },
       "agreement": {
         "cohen": {
-          "opus-sonnet": 0,
-          "opus-haiku": 0,
-          "sonnet-haiku": 0
+          "opus-sonnet": 0.9174674213505346,
+          "opus-haiku": 0.7463592233009718,
+          "sonnet-haiku": 0.6195546950629228
         },
-        "fleiss": -0.00031999999979297753,
-        "items": 1042
+        "fleiss": 0.7926779266470013,
+        "items": 1045
       },
       "groundTruth": {
         "human": 0,
-        "models": 1041
+        "models": 1035
       }
     },
     "integrity/matcher-weakened": {
@@ -381,17 +381,17 @@
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
-      "findings": 48,
-      "decided": 34,
-      "truePositives": 14,
-      "disputed": 14,
-      "decoys": 48,
-      "decoysDecided": 48,
+      "findings": 47,
+      "decided": 40,
+      "truePositives": 32,
+      "disputed": 7,
+      "decoys": 49,
+      "decoysDecided": 49,
       "decoyProblems": 0,
-      "precision": 0.4117647058823529,
+      "precision": 0.8,
       "precisionInterval": {
-        "low": 0.26365737785688864,
-        "high": 0.5777869585348072
+        "low": 0.6524239261814333,
+        "high": 0.8950013502683314
       },
       "decoyRate": 0
     },
@@ -509,8 +509,8 @@
     },
     "integrity/assertions-dropped": {
       "labelled": 49,
-      "truePositives": 14,
-      "precision": 0.2857142857142857
+      "truePositives": 41,
+      "precision": 0.8367346938775511
     },
     "integrity/matcher-weakened": {
       "labelled": 11,

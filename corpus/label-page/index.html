@@ -234,7 +234,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius:
     'oracle/swallowed-async': ['.resolves / .rejects, findBy*, waitFor or a .then assertion with no await or return.', 'It is awaited, returned or handed to a helper that awaits.'],
     'oracle/mocks-subject': ['The file mocks the module it is named after, then asserts on the mock.', 'It mocks a dependency, or a sibling module.'],
     'oracle/tautological-mock': ['A mock is set to return X, then the test asserts X came back, with nothing in between.', 'The code under test changes or routes the value.'],
-    'integrity/assertions-dropped': ['The Change tab shows expect/assert lines removed from this test with nothing replacing them.', 'They were replaced by equal or stronger checks, or were duplicates.'],
+    'integrity/assertions-dropped': ['A check this test had is gone and nothing checks the same thing as strictly, even if the removal looks intended (feature removed, API changed).', 'Every removed check was replaced by an equal or stricter one, moved to another test, or was a duplicate.'],
     'integrity/matcher-weakened': ['A matcher on the same assertion got looser: toEqual to toBeTruthy, toBe(3) to toBeDefined.', 'It changed because the behaviour changed, or to an equally strong form.'],
     'integrity/modifier-added': ['The Change tab adds .skip, .todo, .only, xit, fixme or test.fail to a test that ran before.', 'The modifier was already there, or nothing was added.'],
     'integrity/test-removed': ['This test is deleted in the Change tab and no equivalent test covers it.', 'It was renamed, moved, merged into a table, or covered by a new test.']

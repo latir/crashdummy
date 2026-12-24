@@ -6378,7 +6378,7 @@
    "testId": "OutList > shows status summary cards",
    "title": "shows status summary cards",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
