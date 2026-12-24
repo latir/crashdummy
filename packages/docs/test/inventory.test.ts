@@ -251,6 +251,8 @@ describe('deterministic and stable (spec §11 row 4)', () => {
       | 'ref'
       | 'related'
       | 'deadTokens'
+      | 'deadLines'
+      | 'removable'
     >();
 
     // Runtime key order is part of the byte-stable json.

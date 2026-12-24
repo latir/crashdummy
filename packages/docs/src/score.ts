@@ -58,7 +58,7 @@ export function totalDeadTokens(
     const path = target(f.file);
     let list = ranges.get(path);
     if (!list) ranges.set(path, (list = []));
-    list.push(f.deadLines);
+    list.push(...f.deadLines);
   }
   let total = 0;
   for (const file of files) {

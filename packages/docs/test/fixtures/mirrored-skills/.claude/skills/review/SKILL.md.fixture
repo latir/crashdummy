@@ -1,0 +1,21 @@
+---
+name: review
+description: Review a pull request against the repo's testing rules and leave actionable comments.
+---
+
+# Review
+
+## Fixtures
+
+Every rule gets fixture files under `valid/` and `invalid/`, marked with `// expect:` comments.
+Fixture files carry the `.fixture` suffix so editors and agents never load them as instructions.
+
+## Running
+
+Run `pnpm vitest run` with the file you changed first, then the whole suite before you push.
+A flaky test is a bug: quarantine it with an issue link, never retry it until green.
+
+## Comments
+
+Leave one comment per problem, quote the line, and suggest the exact replacement in a suggestion block.
+Approve only when every thread is resolved and the Copilot review has no open findings.

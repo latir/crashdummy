@@ -11,6 +11,7 @@ Small fixture repos for the `crashdummy-docs` checks. Each folder has a `README.
 | `duplicated`           | The same section in `CLAUDE.md` and a cursor rule. Different agent tools read them, so neither copy is dead: score 100.                     |
 | `duplicated-same-tool` | `CLAUDE.md` `@`-imports `docs/agent-rules.md`, which repeats a section. Claude Code loads both, so the later copy is dead: score below 100. |
 | `empty`                | No agent files: nothing to score.                                                                                                           |
+| `mirrored-skills`      | One skill in `.claude`, `.cursor` and `.agents` skill folders: one finding per whole copy; partial copies stay per section.                 |
 | `mixed-harness`        | One of every discovery format: tests discovery and load types only.                                                                         |
 | `stale`                | A missing path, script and symbol.                                                                                                          |
 | `symlinked-skills`     | `.claude/skills` is a symlink to `skills/`: the skill is found, and its relative links resolve from its real path.                          |
