@@ -178,7 +178,7 @@ The second round added eight repos picked for formats the first lacked (nested A
 | `duplicate/section`    | 2,059     | 2,059          |
 | **All**                | **2,184** | **2,142**      |
 
-The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report gave 2,266 findings, every one a true positive. Since a file copied whole (a skill kept in `.claude/skills`, `.cursor/skills` and `.agents/skills`) is reported once instead of once per section, that is 695 findings (600 duplicates), with the same scores and dead tokens. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
+The 42 false positives were paths and names the text itself says to create, says may not exist, or gives as examples ("(or create it)", "(if it exists)", "e.g. `RuleService`"), and two directories ignored by a directory-only `.gitignore` pattern. All are fixed: across the 15 repos the report gave 2,266 findings, every one a true positive. Since a file copied whole (a skill kept in `.claude/skills`, `.cursor/skills` and `.agents/skills`) is reported once instead of once per section, that is 695 findings (600 duplicates), with the same scores and dead tokens. Discovering subagents and the Copilot and OpenCode skill folders adds 197 agent files and brings it to 892 findings (752 duplicates), every one a true positive. The verdicts are in [`test/dogfood/verdicts.json`](test/dogfood/verdicts.json), the fixed false positives included. `pnpm test:dogfood` re-runs the report on each pinned commit and fails if a finding labelled false positive comes back, or if a new finding has no verdict. CI runs it. The script and symbol checks have found only one and two true positives so far, so their precision on real repos is barely shown yet. Details are in the [dogfood results](../../docs/crashdummy-docs/dogfood-results.md).
 
 ## What it checks
 
@@ -206,9 +206,9 @@ Precision comes before recall. When a reference might be valid, it is not report
 
 Each agent file gets one load type ([ADR 0002](../../docs/crashdummy-docs/adr/0002-load-types.md)):
 
-- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), and the descriptions of root skills (`.claude/skills/`, `.cursor/skills/`, `.agents/skills/`) and Claude commands (`.claude/commands/`), unless the skill sets `disable-model-invocation: true`.
-- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md`, `CLAUDE.md` or `.claude/rules/`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested skills. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
-- **on demand:** loaded only when opened. Skill bodies, skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link or a Cursor `mdc:` link, Cursor rules with only a `description`.
+- **always:** in the context of every session. A root `AGENTS.md`, `CLAUDE.md` or `GEMINI.md`, `.github/copilot-instructions.md`, Claude rules without `paths`, Cursor rules with `alwaysApply: true`, Copilot instructions whose `applyTo` matches every file (`**` or `**/*`), the descriptions of root skills (`.claude/skills/`, `.cursor/skills/`, `.agents/skills/`, `.github/skills/`, `.opencode/skills/`) and Claude commands (`.claude/commands/`), unless the skill sets `disable-model-invocation: true`, and the descriptions of subagents (`.claude/agents/`, `.cursor/agents/`).
+- **conditional:** loaded when the agent works on matching paths. A nested `AGENTS.md`, `CLAUDE.md` or `.claude/rules/`, rules with `paths`, `globs` or `applyTo`, and the descriptions of nested skills and nested `.claude/agents/` subagents. The exception is an `applyTo` of `**` or `**/*`: it matches every file, so that file is always loaded.
+- **on demand:** loaded only when opened. Skill bodies, subagent prompts (the body of a `.claude/agents/` or `.cursor/agents/` file, loaded only when that subagent runs), skills with `disable-model-invocation: true` (description included), files reached by a relative markdown link or a Cursor `mdc:` link, Cursor rules with only a `description`.
 
 The rules live in a harness registry: one data entry per agent tool and file format ([spec §3](../../docs/crashdummy-docs/spec.md#3-discovery-and-the-harness-registry-cd-28)). When two tools read the same file differently, the most expensive load wins. `@path` imports in `CLAUDE.md` and `GEMINI.md` are followed and get the importer's load.
 
@@ -216,11 +216,14 @@ In Cursor rules, an `mdc:` link such as `[repo.md](mdc:ai/references/repo.md)` p
 
 Symlinks are followed when their real path stays inside the report root, so a `.claude/skills` folder that links to `skills/` or `.agents/skills/` is counted. A link out of the root, or one that would loop, is not followed. Relative links in a file behind a symlinked folder resolve from its real path. A file reached through several paths (`CLAUDE.md` → `AGENTS.md`) is listed under each path but counted once in the totals.
 
+A file counts only when a tool's docs say it reads it. A `.claude/agents/` file without a `name` or a `description` is not a subagent (Claude Code treats it as documentation or skips it), and an OpenCode skill without a `description` is never listed, so nothing of it is always loaded.
+
 Only always-loaded text moves the score. Conditional and on-demand tokens are reported next to it.
 
 ## Limitations
 
 - **Windsurf rules and `.cursorrules` are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`. Cursor's `.cursor/rules` files follow [Cursor's rules docs](https://docs.grok.com/build/agents-window/rules), including the on-demand load of files a rule links with `mdc:`: Cursor does not inline them, the agent reads them when it needs them.
+- **Some agent folders are not read** because no doc says a tool loads them: `.cursor/rules/` folders below the repo root, `.gitlab/duo/skills/`, project `.cursor/commands/`, `.claude/commands/` folders below the root, `.cursor/agents/` subfolders, and OpenCode's flat `skills/<name>.md` files and grouping folders. Tools that read another tool's folder (Cursor and Copilot reading `.claude/skills/` or `.claude/agents/`) are not modelled: the files are counted, under the tool that owns the folder.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
 - **Large monorepos are slow** (see [Speed](#speed)).
 
