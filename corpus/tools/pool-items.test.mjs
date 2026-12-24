@@ -1,9 +1,11 @@
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as core from '../../packages/core/src/index.js';
-import { gather, hunksFor, itemId, selectItems } from './pool-items.mjs';
+import { gather, hunksFor, itemId, selectItems, usedBatches } from './pool-items.mjs';
 
 const cand = (id, repo) => ({ id, repo, path: `${id}.test.ts`, sha: 's', hasBefore: false });
 const found = (rule, c, testId = 't') => ({ rule, cand: c, testId, message: 'm', side: 'after' });
@@ -170,5 +172,31 @@ describe('refreshFired', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('usedBatches', () => {
+  it('an item without a batch is from the first, so the next free batch is clear', () => {
+    expect([...usedBatches([{ id: 'a' }, { id: 'b', batch: 2 }, { id: 'c', batch: 2 }])]).toEqual([
+      1, 2,
+    ]);
+  });
+
+  it('drawing a batch that already exists is refused before anything is drawn', () => {
+    const run = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./pool-items.mjs', import.meta.url)),
+        '--add',
+        '2',
+        '--out',
+        'unused',
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(run.status).toBe(2);
+    expect(run.stderr).toMatch(
+      /batch 2 is already drawn and labelled; draw a new one with --add 3/,
+    );
   });
 });
