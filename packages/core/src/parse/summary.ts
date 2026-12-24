@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 15;
+export const SUMMARY_VERSION = 16;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -1092,7 +1092,7 @@ interface Binding extends BindingInfo {
   derived?: MockState;
   /** Declared by hoisting but not reached yet: what it will be is not known. */
   pending?: boolean;
-  /** A named function, followed one level deep when a test calls it. */
+  /** A named function, followed (up to `HELPER_LEVELS` deep) when a test calls it. */
   helper?: HelperDef;
   /** `const page = { expectOk() {} }`: methods that run when called as `page.expectOk()`. */
   methods?: Map<string, HelperDef>;
@@ -1272,6 +1272,12 @@ interface RawTest {
   /** A branch of a conditional (`ci ? test(...) : test.skip(...)`): where the conditional starts. */
   alternativeOf?: number;
 }
+
+/**
+ * How deep helpers in the same file are followed from a test: a helper, the helpers it calls, and
+ * theirs. Enough for a helper wrapped once or twice; deeper chains are rare and cost walk time.
+ */
+export const HELPER_LEVELS = 3;
 
 /** Statements and expressions that may skip what they contain, or run it more than once. */
 const GUARDS = new Set([
@@ -2511,11 +2517,16 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       return undefined;
     };
 
-    /** Matchers and timeout effects of some code, with helper calls followed `follow` level(s). */
+    /**
+     * Matchers and timeout effects of some code, with helper calls followed `levels` deep: a helper
+     * that calls another helper (`readRows(page)` wrapping `readPicker(page, placeholder)`) is
+     * read through. `inside` holds the helpers already being read, so recursion stops.
+     */
     const expand = (
       entries: readonly Entry[],
       out: { uses: MatcherUse[]; timeout?: number; facts: AssertionFact[] },
-      follow: boolean,
+      levels: number,
+      inside: ReadonlySet<HelperDef> = new Set(),
     ): void => {
       for (const entry of [...entries].sort((a, b) => a.pos - b.pos)) {
         if ('ref' in entry) {
@@ -2544,7 +2555,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             subject: entry.subject,
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
-            viaHelper: !follow,
+            viaHelper: inside.size > 0,
             known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
@@ -2554,9 +2565,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
               (use.name.startsWith('chai.') && entry.ref.modifiers?.includes('resolves') === true),
           });
         } else if ('timeout' in entry) out.timeout = entry.timeout;
-        else if (follow) {
+        else if (levels > 0) {
           const def = helperOf(entry);
-          if (def) expand(def.entries, out, false);
+          if (def && !inside.has(def))
+            expand(def.entries, out, levels - 1, new Set([...inside, def]));
         }
       }
     };
@@ -2700,14 +2712,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         facts: [],
       };
       // `test('x', namedFn)`: the named function is the test body, so it is expanded exactly like
-      // an inline body, with one level of helper calls.
+      // an inline body, with helper calls followed up to HELPER_LEVELS deep.
       const callback = t.fnRef
         ? t.fnRef.def !== undefined
           ? (t.fnRef.def ?? undefined)
           : t.fnRef.scope.lookup(str(t.fnRef.node, 'name') ?? '')?.helper
         : undefined;
-      if (callback) expand(callback.entries, out, true);
-      expand(t.entries, out, true);
+      if (callback) expand(callback.entries, out, HELPER_LEVELS);
+      expand(t.entries, out, HELPER_LEVELS);
 
       // Ids are unique even when a title already looks like a suffixed one ('x', 'x', 'x #2').
       const base = [...t.path, t.name].join(' > ');

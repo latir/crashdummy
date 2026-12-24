@@ -91,12 +91,12 @@ describe('async tests', () => {
 describe('custom assertion helpers', () => {
   const s = summarizeFixture('helpers.test.ts');
 
-  test('local helpers are followed one level deep, at the call site', () => {
+  test('local helpers are followed, at the call site', () => {
     expect(shape(s)).toEqual({
       'uses a helper function': ['toBe:4', 'toEqual:4'],
       'uses an arrow helper and its own assertion': ['toBeTruthy:1', 'toBe:4'],
       'calls helper twice': ['toBe:4', 'toEqual:4', 'toBe:4', 'toEqual:4'],
-      'helper that calls a helper is followed one level only': [],
+      'helper that calls a helper is followed': ['toBe:4', 'toEqual:4'],
       'custom assert-style helper': [],
       'has no assertions at all': [],
     });

@@ -727,7 +727,7 @@
    "testId": "run target picker > hides class libraries and test projects",
    "title": "hides class libraries and test projects",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p621f7d956",
@@ -2885,7 +2885,7 @@
    "testId": "run target picker > lists every discovered project in the workspace",
    "title": "lists every discovered project in the workspace",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p77a7533dc",
@@ -5440,7 +5440,7 @@
    "testId": "Context manager sync flow > project MCP section shows provider columns when MCP entries exist",
    "title": "project MCP section shows provider columns when MCP entries exist",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5916,7 +5916,7 @@
    "testId": "packages/lib/findChild > should NOT find components in deeply nested fragments (search depth limitation)",
    "title": "should NOT find components in deeply nested fragments (search depth limitation)",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5930,7 +5930,7 @@
    "testId": "Context manager sync flow > project-local skill row has sync action",
    "title": "project-local skill row has sync action",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
