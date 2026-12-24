@@ -766,7 +766,7 @@
    "testId": "`K5 Gegenprobe: ${titel}`",
    "title": "`K5 Gegenprobe: ${titel}`",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p76103b6c5",
@@ -1481,7 +1481,7 @@
    "testId": "workspace npm restoration > fails when the restored tree does not pass reinspection",
    "title": "fails when the restored tree does not pass reinspection",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4c121304e",
@@ -2105,7 +2105,7 @@
    "testId": "PythonEnvironmentManagers getLastKnownEnvironment > does not persist an inline-script manager for the containing project",
    "title": "does not persist an inline-script manager for the containing project",
    "side": "before",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p0ea3ad2e2",
@@ -3788,7 +3788,7 @@
    "testId": "MCP server (in-process transport) > lists the twelve tools with schemas and instructive descriptions",
    "title": "lists the twelve tools with schemas and instructive descriptions",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4754,7 +4754,7 @@
    "testId": "#useLayoutStyles > with an element > flex property behavior > should include flex when height is set via heightConfig pixelHeight",
    "title": "should include flex when height is set via heightConfig pixelHeight",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4852,7 +4852,7 @@
    "testId": "getSetupConfig > config-file agents use mcp-remote with getMcpUrl()",
    "title": "config-file agents use mcp-remote with getMcpUrl()",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5664,7 +5664,7 @@
    "testId": "commitPlannedEvents (disabled / no-op) > returns a structured skip without making any MCP or agent calls",
    "title": "returns a structured skip without making any MCP or agent calls",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5916,7 +5916,7 @@
    "testId": "packages/lib/findChild > should NOT find components in deeply nested fragments (search depth limitation)",
    "title": "should NOT find components in deeply nested fragments (search depth limitation)",
    "side": "after",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {
@@ -6028,7 +6028,7 @@
    "testId": "#useLayoutStyles > with an element > flex property behavior > should not include flex when height is stretch",
    "title": "should not include flex when height is stretch",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6644,7 +6644,7 @@
    "testId": "scroll-up/down-command > scroll-up-command > it delegates to the cursorPageDown command",
    "title": "it delegates to the cursorPageDown command",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {

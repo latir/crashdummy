@@ -85,7 +85,12 @@
         "sourceLogical > name": {},
         "ensureGitSuffix > \"normalizes \" + url + \" for Git transport\"": {},
         "stripSlashAndFragment > name": {},
-        "stripGitSuffix > name": {}
+        "stripGitSuffix > name": {
+          "unsure": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "stripGitSuffix unit test removed; the doubled .git.git and .GIT cases remain only in the URL identity table"
+          }
+        }
       }
     },
     "actions-marketplace-validations-github-gh-aw-fir-18748a85eeb2": {
@@ -200,22 +205,22 @@
         "AWS KMS adapter > signs exactly like Hardhat's local accounts, even from high-S DER signatures": {
           "unsure": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "Hardhat signer vectors (address, personal message) no longer tested here; may be covered in a signer suite not visible"
+            "integrity/test-removed": "rewritten to DER pass-through, but the Hardhat address and personal-sign vector checks are no longer in this file"
           }
         },
         "AWS KMS adapter > uses the region from a key ARN, the key or the defaults, and passes profile and endpoint": {},
         "AWS KMS adapter > describes the key without its values, and closes the client": {},
         "AWS KMS adapter > rejects a Sign response whose key id differs, even only in case": {},
         "AWS KMS adapter > rejects an SDK module that does not look like @aws-sdk/client-kms": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "SDK module shape check removed; may be covered elsewhere, not visible"
+            "integrity/test-removed": "SDK module without KMSClient test removed; no equivalent text in the new file"
           }
         },
         "AWS KMS adapter > refuses keys of other providers": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "other-provider key rejection removed; may be covered by config resolution tests, not visible"
+            "integrity/test-removed": "other-provider key refusal test removed; no equivalent in the new file"
           }
         }
       }
@@ -627,7 +632,12 @@
         "i18n: .toFixed(2) reds with the reason — it hardcodes the decimal mark": {},
         "i18n: the reviewed allowlist mutes findings by content KEY (copy AND boundary); malformed FAILS CLOSED": {},
         "i18n: a content key stays on its string when a line is inserted above it; a site entry does not": {},
-        "i18n: one key mutes a finding whichever scanner reports it — the regular expressions alone included": {},
+        "i18n: one key mutes a finding whichever scanner reports it — the regular expressions alone included": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "allowlist mute-by-key test for the regex-only scanner removed; no test mutes a placeholder finding with an allow entry"
+          }
+        },
         "i18n: with the parser ABSENT the regular expressions still judge and the output says the walk did not run; CI fails closed": {},
         "i18n: a content key stays on its string when a line is inserted above it": {
           "yes": ["integrity/assertions-dropped"],
@@ -639,6 +649,12 @@
           "yes": ["integrity/assertions-dropped"],
           "reason": {
             "integrity/assertions-dropped": "behaviour changed: assertion that output includes 'regular expressions and the syntax-tree walk ran' replaced by a different message check plus a negation; the regex scan was retired"
+          }
+        },
+        "i18n: site entries — below baseVersion 1.1.0 they still mute and name their replacement key; on a fresh install they are malformed": {
+          "unsure": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "site-entry ramp test replaced by a 2.0.0 malformed-on-every-install test; ramp mute and expiry checks only partly remain"
           }
         }
       }
@@ -755,7 +771,7 @@
         "DecdnClient.open > refuses a token without a host, and no gateway outside a site page": {
           "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "token-without-host refusal removed; only the non-token refusals survive in a new test"
+            "integrity/test-removed": "token-without-host refusal test removed; the token concept is gone and only the no-gateway case remains"
           }
         },
         "public context > maps a spent allowance to PAYMENT_REQUIRED with the fallback URI": {},
@@ -764,7 +780,7 @@
         "public context > admits a window of a raw blob by its chunk-group span": {
           "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "raw-blob range admitted (206) before; the replacement test refuses ranges on blobs, so the behaviour is reversed"
+            "integrity/test-removed": "raw blob chunk-group span range test removed; no test in the new file admits a raw blob window by its span"
           }
         },
         "loopback context > sends the token and host and verifies a blob": {
@@ -776,7 +792,7 @@
         "loopback context > refuses content without the token, before any request": {
           "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "refusal of content without a token removed; no equivalent test remains"
+            "integrity/test-removed": "token-less refusal test removed; the token concept is gone and nothing tests refusal before a request"
           }
         },
         "loopback context > maps a wrong token to UNAUTHORIZED and an uncovered host to PAYMENT_REQUIRED": {
@@ -1955,7 +1971,12 @@
         "copilot-cli-loader > rejects SDK drift that removes the runtime elicitation capability probe": {},
         "copilot-cli-loader > asserts the native pending interaction runtime without rewriting it": {},
         "copilot-cli-loader > rejects a pending interaction runtime that reverts to JS-owned state": {},
-        "copilot-cli-loader > patches the pending interaction snapshot facade independently": {}
+        "copilot-cli-loader > patches the pending interaction snapshot facade independently": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "facade patch test removed; its expected patched output is no longer asserted anywhere"
+          }
+        }
       }
     },
     "tjorim-worktime-1a626e1f906a": {
@@ -1991,7 +2012,12 @@
         "SettingsPage Time Tracking Section > renders the labels and templates panels": {},
         "SettingsPage Features Section > toggles features and shows cross-border setup when enabled": {},
         "SettingsPage Account Section > renders connect account and sign in buttons when not authenticated": {},
-        "SettingsPage Account Section > calls signinRedirect when Connect Account is clicked": {}
+        "SettingsPage Account Section > calls signinRedirect when Connect Account is clicked": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "Connect Account signinRedirect test removed; the button was removed and only an absence check remains"
+          }
+        }
       }
     },
     "tjorim-worktime-4efbd56fc18f": {

@@ -186,20 +186,25 @@
         },
         "AWS KMS adapter > passes other SDK errors on unchanged": {},
         "AWS KMS adapter > does not keep the ARN from a call that was abandoned": {},
-        "AWS KMS adapter > signs exactly like Hardhat's local accounts, even from high-S DER signatures": {},
+        "AWS KMS adapter > signs exactly like Hardhat's local accounts, even from high-S DER signatures": {
+          "unsure": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "high-S loop kept but local-account signing vectors gone, possibly covered in core"
+          }
+        },
         "AWS KMS adapter > uses the region from a key ARN, the key or the defaults, and passes profile and endpoint": {},
         "AWS KMS adapter > describes the key without its values, and closes the client": {},
         "AWS KMS adapter > rejects a Sign response whose key id differs, even only in case": {},
         "AWS KMS adapter > rejects an SDK module that does not look like @aws-sdk/client-kms": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "deleted; may have moved to another module-level test file, not visible"
+            "integrity/test-removed": "SDK module shape check has no test in new file"
           }
         },
         "AWS KMS adapter > refuses keys of other providers": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "deleted; provider-mismatch check not visible elsewhere in this file"
+            "integrity/test-removed": "other-provider key refusal not tested in new file"
           }
         }
       }
@@ -578,9 +583,9 @@
         "i18n: the reviewed allowlist mutes findings by content KEY (copy AND boundary); malformed FAILS CLOSED": {},
         "i18n: a content key stays on its string when a line is inserted above it; a site entry does not": {},
         "i18n: one key mutes a finding whichever scanner reports it — the regular expressions alone included": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "regex-scanner-only behaviour removed in 2.0.0; replacement not visible"
+            "integrity/test-removed": "regex-only scanner muting case gone with the retired scanner"
           }
         },
         "i18n: with the parser ABSENT the regular expressions still judge and the output says the walk did not run; CI fails closed": {},
@@ -590,7 +595,8 @@
             "integrity/assertions-dropped": "the site-entry checks (site.code equals 1, site.out includes the line 3 finding) are removed; behaviour changed"
           }
         },
-        "i18n: a clean tree reports that the syntax-tree walk ran, and nothing else": {}
+        "i18n: a clean tree reports that the syntax-tree walk ran, and nothing else": {},
+        "i18n: site entries — below baseVersion 1.1.0 they still mute and name their replacement key; on a fresh install they are malformed": {}
       }
     },
     "commandershadow9-sicherheitsdienst-tool-adc2482e6625": {
@@ -713,19 +719,14 @@
         "site context > opens the site without a gateway URL": {},
         "site context > does not take an arbitrary numeric subdomain for a namespace host": {},
         "DecdnClient.open > picks the context from the gateway URL and token": {},
-        "DecdnClient.open > refuses a token without a host, and no gateway outside a site page": {
-          "unsure": ["integrity/test-removed"],
-          "reason": {
-            "integrity/test-removed": "token tests dropped with the feature; other half kept in T4"
-          }
-        },
+        "DecdnClient.open > refuses a token without a host, and no gateway outside a site page": {},
         "public context > maps a spent allowance to PAYMENT_REQUIRED with the fallback URI": {},
         "public context > maps a pool that cannot pay to POOL_UNFUNDED": {},
         "public context > answers the empty blob with no proof": {},
         "public context > admits a window of a raw blob by its chunk-group span": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "chunk-group allowance window test deleted; no equivalent visible"
+            "integrity/test-removed": "chunk-group span admission/allowance test gone"
           }
         },
         "loopback context > sends the token and host and verifies a blob": {
@@ -735,9 +736,9 @@
           }
         },
         "loopback context > refuses content without the token, before any request": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "token-required refusal test deleted with feature removal"
+            "integrity/test-removed": "token auth removed; no test of refusing content before any request"
           }
         },
         "loopback context > maps a wrong token to UNAUTHORIZED and an uncovered host to PAYMENT_REQUIRED": {
@@ -1852,7 +1853,12 @@
         "copilot-cli-loader > rejects SDK drift that removes the runtime elicitation capability probe": {},
         "copilot-cli-loader > asserts the native pending interaction runtime without rewriting it": {},
         "copilot-cli-loader > rejects a pending interaction runtime that reverts to JS-owned state": {},
-        "copilot-cli-loader > patches the pending interaction snapshot facade independently": {}
+        "copilot-cli-loader > patches the pending interaction snapshot facade independently": {
+          "unsure": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "facade patching replaced by assert-without-rewrite; arguably rewritten or removed"
+          }
+        }
       }
     },
     "tjorim-worktime-1a626e1f906a": {

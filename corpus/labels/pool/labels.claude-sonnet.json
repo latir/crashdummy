@@ -96,8 +96,8 @@
       "label": "no"
     },
     "pc81dff52c": {
-      "label": "yes",
-      "reason": "six resolveSandboxBackend tests deleted outright in the diff, no equivalent added in this file"
+      "label": "unsure",
+      "reason": "resolveSandboxBackend tests apparently moved to sandbox-backend.test.ts, not visible"
     },
     "pb39cef735": {
       "label": "no"
@@ -126,7 +126,7 @@
     },
     "pbfc257003": {
       "label": "yes",
-      "reason": "hover/popover-actions test deleted outright; not replaced by an equivalent (feature behaviour changed)"
+      "reason": "agent hover popover test gone"
     },
     "p1c116fbd7": {
       "label": "no"
@@ -153,15 +153,14 @@
       "label": "no"
     },
     "p010e651ad": {
-      "label": "yes",
-      "reason": "cancellation-reference tests deleted; replaced only by a fail-closed throw test, original success behaviour no longer covered"
+      "label": "no"
     },
     "pd3b20612a": {
       "label": "no"
     },
     "pdd2f86af5": {
-      "label": "yes",
-      "reason": "\"throws on an unknown SANDBOX_BACKEND\" test deleted outright in the diff, no equivalent added"
+      "label": "unsure",
+      "reason": "resolveSandboxBackend tests apparently moved to sandbox-backend.test.ts, not visible"
     },
     "p6736f0289": {
       "label": "no"
@@ -193,7 +192,7 @@
     },
     "p50d36d32b": {
       "label": "yes",
-      "reason": "forum-activity open test deleted outright in the diff, no equivalent added"
+      "reason": "forum activity item opening from inbox not tested"
     },
     "p9c85695d3": {
       "label": "yes",
@@ -201,7 +200,7 @@
     },
     "p9ab7e0cf0": {
       "label": "yes",
-      "reason": "\"restores both npm trees ... Node drift\" test and its describe deleted; replaced by tests asserting npm ci never runs"
+      "reason": "no restore-both-trees-then-idempotent-rerun test"
     },
     "peda79f627": {
       "label": "no"
@@ -246,7 +245,7 @@
     },
     "p3b3b8ff93": {
       "label": "yes",
-      "reason": "\"refuses a portfolio brand prompt that names a forbidden word\" test deleted outright in the diff"
+      "reason": "forbidden-word refusal test gone"
     },
     "p26e0a9080": {
       "label": "no"
@@ -274,7 +273,7 @@
     },
     "pad0bc84f3": {
       "label": "yes",
-      "reason": "file cut from 634 to 25 lines in the diff; this \"unverified patch\" test is deleted with no equivalent"
+      "reason": "unverified patch scenario gone"
     },
     "pe05a0134f": {
       "label": "no"
@@ -311,7 +310,7 @@
     },
     "p857624f9f": {
       "label": "yes",
-      "reason": "decision-event test (sharp/split/classifier cases) deleted outright in the diff"
+      "reason": "decision event/classifierDecision test gone"
     },
     "pe8eb7bd6c": {
       "label": "no"
@@ -324,7 +323,7 @@
     },
     "p5dadf91ed": {
       "label": "yes",
-      "reason": "workspaceVersion parsing tests (table, inherited versions, refusal) removed; file now mocks readWorkspace instead"
+      "reason": "parsing [workspace.package] table no longer tested"
     },
     "pb1d2ec00e": {
       "label": "yes",
@@ -332,7 +331,7 @@
     },
     "pbb7726270": {
       "label": "yes",
-      "reason": "\"URL-encodes the booking reference\" test deleted along with the rest of the cancelActivity tests"
+      "reason": "URL encoding no longer tested; cancel now fails closed"
     },
     "p76c256b90": {
       "label": "no"
@@ -364,8 +363,7 @@
       "reason": "only `expect(service).toBeDefined()` after constructing AIService; temperature default never checked"
     },
     "p0cd0f5c46": {
-      "label": "yes",
-      "reason": "\"fails when the restored tree does not pass reinspection\" deleted in the diff; the npm restoration describe was replaced"
+      "label": "no"
     },
     "p4c121304e": {
       "label": "no"
@@ -416,7 +414,8 @@
       "label": "no"
     },
     "p6489ebed8": {
-      "label": "no"
+      "label": "unsure",
+      "reason": "direct self-call refusal replaced by other loop-refusal tests after build rule changed"
     },
     "pf2df1f5b6": {
       "label": "no"
@@ -425,8 +424,7 @@
       "label": "no"
     },
     "pe026d6fa4": {
-      "label": "yes",
-      "reason": "\"refuses a wrong token and a host no capability covers\" (UNAUTHORIZED case) removed in the rewrite; new file only asserts PAYMENT_REQUIRED"
+      "label": "no"
     },
     "p798830b73": {
       "label": "no"
@@ -451,7 +449,7 @@
     },
     "pa60f1d17a": {
       "label": "yes",
-      "reason": "\"pushes to the live list, verifies it, then refreshes the register\" deleted when the file was cut from 634 to 25 lines"
+      "reason": "push/verify/register flow gone; CLI only refuses now"
     },
     "p681ed87b0": {
       "label": "no"
@@ -477,7 +475,7 @@
     },
     "p6d918e962": {
       "label": "yes",
-      "reason": "\"dispatches a foreign root mapping without injecting the native Attest envelope\" deleted in a large rewrite; nothing with root.curl is added back"
+      "reason": "foreign root mapping dispatch not found in new file"
     },
     "pc7fbd872e": {
       "label": "no"
@@ -532,7 +530,8 @@
       "label": "no"
     },
     "p0b2593d8e": {
-      "label": "no"
+      "label": "yes",
+      "reason": "per-file toggle test gone; only folder-level toggle tested"
     },
     "pb3f562cdb": {
       "label": "no"
@@ -596,7 +595,8 @@
       "reason": "assert.ok(await envelopeSigningBytes(...)) only checks truthy bytes; test title claims exact encoding without rounding"
     },
     "pb952796dd": {
-      "label": "no"
+      "label": "yes",
+      "reason": "isFolderFileEnabled tests gone"
     },
     "p9411ae92b": {
       "label": "no"
@@ -624,7 +624,7 @@
     },
     "p5c79e23e5": {
       "label": "yes",
-      "reason": "\"should load a custom event graph\" deleted and customEventExample import dropped; no equivalent added"
+      "reason": "custom event graph load test gone"
     },
     "pead08497f": {
       "label": "no"
@@ -661,7 +661,7 @@
     },
     "pe9ed27056": {
       "label": "yes",
-      "reason": "startup-failure normalization test (spawn_failed/timeout) deleted in the rewrite; ids missing-startup/readiness-timeout are not re-added"
+      "reason": "startup failure normalization not tested in new file"
     },
     "p29d8b5c94": {
       "label": "no"
@@ -726,7 +726,7 @@
     },
     "p0e6dca87c": {
       "label": "unsure",
-      "reason": "removed; diff comment says computeRemainingMs is now tested in shared/test/compute.test.ts, which is not shown"
+      "reason": "header says computeRemainingMs now tested in shared package, not visible"
     },
     "pcf07c0cd8": {
       "label": "no"
@@ -774,7 +774,8 @@
       "label": "no"
     },
     "p0e0a51da3": {
-      "label": "no"
+      "label": "yes",
+      "reason": "structured skip with no calls not tested after HTTP rewrite"
     },
     "p3053ea692": {
       "label": "no"
@@ -824,7 +825,7 @@
     },
     "p6c397dc30": {
       "label": "yes",
-      "reason": "whole BulkExportTool describe block deleted, including this test, with no replacement shown"
+      "reason": "output directory creation not tested"
     },
     "p1ed9648eb": {
       "label": "no"
@@ -854,8 +855,7 @@
       "label": "no"
     },
     "p2f82c2995": {
-      "label": "yes",
-      "reason": "first-match test deleted; no equivalent for multiple-matches behaviour is shown"
+      "label": "no"
     },
     "p691c8689b": {
       "label": "no"
@@ -890,11 +890,11 @@
     },
     "pdb11f8e1b": {
       "label": "yes",
-      "reason": "User.name check deleted; rewrite defines its own mock model and never asserts the model name"
+      "reason": "no assertion of the model name remains"
     },
     "pa91a1f8cc": {
       "label": "yes",
-      "reason": "whole 'comment actions' describe removed, including this validation test, with no replacement shown"
+      "reason": "comment validation tests gone"
     },
     "peacdf2004": {
       "label": "yes",
@@ -915,7 +915,7 @@
     },
     "p76fd31a74": {
       "label": "yes",
-      "reason": "'user values win over defaults' deleted; new loader tests never merge with defaults (file comment says merging moved to a library)"
+      "reason": "defaults merge moved to external library; not tested here"
     },
     "p2bc0b8a35": {
       "label": "yes",
@@ -1063,7 +1063,7 @@
     },
     "p6b4ad4600": {
       "label": "yes",
-      "reason": "test deleted outright with no replacement in the change"
+      "reason": "global command link and re-sync gone; only skill version remains"
     },
     "pf04674b48": {
       "label": "no"
@@ -1222,7 +1222,7 @@
     },
     "p8435a075e": {
       "label": "yes",
-      "reason": "'remove multiple end markers' deleted; no new test covers repeated end markers"
+      "reason": "repeated end markers scenario not tested"
     },
     "p717cc2080": {
       "label": "yes",
@@ -1257,7 +1257,7 @@
     },
     "p6cf4f1278": {
       "label": "yes",
-      "reason": "'completeNow should throw not implemented error' deleted with its describe; no replacement shown"
+      "reason": "not-implemented throw test gone; only method presence checked"
     },
     "pcdf324929": {
       "label": "no"
@@ -1269,7 +1269,8 @@
       "label": "no"
     },
     "p7879f2d30": {
-      "label": "no"
+      "label": "yes",
+      "reason": "duplicate fingerprint skip not tested"
     },
     "pf625a1ae8": {
       "label": "yes",
@@ -1307,11 +1308,10 @@
     },
     "p01ff28608": {
       "label": "yes",
-      "reason": "503 'Stripe is not configured' test deleted with no replacement"
+      "reason": "Stripe-not-configured 503 case gone"
     },
     "p68f18105e": {
-      "label": "yes",
-      "reason": "real-model preferences field test deleted; new file only asserts on a self-defined SequelizeMock model"
+      "label": "no"
     },
     "p6d1020e55": {
       "label": "no"
@@ -1385,11 +1385,11 @@
     },
     "p23467e09a": {
       "label": "yes",
-      "reason": "test deleted with no equivalent; the finished caption is no longer rendered or checked for its text/aria-label"
+      "reason": "finished caption no longer tested; no aria-label check on it"
     },
     "p836241f75": {
       "label": "yes",
-      "reason": "'completeLater should throw not implemented' block deleted with no replacement shown"
+      "reason": "not-implemented throw test gone; only method presence checked"
     },
     "p6511806ea": {
       "label": "no"
@@ -1430,7 +1430,7 @@
     },
     "p2cb3fba1f": {
       "label": "yes",
-      "reason": "'subscription is valid GraphQL document' deleted with no replacement in the diff"
+      "reason": "subscription document validity not checked any more"
     },
     "p6e696cd24": {
       "label": "no"
@@ -1446,8 +1446,7 @@
       "label": "no"
     },
     "pdbe8b4422": {
-      "label": "yes",
-      "reason": "CLAUDE_CONFIG_DIR override test deleted; replacement only checks the param is accepted, not that the env value is used"
+      "label": "no"
     },
     "p12f964144": {
       "label": "no"
@@ -1521,8 +1520,7 @@
       "label": "no"
     },
     "pa4c3c4f68": {
-      "label": "yes",
-      "reason": "unknown-frontmatter-field rejection ('unknown frontmatter field automation') is no longer asserted by any replacement test"
+      "label": "no"
     },
     "p55a58bbeb": {
       "label": "yes",
@@ -1553,7 +1551,7 @@
     },
     "p0bf67cf80": {
       "label": "yes",
-      "reason": "comment action tests including 'creates a top-level comment and redirects' deleted outright with no replacement shown"
+      "reason": "no comment tests remain"
     },
     "p76e5fd8ba": {
       "label": "no"
@@ -1582,8 +1580,7 @@
       "label": "no"
     },
     "p08107b4f8": {
-      "label": "yes",
-      "reason": "feature-config flow with toMatchObject on config entry replaced by a flow that only checks step-seen booleans"
+      "label": "no"
     },
     "p2ee1c49a6": {
       "label": "no"
@@ -1629,8 +1626,7 @@
       "label": "no"
     },
     "pb28d4ebac": {
-      "label": "yes",
-      "reason": "integration test invoking transfer through a SAC contract deleted with no equivalent in the diff"
+      "label": "no"
     },
     "pb184e47c6": {
       "label": "no"
@@ -1645,7 +1641,8 @@
       "label": "no"
     },
     "p7e8039739": {
-      "label": "no"
+      "label": "unsure",
+      "reason": "header says computeRemainingMs now tested in shared package, not visible"
     },
     "p8e908192a": {
       "label": "yes",
@@ -1680,11 +1677,11 @@
     },
     "p6e99035e3": {
       "label": "yes",
-      "reason": "wholesale array replacement test deleted; merge moved to an external library and nothing here covers it"
+      "reason": "array replacement merge moved to external library; not tested here"
     },
     "pba2906cfc": {
       "label": "yes",
-      "reason": "threaded-reply + notification email integration test deleted outright with no replacement"
+      "reason": "threaded reply notification test gone"
     },
     "p0ad3fd1e0": {
       "label": "yes",
@@ -1702,18 +1699,19 @@
     },
     "p8c734d591": {
       "label": "unsure",
-      "reason": "deleted cross-instance CAS test; new comment cites one-winner assertions in a shared contract not shown"
+      "reason": "two-store serialisation likely moved into shared contract file, not visible"
     },
     "p0c9f4b2a4": {
       "label": "yes",
-      "reason": "subscription structure test deleted with its describe block, no replacement"
+      "reason": "subscription structure test gone"
     },
     "p38d247e29": {
       "label": "yes",
       "reason": "'waitFor(...).then(() => expect(...))' not awaited or returned, then unmount()"
     },
     "pf4c34df14": {
-      "label": "no"
+      "label": "yes",
+      "reason": "empty selection path not tested; checkbox flow appears removed"
     },
     "pfbac7f450": {
       "label": "no"
@@ -1763,8 +1761,7 @@
       "label": "no"
     },
     "pd6925f5d3": {
-      "label": "yes",
-      "reason": "SAC read test ('decimals' equals 7) deleted with no equivalent in the diff"
+      "label": "no"
     },
     "p939a74b55": {
       "label": "no"
@@ -1839,7 +1836,7 @@
     },
     "p46afe266c": {
       "label": "yes",
-      "reason": "BulkExportTool tests including task-export-failure handling deleted with no replacement shown"
+      "reason": "BulkExport task-export failure has no test"
     },
     "p5a33c9558": {
       "label": "no"
@@ -1892,7 +1889,8 @@
       "label": "no"
     },
     "pa675223cb": {
-      "label": "no"
+      "label": "yes",
+      "reason": "role/aria-label/sr-only accessibility checks gone"
     }
   }
 }

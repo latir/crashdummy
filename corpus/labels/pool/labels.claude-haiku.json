@@ -94,8 +94,8 @@
       "label": "no"
     },
     "pc81dff52c": {
-      "label": "unsure",
-      "reason": "whole describe block removed from this file with no equivalent here; may have moved to a file not shown"
+      "label": "yes",
+      "reason": "resolveSandboxBackend describe removed; no SANDBOX_BACKEND override test remains in the new file"
     },
     "pb39cef735": {
       "label": "no"
@@ -125,7 +125,7 @@
     },
     "pbfc257003": {
       "label": "yes",
-      "reason": "hover-popover test deleted; no new test in the change checks that popover hides message/wave/huddle actions"
+      "reason": "Agent hover popover test removed; the new file has no user-profile-popover action-hiding test"
     },
     "p1c116fbd7": {
       "label": "no"
@@ -153,14 +153,14 @@
     },
     "p010e651ad": {
       "label": "yes",
-      "reason": "'returns the cancellation reference' deleted; cancelActivity now only checks it rejects, so the returned reference is no longer covered"
+      "reason": "cancelActivity DELETE, reference, fallback and URL-encoding tests replaced by a fail-closed test"
     },
     "pd3b20612a": {
       "label": "no"
     },
     "pdd2f86af5": {
-      "label": "unsure",
-      "reason": "same resolveSandboxBackend describe block removed from this file (see the matching item above); no equivalent here, may have moved elsewhere"
+      "label": "yes",
+      "reason": "Unknown SANDBOX_BACKEND throw test removed with the resolveSandboxBackend describe; no replacement in the new file"
     },
     "p6736f0289": {
       "label": "no"
@@ -169,7 +169,8 @@
       "label": "no"
     },
     "pa9dd52669": {
-      "label": "no"
+      "label": "unsure",
+      "reason": "Diff shows the test rewritten in place with new expectations, but the new file as given contains no getChangeStatsForRequest or request-stats test to confirm the replacement"
     },
     "pf93a3da33": {
       "label": "no"
@@ -178,7 +179,8 @@
       "label": "no"
     },
     "p621f7d956": {
-      "label": "no"
+      "label": "yes",
+      "reason": "tag name pattern checks removed; the new file no longer tests the version-namespace pattern"
     },
     "p8a469a540": {
       "label": "yes",
@@ -192,8 +194,7 @@
       "reason": "only asserts processMessageMentions was called; the event handed to it is never checked"
     },
     "p50d36d32b": {
-      "label": "yes",
-      "reason": "'opens a mocked forum activity item' deleted; no new test in the change clicks an activity item and checks the detail pane"
+      "label": "no"
     },
     "p9c85695d3": {
       "label": "yes",
@@ -201,11 +202,11 @@
     },
     "p9ab7e0cf0": {
       "label": "yes",
-      "reason": "Node-drift restore/idempotency test deleted outright; the rewritten suite has no equivalent for node-version drift or the second-run no-op"
+      "reason": "Node-drift fingerprint restoration and idempotence test removed; no fingerprint or Node-drift restoration test remains"
     },
     "peda79f627": {
       "label": "yes",
-      "reason": "old test checked only exact-project scripts get batch settings (nested and loose excluded); rewritten test drops that exclusion case, nothing else covers it"
+      "reason": "Batch persistence limited to exact-registered projects removed; the new batch test asserts no persistence and nothing checks the nested or loose cases"
     },
     "p1f56c1ad8": {
       "label": "no"
@@ -248,7 +249,7 @@
     },
     "p3b3b8ff93": {
       "label": "yes",
-      "reason": "forbidden-prompt refusal test deleted; no equivalent added in this file's diff"
+      "reason": "forbidden-word refusal before fetch test removed; no forbidden prompt check remains in the new file"
     },
     "p26e0a9080": {
       "label": "no"
@@ -276,7 +277,7 @@
     },
     "pad0bc84f3": {
       "label": "yes",
-      "reason": "unverified-patch test deleted; file gutted to a legacy-refusal test, no equivalent for live-patch-not-taken case"
+      "reason": "Tasks change unverified-patch test removed; the new file only checks that legacy CLI operations refuse"
     },
     "pe05a0134f": {
       "label": "no"
@@ -313,7 +314,7 @@
     },
     "p857624f9f": {
       "label": "yes",
-      "reason": "decision-event test (Jev sharp/split/classifier outcomes) deleted outright; no equivalent added in this diff"
+      "reason": "Jev/decision-event test removed; no classifierDecision or decision-event assertions remain in the new file"
     },
     "pe8eb7bd6c": {
       "label": "no"
@@ -326,7 +327,7 @@
     },
     "p5dadf91ed": {
       "label": "yes",
-      "reason": "TOML [workspace.package] parsing test deleted; the rewrite mocks readWorkspace, so table reading and refusal of manifests without a version are no longer tested"
+      "reason": "workspace version TOML parsing test removed; the new file only checks a mocked resolved version"
     },
     "pb1d2ec00e": {
       "label": "yes",
@@ -334,7 +335,7 @@
     },
     "pbb7726270": {
       "label": "yes",
-      "reason": "URL-encoding test deleted; the replacement suite has only the fails-closed test, no equivalent for encoding"
+      "reason": "URL-encoding test removed; cancelActivity now fails closed and no test checks the encoded booking URL"
     },
     "p76c256b90": {
       "label": "no"
@@ -418,7 +419,8 @@
       "label": "no"
     },
     "p6489ebed8": {
-      "label": "no"
+      "label": "yes",
+      "reason": "self-calling procedure refusal removed; the replacement test is a legal call on this"
     },
     "pf2df1f5b6": {
       "label": "no"
@@ -428,7 +430,7 @@
     },
     "pe026d6fa4": {
       "label": "yes",
-      "reason": "wrong-token UNAUTHORIZED refusal was removed; no new test in this diff checks a wrong token is refused (PAYMENT_REQUIRED part is covered)"
+      "reason": "Wrong-token UNAUTHORIZED and uncovered-host PAYMENT_REQUIRED test removed; no test for those in the new file"
     },
     "p798830b73": {
       "label": "no"
@@ -453,7 +455,7 @@
     },
     "pa60f1d17a": {
       "label": "yes",
-      "reason": "create-and-verify test deleted; file reduced to a legacy-refusal test, no equivalent for the applied create path"
+      "reason": "Tasks create push-and-verify test removed; the new file only checks that legacy CLI operations refuse"
     },
     "p681ed87b0": {
       "label": "no"
@@ -479,7 +481,7 @@
     },
     "p6d918e962": {
       "label": "yes",
-      "reason": "foreign root-mapping test (no native envelope, empty response pointer) deleted; no equivalent test name in the rewritten file"
+      "reason": "Root-mapping no-envelope test is gone; no equivalent in the new agent test file"
     },
     "pc7fbd872e": {
       "label": "no"
@@ -533,7 +535,8 @@
       "label": "no"
     },
     "p0b2593d8e": {
-      "label": "no"
+      "label": "yes",
+      "reason": "toggleFolderFile press test removed; the per-file toggle is replaced by a linked-folder toggle"
     },
     "pb3f562cdb": {
       "label": "no"
@@ -598,7 +601,7 @@
     },
     "pb952796dd": {
       "label": "yes",
-      "reason": "'marks enabled when a linked entry exists' test replaced by a default-false check; the enabled-true path is no longer tested"
+      "reason": "isFolderFileEnabled no longer exists in the new file; the replacement asserts a default linkedFolderEnabled value, not the removed behaviour"
     },
     "p9411ae92b": {
       "label": "no"
@@ -626,7 +629,7 @@
     },
     "p5c79e23e5": {
       "label": "yes",
-      "reason": "'should load a custom event graph' deleted outright (with the custom-event example import); no new test covers custom events"
+      "reason": "custom event graph load test removed; no custom event example remains in the new file"
     },
     "pead08497f": {
       "label": "no"
@@ -663,7 +666,7 @@
     },
     "pe9ed27056": {
       "label": "yes",
-      "reason": "startup-failure normalization test (spawn_failed and timeout cases) deleted; no equivalent in the rewritten file"
+      "reason": "Startup-failure normalization test (spawn_failed, timeout) removed; the new file has no such test"
     },
     "p29d8b5c94": {
       "label": "no"
@@ -715,8 +718,8 @@
       "label": "no"
     },
     "padcddf56d": {
-      "label": "unsure",
-      "reason": "ordering and project-unload test removed; the cleanup moved into clearInlineScriptCache, whose tests are not in this diff"
+      "label": "yes",
+      "reason": "Cache-then-unload ordering and project unloading test removed; the new file delegates to clearInlineScriptCache and never checks unloading"
     },
     "pcbeb5408c": {
       "label": "no"
@@ -729,7 +732,7 @@
     },
     "p0e6dca87c": {
       "label": "unsure",
-      "reason": "whole describe moved; claims coverage in shared package test not visible in this diff"
+      "reason": "computeRemainingMs tests moved to a shared package test file this checkout cannot show"
     },
     "pcf07c0cd8": {
       "label": "no"
@@ -779,7 +782,7 @@
     },
     "p0e0a51da3": {
       "label": "yes",
-      "reason": "deleted outright; the old no-op skip contract (error truthy, no fetch/query) is not re-tested"
+      "reason": "no-op contract test (events given, no calls) removed; the implementation now posts, and only the empty-events no-call case remains"
     },
     "p3053ea692": {
       "label": "no"
@@ -832,7 +835,7 @@
     },
     "p6c397dc30": {
       "label": "yes",
-      "reason": "deleted outright with the whole BulkExportTool block; no equivalent test added"
+      "reason": "output directory creation test removed with the BulkExportTool block; no mkdir assertion remains"
     },
     "p1ed9648eb": {
       "label": "no",
@@ -863,8 +866,7 @@
       "label": "no"
     },
     "p2f82c2995": {
-      "label": "yes",
-      "reason": "'first match' test deleted; no equivalent in the new file"
+      "label": "no"
     },
     "p691c8689b": {
       "label": "no"
@@ -874,8 +876,7 @@
       "reason": "only toBeDefined on getConnector; never checks it is the Postly connector"
     },
     "p4a09e2717": {
-      "label": "no",
-      "reason": "same stretch-height case kept as a renamed test with direction context"
+      "label": "no"
     },
     "p38abd1b0c": {
       "label": "no"
@@ -900,11 +901,11 @@
     },
     "pdb11f8e1b": {
       "label": "yes",
-      "reason": "name/table/field checks deleted; the rewrite builds its own model instead of importing ./user"
+      "reason": "Model-name and table-name definition tests removed; the rewritten file never checks User.name"
     },
     "pa91a1f8cc": {
       "label": "yes",
-      "reason": "whole comment-actions describe deleted; no equivalent in the visible change"
+      "reason": "Comment action tests removed; the new file has no comment action or validation tests"
     },
     "peacdf2004": {
       "label": "yes",
@@ -925,8 +926,8 @@
       "reason": "expect(...).rejects.toThrow not awaited or returned"
     },
     "p76fd31a74": {
-      "label": "unsure",
-      "reason": "defaults-merge test deleted; header says that behaviour moved to config-kit (other package not visible)"
+      "label": "yes",
+      "reason": "Defaults-override test removed; header says deep-merge/defaults moved to @arshad-shah/config-kit and no replacement test exists here"
     },
     "p2bc0b8a35": {
       "label": "no",
@@ -978,8 +979,7 @@
       "label": "no"
     },
     "p278a86e10": {
-      "label": "no",
-      "reason": "lines=5 test checks the same count boundary; no lines=1 case but not a distinct behaviour"
+      "label": "no"
     },
     "p7010b915a": {
       "label": "yes",
@@ -1008,8 +1008,7 @@
       "label": "no"
     },
     "p81bb0c59f": {
-      "label": "no",
-      "reason": "same behaviour kept as a renamed test (emacs behaviour) in the same change"
+      "label": "no"
     },
     "p89978967d": {
       "label": "no"
@@ -1028,8 +1027,7 @@
       "label": "no"
     },
     "p65ff43851": {
-      "label": "no",
-      "reason": "renamed and kept as the vscode-behaviour test in the same change"
+      "label": "no"
     },
     "pf9c37bfab": {
       "label": "yes",
@@ -1081,7 +1079,7 @@
     },
     "p6b4ad4600": {
       "label": "yes",
-      "reason": "test deleted outright; no equivalent in this change"
+      "reason": "command link and re-sync test removed; only a skill variant remains and no command case is left"
     },
     "pf04674b48": {
       "label": "no"
@@ -1168,8 +1166,7 @@
       "label": "no"
     },
     "p9f78660fd": {
-      "label": "no",
-      "reason": "same markup test kept under a new name with pinned values"
+      "label": "no"
     },
     "p870573d93": {
       "label": "no"
@@ -1222,7 +1219,7 @@
     },
     "p68bfa9a57": {
       "label": "yes",
-      "reason": "duplicate success test deleted; the new duplicate test only covers NOT_IMPLEMENTED"
+      "reason": "duplicate success test removed; duplicate now returns NOT_IMPLEMENTED"
     },
     "pc34aaa24e": {
       "label": "no"
@@ -1250,7 +1247,7 @@
     },
     "p8435a075e": {
       "label": "yes",
-      "reason": "multiple-end-marker test deleted; no equivalent for repeated end markers"
+      "reason": "Multiple-end-marker case removed; new file has no test for it and the lone-end-marker case now expects unchanged input"
     },
     "p717cc2080": {
       "label": "yes",
@@ -1285,7 +1282,7 @@
     },
     "p6cf4f1278": {
       "label": "yes",
-      "reason": "not-implemented tests for completeLater and completeNow deleted; no equivalent in the visible change"
+      "reason": "completeNow not-implemented test removed; the new file only checks that the method exists"
     },
     "pcdf324929": {
       "label": "no"
@@ -1297,8 +1294,8 @@
       "label": "no"
     },
     "p7879f2d30": {
-      "label": "no",
-      "reason": "duplicate-review fingerprint behaviour is covered by the new comment-dedupe test in the same change"
+      "label": "unsure",
+      "reason": "Fingerprint dedupe for pull_request_review removed; dedupe is now tested only via issue_comment triggers, and the review trigger itself was replaced"
     },
     "pf625a1ae8": {
       "label": "yes",
@@ -1337,11 +1334,11 @@
     },
     "p01ff28608": {
       "label": "yes",
-      "reason": "503 not-configured test deleted; no equivalent in the new file"
+      "reason": "503 when Stripe is not configured test removed; no test in the new file covers it"
     },
     "p68f18105e": {
       "label": "yes",
-      "reason": "preferences field-definition checks deleted; the rewrite builds its own model instead of importing ./user"
+      "reason": "preferences JSON default test removed; no test in the new file asserts the preferences field"
     },
     "p6d1020e55": {
       "label": "no"
@@ -1415,11 +1412,11 @@
     },
     "p23467e09a": {
       "label": "yes",
-      "reason": "test deleted outright in the diff, its aria-label assertion not re-added in the shown change"
+      "reason": "finished caption accessible-output test removed; no caption or aria-label check remains"
     },
     "p836241f75": {
       "label": "yes",
-      "reason": "completeLater test deleted with its describe block; no equivalent added in the diff"
+      "reason": "Not-implemented throw test removed; no test in the new file checks that behaviour"
     },
     "p6511806ea": {
       "label": "no"
@@ -1460,7 +1457,7 @@
     },
     "p2cb3fba1f": {
       "label": "yes",
-      "reason": "subscription validity test deleted in the diff, no equivalent added in the shown change"
+      "reason": "subscription validity test removed; the subscription is not referenced anywhere in the new file"
     },
     "p6e696cd24": {
       "label": "no"
@@ -1477,7 +1474,7 @@
     },
     "pdbe8b4422": {
       "label": "yes",
-      "reason": "CLAUDE_CONFIG_DIR propagation test deleted; new tests only check availability and binary"
+      "reason": "Override of default CLAUDE_CONFIG_DIR in the auth-check env removed along with the auth check; the new test only checks the key list"
     },
     "p12f964144": {
       "label": "no"
@@ -1487,8 +1484,7 @@
       "reason": "toContain('Keyword') and toContain('Draft') loosened to toBeDefined, with comment saying agent not configured"
     },
     "p380748042": {
-      "label": "no",
-      "reason": "constructor is still exercised by every new test in describe scope, so creation stays covered"
+      "label": "no"
     },
     "p30f40e921": {
       "label": "no"
@@ -1534,8 +1530,7 @@
       "label": "no"
     },
     "pb4bd1ddc7": {
-      "label": "no",
-      "reason": "renamed and extended in the same change into 'lists the twelve tools deterministically...' with the same checks"
+      "label": "no"
     },
     "pc8f394bd8": {
       "label": "no"
@@ -1556,7 +1551,7 @@
     },
     "pa4c3c4f68": {
       "label": "yes",
-      "reason": "the unknown-frontmatter-field case and its test name were removed; the replacement tests only cover missing fields, step ids and supersedes"
+      "reason": "Unknown frontmatter field rejection is no longer tested in the new file; the malformed-id case is now a different mismatch case"
     },
     "p55a58bbeb": {
       "label": "yes",
@@ -1586,7 +1581,7 @@
     },
     "p0bf67cf80": {
       "label": "yes",
-      "reason": "the create-comment test is deleted with the whole comment actions describe, no equivalent in this change"
+      "reason": "comment action tests removed; no add_comment or top-level comment test remains in this file"
     },
     "p76e5fd8ba": {
       "label": "no"
@@ -1615,8 +1610,8 @@
       "label": "no"
     },
     "p08107b4f8": {
-      "label": "yes",
-      "reason": "config-entry value assertions (data and options toMatchObject) dropped; the rewritten test only checks dialog steps"
+      "label": "unsure",
+      "reason": "ac_only flow rewritten as a loop helper test; feature checkbox selection and config-entry assertions are dropped"
     },
     "p2ee1c49a6": {
       "label": "no"
@@ -1662,8 +1657,7 @@
       "label": "no"
     },
     "pb28d4ebac": {
-      "label": "yes",
-      "reason": "the SAC invoke test is deleted outright in the diff; no equivalent added in this hunk"
+      "label": "no"
     },
     "pb184e47c6": {
       "label": "no"
@@ -1678,8 +1672,8 @@
       "label": "no"
     },
     "p7e8039739": {
-      "label": "no",
-      "reason": "the computeRemainingMs cases moved to the shared package per the diff comment"
+      "label": "unsure",
+      "reason": "computeRemainingMs tests moved to shared/test/compute.test.ts, a test file not visible here"
     },
     "p8e908192a": {
       "label": "yes",
@@ -1716,12 +1710,12 @@
       "label": "no"
     },
     "p6e99035e3": {
-      "label": "no",
-      "reason": "merge behaviour moved to @arshad-shah/config-kit per the file header, so it is covered elsewhere"
+      "label": "yes",
+      "reason": "Array replacement test removed; defaults/merge behaviour moved to config-kit and no replacement test exists"
     },
     "pba2906cfc": {
       "label": "yes",
-      "reason": "whole threaded-reply and reply-email test deleted in the diff, no equivalent added in this change"
+      "reason": "Threaded reply and notification email test removed; the new file has no comment reply or comment_reply email test"
     },
     "p0ad3fd1e0": {
       "label": "yes",
@@ -1738,16 +1732,16 @@
       "label": "no"
     },
     "p8c734d591": {
-      "label": "yes",
-      "reason": "the stale-etag cross-instance test is replaced by a lock-free control that never exercises the adapter's lock"
+      "label": "unsure",
+      "reason": "Two-store one-winner CAS test replaced by a lock-free control; the new comment says one-winner assertions live in a shared contract file not visible here"
     },
     "p0c9f4b2a4": {
       "label": "yes",
-      "reason": "subscription structure test deleted with its describe block, no equivalent added"
+      "reason": "CURRENT_ACTIVE_SCENE_UPDATED subscription tests removed; the subscription is not referenced anywhere in the new file"
     },
     "pf4c34df14": {
-      "label": "unsure",
-      "reason": "deleted outright, but the checkbox prompt it covers was replaced in the same change, so the behaviour may have been dropped on purpose"
+      "label": "yes",
+      "reason": "Empty-selection test removed; the checkbox prompt is gone from the new flow and no 'No agents selected' path remains"
     },
     "p38d247e29": {
       "label": "yes",
@@ -1772,8 +1766,7 @@
       "reason": "error existence is the whole behaviour being checked for a rejected insert"
     },
     "p132fe279b": {
-      "label": "no",
-      "reason": "the same pixelHeight flex check reappears in the rewritten describe, under a vertical direction context"
+      "label": "no"
     },
     "p7f5211fec": {
       "label": "no"
@@ -1795,8 +1788,7 @@
       "label": "no"
     },
     "pd7616e826": {
-      "label": "no",
-      "reason": "the mcp-remote check is rewritten into claude-desktop test in the same change"
+      "label": "no"
     },
     "p938586a10": {
       "label": "no"
@@ -1805,8 +1797,7 @@
       "label": "no"
     },
     "pd6925f5d3": {
-      "label": "yes",
-      "reason": "the SAC read test is deleted outright in the diff, no equivalent added"
+      "label": "no"
     },
     "p939a74b55": {
       "label": "no"
@@ -1882,7 +1873,7 @@
     },
     "p46afe266c": {
       "label": "yes",
-      "reason": "the test is deleted with the whole BulkExportTool describe, no equivalent added in the diff"
+      "reason": "task export failure test removed with the BulkExportTool block; no task-export failure case remains"
     },
     "p5a33c9558": {
       "label": "no"
@@ -1938,8 +1929,7 @@
       "label": "no"
     },
     "pa675223cb": {
-      "label": "no",
-      "reason": "the new Accessibility block covers the aria-label and screen reader text; only the sr-only class check is lost"
+      "label": "no"
     }
   }
 }
