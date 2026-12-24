@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { FEATURES, FEATURE_KEYS, COMMUNITY_FEATURES } from "../src/features.js";
+import sharedCatalog from "../FEATURES.json";
+
+const shared = (sharedCatalog as { features: Record<string, { label: string; tier: string }> }).features;
+
+describe("FEATURES catalog parity", () => {
+  it("catalog keys match the shared FEATURES.json source of truth", () => {
+    expect(FEATURE_KEYS).toEqual(Object.keys(shared).sort());
+  });
+
+  it("every feature's label and tier match the shared catalog", () => {
+    for (const key of FEATURE_KEYS) {
+      expect(FEATURES[key].label).toBe(shared[key].label);
+      expect(FEATURES[key].tier).toBe(shared[key].tier);
+    }
+  });
+
+  it("has the 12 expected feature keys", () => {
+    expect(FEATURE_KEYS).toEqual(
+      [
+        "alerting",
+        "compliance",
+        "exception_workflow",
+        "file_scanning",
+        "ml_detection",
+        "multi_tenant",
+        "policy_simulation",
+        "redaction_encryption",
+        "scim",
+        "siem_export",
+        "sso",
+        "streaming_scan",
+      ].sort(),
+    );
+  });
+
+  it("community base set is the community-tier subset of the catalog", () => {
+    const expected = FEATURE_KEYS.filter((k) => FEATURES[k].tier === "community");
+    expect([...COMMUNITY_FEATURES].sort()).toEqual(expected.sort());
+  });
+});

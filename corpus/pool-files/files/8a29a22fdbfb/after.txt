@@ -1,0 +1,108 @@
+/**
+ * Tests for Japanese processor module
+ */
+
+// Mock kuroshiro and analyzer
+jest.mock('kuroshiro', () => {
+  return jest.fn().mockImplementation(() => {
+    return {
+      init: jest.fn().mockResolvedValue(undefined),
+      convert: jest.fn().mockImplementation((text, options) => {
+        if (options.to === 'romaji') {
+          return Promise.resolve('romaji version');
+        } else if (options.to === 'hiragana') {
+          return Promise.resolve('hiragana version');
+        } else {
+          return Promise.resolve('furigana version');
+        }
+      }),
+      _analyzer: {
+        parse: jest.fn().mockResolvedValue([
+          {
+            surface_form: '日本語',
+            reading: 'にほんご',
+            pos: 'noun',
+            basic_form: '日本語'
+          }
+        ])
+      }
+    };
+  });
+});
+
+jest.mock('kuroshiro-analyzer-kuromoji', () => {
+  return jest.fn().mockImplementation(() => {
+    return {};
+  });
+});
+
+// Import the processor
+import japaneseProcessor from '../src/japanese-processor';
+
+describe('Japanese Processor', () => {
+  beforeEach(() => {
+    // Reset the mock implementations
+    jest.clearAllMocks();
+  });
+
+  it('should initialize correctly', async () => {
+    await japaneseProcessor.waitForInit();
+    expect(japaneseProcessor.initialized).toBe(true);
+  });
+
+  it('should convert text to romaji', async () => {
+    const result = await japaneseProcessor.toRomaji('日本語');
+    expect(result).toBe('romaji version');
+  });
+
+  it('should convert text to hiragana', async () => {
+    const result = await japaneseProcessor.toHiragana('日本語');
+    expect(result).toBe('hiragana version');
+  });
+
+  it('should convert text to furigana', async () => {
+    const result = await japaneseProcessor.toFurigana('日本語');
+    expect(result).toBe('furigana version');
+  });
+
+  it('should tokenize text', async () => {
+    const result = await japaneseProcessor.tokenize('日本語');
+    expect(result).toEqual([
+      {
+        surface_form: '日本語',
+        reading: 'にほんご',
+        pos: 'noun',
+        basic_form: '日本語'
+      }
+    ]);
+  });
+
+  it('should detect Japanese text', () => {
+    expect(japaneseProcessor.isJapanese('日本語')).toBe(true);
+    expect(japaneseProcessor.isJapanese('ひらがな')).toBe(true);
+    expect(japaneseProcessor.isJapanese('カタカナ')).toBe(true);
+    expect(japaneseProcessor.isJapanese('English')).toBe(false);
+  });
+
+  it('should format tokenized words with dictionary info', async () => {
+    const tokens = [
+      {
+        surface_form: '日本語',
+        reading: 'にほんご',
+        pos: 'noun',
+        basic_form: '日本語'
+      }
+    ];
+
+    const result = await japaneseProcessor.formatWithDictionary(tokens);
+    expect(result).toEqual([
+      {
+        original: '日本語',
+        reading: 'にほんご',
+        romaji: 'romaji version',
+        pos: 'noun',
+        baseForm: '日本語'
+      }
+    ]);
+  });
+});

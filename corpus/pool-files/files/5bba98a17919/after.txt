@@ -1,0 +1,472 @@
+import { describe, test, expect, beforeAll } from 'vitest';
+import { load } from 'js-yaml';
+import { readFileSync, existsSync } from 'fs';
+import { join } from 'path';
+import * as dotenv from 'dotenv';
+
+// Types for Docker Compose structure
+interface DockerComposeService {
+  image: string;
+  container_name: string;
+  environment?: Record<string, string>;
+  volumes?: string[];
+  networks?: string[];
+  ports?: string[];
+  healthcheck?: {
+    test: string | string[];
+    interval: string;
+    timeout: string;
+    retries: number;
+    start_period?: string;
+  };
+  deploy?: {
+    resources?: {
+      limits?: {
+        cpus?: string;
+        memory?: string;
+      };
+      reservations?: {
+        cpus?: string;
+        memory?: string;
+      };
+    };
+  };
+  depends_on?: Record<string, { condition: string }> | string[];
+  security_opt?: string[];
+  labels?: Record<string, string>;
+  restart?: string;
+  command?: string | string[];
+}
+
+interface DockerComposeNetwork {
+  driver: string;
+  driver_opts?: Record<string, string>;
+  ipam?: {
+    driver: string;
+    config: Array<{ subnet: string }>;
+  };
+  labels?: Record<string, string>;
+}
+
+interface DockerComposeVolume {
+  driver: string;
+  driver_opts?: Record<string, string>;
+  labels?: Record<string, string>;
+}
+
+interface DockerCompose {
+  version: string;
+  services: Record<string, DockerComposeService>;
+  networks: Record<string, DockerComposeNetwork>;
+  volumes: Record<string, DockerComposeVolume>;
+}
+
+describe('Docker Compose Template Tests', () => {
+  let dockerCompose: DockerCompose;
+  let envTemplate: Record<string, string>;
+  const templatePath = join(process.cwd(), 'infrastructure/docker/docker-compose.template.yml');
+  const envPath = join(process.cwd(), 'infrastructure/docker/.env.template');
+
+  beforeAll(() => {
+    // Load Docker Compose template
+    if (!existsSync(templatePath)) {
+      throw new Error(`Docker Compose template not found at: ${templatePath}`);
+    }
+    const content = readFileSync(templatePath, 'utf-8');
+    dockerCompose = load(content) as DockerCompose;
+
+    // Load environment template
+    if (!existsSync(envPath)) {
+      throw new Error(`Environment template not found at: ${envPath}`);
+    }
+    const envContent = readFileSync(envPath, 'utf-8');
+    envTemplate = dotenv.parse(envContent);
+  });
+
+  describe('Service Configuration', () => {
+    test('should have all required services', () => {
+      const requiredServices = ['postgres', 'mongodb', 'redis', 'tock', 'n8n'];
+      const services = Object.keys(dockerCompose.services);
+      
+      requiredServices.forEach(service => {
+        expect(services).toContain(service);
+      });
+    });
+
+    test('should use correct Docker images', () => {
+      expect(dockerCompose.services.postgres.image).toBe('postgres:15-alpine');
+      expect(dockerCompose.services.mongodb.image).toBe('mongo:7-jammy');
+      expect(dockerCompose.services.redis.image).toBe('redis:7-alpine');
+      expect(dockerCompose.services.tock.image).toBe('tock/tock_bot:latest');
+      expect(dockerCompose.services.n8n.image).toBe('n8nio/n8n:latest');
+    });
+
+    test('should have unique container names with client ID', () => {
+      Object.entries(dockerCompose.services).forEach(([name, service]) => {
+        expect(service.container_name).toContain('${CLIENT_ID}');
+        expect(service.container_name).toContain(name);
+      });
+    });
+
+    test('should have restart policies configured', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.restart).toBe('unless-stopped');
+      });
+    });
+  });
+
+  describe('Network Isolation', () => {
+    test('should have isolated networks for each service category', () => {
+      expect(dockerCompose.networks).toBeDefined();
+      expect(dockerCompose.networks.database_network).toBeDefined();
+      expect(dockerCompose.networks.cache_network).toBeDefined();
+      expect(dockerCompose.networks.app_network).toBeDefined();
+    });
+
+    test('should have different subnets for each network', () => {
+      const subnets = new Set<string>();
+      Object.values(dockerCompose.networks).forEach(network => {
+        if (network.ipam?.config) {
+          network.ipam.config.forEach(config => {
+            expect(subnets.has(config.subnet)).toBe(false);
+            subnets.add(config.subnet);
+          });
+        }
+      });
+    });
+
+    test('should have network encryption enabled', () => {
+      Object.values(dockerCompose.networks).forEach(network => {
+        expect(network.driver_opts?.encrypted).toBe('true');
+      });
+    });
+
+    test('services should be on appropriate networks', () => {
+      // PostgreSQL and MongoDB should be on database network
+      expect(dockerCompose.services.postgres.networks).toContain('database_network');
+      expect(dockerCompose.services.mongodb.networks).toContain('database_network');
+      
+      // Redis should be on cache network
+      expect(dockerCompose.services.redis.networks).toContain('cache_network');
+      
+      // Tock and n8n should be on app network
+      expect(dockerCompose.services.tock.networks).toContain('app_network');
+      expect(dockerCompose.services.n8n.networks).toContain('app_network');
+      
+      // Services should not share unnecessary networks
+      expect(dockerCompose.services.postgres.networks).not.toContain('cache_network');
+      expect(dockerCompose.services.redis.networks).not.toContain('database_network');
+    });
+  });
+
+  describe('Volume Encryption', () => {
+    test('should have encrypted volumes configured', () => {
+      const criticalVolumes = [
+        'postgres_data',
+        'mongodb_data',
+        'redis_data',
+        'tock_data',
+        'n8n_data'
+      ];
+
+      criticalVolumes.forEach(volumeName => {
+        const volume = dockerCompose.volumes[volumeName];
+        expect(volume).toBeDefined();
+        expect(volume.driver_opts?.type).toBe('luks');
+        expect(volume.labels?.encrypted).toBe('true');
+      });
+    });
+
+    test('should have backup volumes configured', () => {
+      const backupVolumes = ['postgres_backup', 'mongodb_backup', 'redis_backup'];
+      
+      backupVolumes.forEach(volumeName => {
+        const volume = dockerCompose.volumes[volumeName];
+        expect(volume).toBeDefined();
+        expect(volume.labels?.type).toBe('backup');
+      });
+    });
+
+    test('volumes should have client ID in name', () => {
+      Object.keys(dockerCompose.volumes).forEach(volumeName => {
+        const volume = dockerCompose.volumes[volumeName];
+        expect(volume.labels?.client_id).toBe('${CLIENT_ID}');
+      });
+    });
+  });
+
+  describe('Health Checks', () => {
+    test('should have health checks for all services', () => {
+      Object.values(dockerCompose.services).forEach((service) => {
+        expect(service.healthcheck).toBeDefined();
+        expect(service.healthcheck?.test).toBeDefined();
+        expect(service.healthcheck?.interval).toBeDefined();
+        expect(service.healthcheck?.timeout).toBeDefined();
+        expect(service.healthcheck?.retries).toBeDefined();
+      });
+    });
+
+    test('health check intervals should be reasonable', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        const interval = parseInt(service.healthcheck?.interval ?? '0');
+        expect(interval).toBeGreaterThanOrEqual(10);
+        expect(interval).toBeLessThanOrEqual(60);
+      });
+    });
+
+    test('health check retries should be configured', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.healthcheck?.retries).toBeGreaterThanOrEqual(3);
+        expect(service.healthcheck?.retries).toBeLessThanOrEqual(10);
+      });
+    });
+  });
+
+  describe('Security Configuration', () => {
+    test('should use environment variables for sensitive data', () => {
+      const postgres = dockerCompose.services.postgres;
+      expect(postgres.environment?.POSTGRES_PASSWORD).toBe('${POSTGRES_PASSWORD}');
+      expect(postgres.environment?.POSTGRES_ENCRYPTION_KEY).toBe('${DB_ENCRYPTION_KEY}');
+      
+      const mongodb = dockerCompose.services.mongodb;
+      expect(mongodb.environment?.MONGO_INITDB_ROOT_PASSWORD).toBe('${MONGODB_PASSWORD}');
+      
+      const redis = dockerCompose.services.redis;
+      expect(redis.command).toContain('${REDIS_PASSWORD}');
+    });
+
+    test('should not contain hardcoded passwords or secrets', () => {
+      const composeString = JSON.stringify(dockerCompose);
+      const patterns = [
+        /password\s*[:=]\s*["'][^${]/i,
+        /secret\s*[:=]\s*["'][^${]/i,
+        /key\s*[:=]\s*["'][^${]/i,
+        /token\s*[:=]\s*["'][^${]/i
+      ];
+      
+      patterns.forEach(pattern => {
+        expect(composeString).not.toMatch(pattern);
+      });
+    });
+
+    test('should have security options configured', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.security_opt).toBeDefined();
+        expect(service.security_opt).toContain('no-new-privileges:true');
+      });
+    });
+
+    test('should have TLS/SSL configuration references', () => {
+      // MongoDB should have TLS configuration
+      expect(dockerCompose.services.mongodb.command).toContain('--setParameter');
+      
+      // Redis should reference config file with TLS settings
+      expect(dockerCompose.services.redis.volumes).toContain(
+        expect.stringContaining('redis.conf')
+      );
+    });
+  });
+
+  describe('Resource Limits', () => {
+    test('should have resource limits for HIPAA compliance', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.deploy).toBeDefined();
+        expect(service.deploy?.resources).toBeDefined();
+        expect(service.deploy?.resources?.limits).toBeDefined();
+        expect(service.deploy?.resources?.limits?.memory).toBeDefined();
+      });
+    });
+
+    test('should have appropriate memory limits', () => {
+      const memoryLimits: Record<string, string> = {
+        postgres: '${POSTGRES_MEMORY_LIMIT:-2G}',
+        mongodb: '${MONGODB_MEMORY_LIMIT:-2G}',
+        redis: '${REDIS_MEMORY_LIMIT:-1G}',
+        tock: '${TOCK_MEMORY_LIMIT:-3G}',
+        n8n: '${N8N_MEMORY_LIMIT:-2G}'
+      };
+
+      Object.entries(memoryLimits).forEach(([service, expectedLimit]) => {
+        expect(dockerCompose.services[service].deploy?.resources?.limits?.memory)
+          .toBe(expectedLimit);
+      });
+    });
+
+    test('should have CPU limits configured', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.deploy?.resources?.limits?.cpus).toBeDefined();
+      });
+    });
+
+    test('should have resource reservations', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.deploy?.resources?.reservations).toBeDefined();
+        expect(service.deploy?.resources?.reservations?.memory).toBeDefined();
+      });
+    });
+  });
+
+  describe('Service Dependencies', () => {
+    test('n8n should depend on postgres and redis', () => {
+      const n8n = dockerCompose.services.n8n;
+      expect(n8n.depends_on).toBeDefined();
+      
+      if (typeof n8n.depends_on === 'object' && !Array.isArray(n8n.depends_on)) {
+        expect(n8n.depends_on.postgres?.condition).toBe('service_healthy');
+        expect(n8n.depends_on.redis?.condition).toBe('service_healthy');
+      }
+    });
+
+    test('tock should depend on mongodb', () => {
+      const tock = dockerCompose.services.tock;
+      expect(tock.depends_on).toBeDefined();
+      
+      if (typeof tock.depends_on === 'object' && !Array.isArray(tock.depends_on)) {
+        expect(tock.depends_on.mongodb?.condition).toBe('service_healthy');
+      }
+    });
+  });
+
+  describe('Compliance Labels', () => {
+    test('all services should have compliance labels', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        expect(service.labels).toBeDefined();
+        expect(service.labels?.compliance).toBe('hipaa');
+        expect(service.labels?.client_id).toBe('${CLIENT_ID}');
+        expect(service.labels?.environment).toBe('${ENVIRONMENT:-production}');
+      });
+    });
+
+    test('volumes should have backup policy labels', () => {
+      const criticalVolumes = ['postgres_data', 'mongodb_data', 'redis_data'];
+      
+      criticalVolumes.forEach(volumeName => {
+        const volume = dockerCompose.volumes[volumeName];
+        expect(volume.labels?.backup_policy).toBeDefined();
+        expect(['hourly', 'daily', 'weekly']).toContain(volume.labels?.backup_policy);
+      });
+    });
+  });
+
+  describe('Environment Template', () => {
+    test('should have all required environment variables defined', () => {
+      const requiredVars = [
+        'CLIENT_ID',
+        'POSTGRES_PASSWORD',
+        'MONGODB_PASSWORD',
+        'REDIS_PASSWORD',
+        'DB_ENCRYPTION_KEY',
+        'JWT_SECRET',
+        'N8N_ENCRYPTION_KEY'
+      ];
+
+      requiredVars.forEach(varName => {
+        expect(Object.keys(envTemplate)).toContain(varName);
+      });
+    });
+
+    test('should have HIPAA compliance settings', () => {
+      expect(envTemplate.HIPAA_COMPLIANCE_ENABLED).toBeDefined();
+      expect(envTemplate.AUDIT_LOG_RETENTION_DAYS).toBeDefined();
+      expect(envTemplate.PII_ENCRYPTION_ENABLED).toBeDefined();
+      
+      // Audit log retention should be at least 7 years for HIPAA
+      const retentionDays = parseInt(envTemplate.AUDIT_LOG_RETENTION_DAYS ?? '0');
+      expect(retentionDays).toBeGreaterThanOrEqual(2555); // 7 years
+    });
+
+    test('should have region configuration for Canadian data residency', () => {
+      expect(envTemplate.REGION).toBeDefined();
+      const validRegions = ['ca-east-1', 'ca-central-1', 'ca-west-1'];
+      expect(validRegions).toContain(envTemplate.REGION);
+    });
+  });
+
+  describe('Logging Configuration', () => {
+    test('all services should have logging configured', () => {
+      Object.values(dockerCompose.services).forEach(service => {
+        // Services should either have logging configured or use default
+        if (service.labels) {
+          expect(service.labels.service_name).toBeDefined();
+        }
+      });
+    });
+
+    test('PostgreSQL should have audit logging enabled', () => {
+      const postgres = dockerCompose.services.postgres;
+      expect(postgres.environment?.POSTGRES_LOG_STATEMENT).toBeDefined();
+      expect(postgres.environment?.POSTGRES_LOG_CONNECTIONS).toBe('on');
+      expect(postgres.environment?.POSTGRES_LOG_DISCONNECTIONS).toBe('on');
+    });
+
+    test('MongoDB should have audit configuration', () => {
+      const mongodb = dockerCompose.services.mongodb;
+      expect(mongodb.command).toContain('auditAuthorizationSuccess=true');
+    });
+  });
+
+  describe('Multi-tenancy Configuration', () => {
+    test('Tock should have multi-tenant configuration', () => {
+      const tock = dockerCompose.services.tock;
+      expect(tock.environment?.TOCK_MULTI_TENANT).toBe('true');
+      expect(tock.environment?.TOCK_TENANT_ID).toBe('${CLIENT_ID}');
+      expect(tock.environment?.TOCK_NAMESPACE).toBe('${CLIENT_ID}');
+    });
+
+    test('n8n should have workspace isolation', () => {
+      const n8n = dockerCompose.services.n8n;
+      expect(n8n.environment?.N8N_PATH).toContain('${CLIENT_ID}');
+      expect(n8n.environment?.DB_POSTGRESDB_SCHEMA).toContain('${CLIENT_ID}');
+      expect(n8n.labels?.workspace_isolated).toBe('true');
+    });
+
+    test('all databases should use client-specific naming', () => {
+      const postgres = dockerCompose.services.postgres;
+      expect(postgres.environment?.POSTGRES_DB).toContain('${CLIENT_ID}');
+      
+      const mongodb = dockerCompose.services.mongodb;
+      expect(mongodb.environment?.MONGO_INITDB_DATABASE).toContain('${CLIENT_ID}');
+      
+      const n8n = dockerCompose.services.n8n;
+      expect(n8n.environment?.DB_POSTGRESDB_DATABASE).toContain('${CLIENT_ID}');
+    });
+  });
+
+  describe('Port Configuration', () => {
+    test('all services should use configurable ports', () => {
+      const expectedPorts: Record<string, string> = {
+        postgres: '${POSTGRES_PORT:-5432}:5432',
+        mongodb: '${MONGODB_PORT:-27017}:27017',
+        redis: '${REDIS_PORT:-6379}:6379',
+        n8n: '${N8N_PORT:-5678}:5678'
+      };
+
+      Object.entries(expectedPorts).forEach(([service, port]) => {
+        expect(dockerCompose.services[service].ports).toContain(port);
+      });
+    });
+
+    test('Tock should expose both main and admin ports', () => {
+      const tock = dockerCompose.services.tock;
+      expect(tock.ports).toContain('${TOCK_PORT:-8080}:8080');
+      expect(tock.ports).toContain('${TOCK_ADMIN_PORT:-8081}:8081');
+    });
+  });
+});
+
+describe('Docker Compose Validation', () => {
+  test('should be valid YAML', () => {
+    const templatePath = join(process.cwd(), 'infrastructure/docker/docker-compose.template.yml');
+    const content = readFileSync(templatePath, 'utf-8');
+    
+    expect(() => load(content)).not.toThrow();
+  });
+
+  test('should have correct Docker Compose version', () => {
+    const templatePath = join(process.cwd(), 'infrastructure/docker/docker-compose.template.yml');
+    const content = readFileSync(templatePath, 'utf-8');
+    const compose = load(content) as DockerCompose;
+    
+    expect(compose.version).toBe('3.9');
+  });
+});

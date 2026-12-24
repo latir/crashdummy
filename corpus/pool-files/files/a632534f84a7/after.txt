@@ -1,0 +1,1131 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { answerFromScreen, cleanText, Handles, messageText, reachable, resolveTarget, screenTail, SETTLE_MS, type Names } from "../../src/core/agent-talk.js";
+import { parseTalkRequest } from "../../src/core/control.js";
+import { LogFile } from "../../src/core/log.js";
+import { listenControl } from "../../electron/control.js";
+import net from "node:net";
+import { grokTurn, kimiTurn, lastReplyIn } from "../../src/core/replies.js";
+import type { LiveSession } from "../../src/core/types.js";
+import { taskTitle } from "../../src/core/service/messages.js";
+import { setup, tempDir } from "./fixtures/service-harness.js";
+
+const AT = Date.parse("2026-10-20T09:00:00Z");
+
+function session(over: Partial<LiveSession>): LiveSession {
+  return {
+    ptyId: "p",
+    runId: null,
+    kind: "run",
+    title: "Argy",
+    cwd: "/w",
+    pid: 1,
+    startedAt: new Date(AT).toISOString(),
+    origin: "code",
+    agentId: null,
+    chatId: null,
+    taskId: null,
+    workspaceId: "w1",
+    ...over,
+  };
+}
+
+const names: Names = {
+  agent: (id) => (id === "a1" ? "Notes" : null),
+  engine: (s) => (s.title.startsWith("Codex") ? { id: "codex", label: "Codex" } : { id: "claude", label: "Claude Code" }),
+};
+
+describe("who can be reached", () => {
+  it("names CLIs by agent or engine, numbering the second of a name by when it started", () => {
+    const list = reachable(
+      [
+        session({ ptyId: "b", title: "Claude", startedAt: new Date(AT + 2000).toISOString() }),
+        session({ ptyId: "a", title: "Claude" }),
+        session({ ptyId: "c", title: "Codex" }),
+        session({ ptyId: "d", title: "Claude", agentId: "a1" }),
+        session({ ptyId: "e", kind: "shell", title: "bash" }),
+      ],
+      names,
+    );
+    expect(list.map((item) => [item.ptyId, item.handle, item.label])).toEqual([
+      ["a", "claude", "Claude Code"],
+      ["c", "codex", "Codex"],
+      ["d", "notes", "Notes (Claude Code)"],
+      ["b", "claude-2", "Claude Code"],
+    ]);
+  });
+
+  it("keeps a CLI's handle while it lives and never gives it to another CLI", () => {
+    const handles = new Handles();
+    const first = reachable([session({ ptyId: "a", title: "Claude" }), session({ ptyId: "b", title: "Claude", startedAt: new Date(AT + 1000).toISOString() })], names, handles);
+    expect(first.map((item) => item.handle)).toEqual(["claude", "claude-2"]);
+    // "a" ends and "c" starts: "b" stays claude-2, and "c" doesn't take over a's address.
+    const later = reachable([session({ ptyId: "b", title: "Claude", startedAt: new Date(AT + 1000).toISOString() }), session({ ptyId: "c", title: "Claude", startedAt: new Date(AT + 2000).toISOString() })], names, handles);
+    expect(later.map((item) => [item.ptyId, item.handle])).toEqual([
+      ["b", "claude-2"],
+      ["c", "claude-3"],
+    ]);
+    // "claude" alone still finds the one Claude Code a sender means when there's only one.
+    expect(resolveTarget("claude", "b", later)).toMatchObject({ ok: true, to: { ptyId: "c" } });
+  });
+
+  it("finds a target by handle, engine or name, preferring the sender's workspace", () => {
+    const list = reachable(
+      [session({ ptyId: "a", title: "Claude" }), session({ ptyId: "b", title: "Claude", workspaceId: "w2" }), session({ ptyId: "c", title: "Codex" })],
+      names,
+    );
+    expect(resolveTarget("codex", "a", list)).toMatchObject({ ok: true, to: { ptyId: "c" } });
+    expect(resolveTarget("Claude-2", "c", list)).toMatchObject({ ok: true, to: { ptyId: "b" } });
+    expect(resolveTarget("claude", "a", list)).toEqual({ ok: false, reason: "self", options: [] });
+    // From codex in w1, "claude" could be either, but only one is in w1.
+    expect(resolveTarget("claude-code", "c", list)).toMatchObject({ ok: true, to: { ptyId: "a" } });
+    expect(resolveTarget("claude-code", null, list)).toMatchObject({ ok: false, reason: "ambiguous", options: ["claude", "claude-2"] });
+    expect(resolveTarget("grok", "a", list)).toMatchObject({ ok: false, reason: "none" });
+  });
+
+  it("labels a message with its sender and how to answer, and keeps keys out of it", () => {
+    expect(messageText({ fromLabel: "Codex", fromHandle: "codex", text: "Look at a.ts", answer: "tell" })).toBe(
+      '[Message from Codex, sent through VibeForge]\nLook at a.ts\n\n(To answer, run: vibeforge tell codex "your answer")',
+    );
+    expect(messageText({ fromLabel: "Codex", fromHandle: "codex", text: "x", answer: "wait" })).toContain("is waiting for your answer");
+    expect(messageText({ fromLabel: "Codex", fromHandle: null, text: "x", answer: "none" })).toBe("From Codex:\nx");
+    expect(cleanText("a\x1b[201~\x1b[31mred\x03\r\nnext")).toBe("a[31mred\nnext");
+    expect(screenTail("one\n\n\n\ntwo   \n\n")).toBe("one\n\ntwo");
+    const sent = messageText({ fromLabel: "Alpha", fromHandle: "alpha", text: "What is it?", answer: "wait" });
+    // The footer wraps at 40 columns on this screen.
+    const screen = `$ beta\nold stuff\n[Message from Alpha, sent through VibeForge]\nWhat is it?\n\n(Alpha is waiting for your answer: just\nreply here when you're done, it goes back\nto them.)\nthinking\nIt is 42.\n> `;
+    expect(answerFromScreen(screen, sent)).toBe("thinking\nIt is 42.\n>");
+    expect(answerFromScreen("just the answer\n", sent)).toBe("just the answer");
+  });
+
+  it("reads requests from vibeforge tell, who and task, and nothing else", () => {
+    expect(parseTalkRequest('{"op":"tell","pty":"p1","to":"codex","text":"hi","wait":true,"timeoutMs":60000}')).toEqual({ op: "tell", pty: "p1", to: "codex", text: "hi", wait: true, timeoutMs: 60000 });
+    expect(parseTalkRequest('{"op":"who"}')).toEqual({ op: "who", pty: null });
+    expect(parseTalkRequest('{"op":"task","agent":"notes","text":"do it","start":false}')).toMatchObject({ op: "task", start: false, wait: false });
+    expect(parseTalkRequest('{"op":"tell","to":"codex"}')).toBeNull();
+    expect(parseTalkRequest('{"op":"apply","pty":"p1","task":"t-1"}')).toEqual({ op: "apply", pty: "p1", task: "t-1" });
+    expect(parseTalkRequest('{"op":"apply"}')).toBeNull();
+    expect(parseTalkRequest('{"op":"rm"}')).toBeNull();
+    expect(parseTalkRequest("voice start")).toBeNull();
+  });
+});
+
+describe("the control socket", () => {
+  it("tells the service when a CLI hangs up before its answer", async () => {
+    const dir = tempDir();
+    const socketPath = path.join(dir, "c.sock");
+    let hungUp: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => (hungUp = resolve));
+    const stop = listenControl(socketPath, new LogFile(path.join(dir, "log.txt")), () => undefined, (_request, gone) => {
+      gone.addEventListener("abort", () => hungUp());
+      return new Promise(() => undefined);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const client = net.connect(socketPath);
+    await new Promise((resolve) => client.on("connect", resolve));
+    client.write(`${JSON.stringify({ op: "tell", pty: "p", to: "x", text: "hi", wait: true })}\n`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    client.destroy();
+    await done;
+    stop();
+  });
+});
+
+describe("answers from Grok Build and Kimi Code logs", () => {
+  it("reads a Grok turn from its history and events", () => {
+    const history = [
+      { type: "system", content: "sys" },
+      { type: "user", content: [{ type: "text", text: "Old question" }] },
+      { type: "assistant", content: "Old answer", tool_calls: [] },
+      { type: "user", content: [{ type: "text", text: "[Message from Codex, sent through VibeForge]\nReview this" }] },
+      { type: "assistant", content: "Looking.", tool_calls: [{}] },
+      { type: "user", content: [{ type: "text", text: "tool output" }], synthetic_reason: "tool" },
+      { type: "assistant", content: "Two bugs: a and b.", tool_calls: [] },
+    ]
+      .map((row) => JSON.stringify(row))
+      .join("\n");
+    const events = (ended: boolean) =>
+      [
+        { ts: new Date(AT - 60_000).toISOString(), type: "turn_started" },
+        { ts: new Date(AT - 50_000).toISOString(), type: "turn_ended" },
+        { ts: new Date(AT + 1000).toISOString(), type: "turn_started" },
+        ...(ended ? [{ ts: new Date(AT + 9000).toISOString(), type: "turn_ended" }] : []),
+      ]
+        .map((row) => JSON.stringify(row))
+        .join("\n");
+    expect(grokTurn(history, events(false), AT, "[Message from Codex")).toEqual({ prompted: true, matched: true, reply: null });
+    expect(grokTurn(history, events(true), AT, "[Message from Codex")).toEqual({ prompted: true, matched: true, reply: "Two bugs: a and b." });
+    expect(lastReplyIn("grok", history, events(true))).toBe("Two bugs: a and b.");
+  });
+
+  it("reads a Kimi turn from wire.jsonl", () => {
+    const rows = [
+      { type: "turn.prompt", turnId: 0, input: [{ type: "text", text: "First" }], time: AT - 10_000 },
+      { type: "agent.message.appended", message: { message: { role: "assistant", content: [{ type: "text", text: "First answer" }] } } },
+      { type: "turn.ended", turnId: 0, time: AT - 9000 },
+      { type: "turn.prompt", turnId: 1, input: [{ type: "text", text: "Second" }], time: AT + 1000 },
+      { type: "agent.message.appended", message: { message: { role: "assistant", content: [{ type: "think", think: "hm" }, { type: "text", text: "Let me look." }] } } },
+      { type: "agent.message.appended", message: { message: { role: "tool", content: [{ type: "text", text: "output" }] } } },
+      { type: "agent.message.appended", message: { message: { role: "assistant", content: [{ type: "text", text: "Done: it works." }] } } },
+    ];
+    const log = rows.map((row) => JSON.stringify(row)).join("\n");
+    expect(kimiTurn(log, AT, "Second")).toEqual({ prompted: true, matched: true, reply: null });
+    expect(lastReplyIn("kimi", log)).toBe("First answer");
+    const ended = `${log}\n${JSON.stringify({ type: "turn.ended", turnId: 1, time: AT + 5000 })}`;
+    expect(kimiTurn(ended, AT, "Second").reply).toBe("Done: it works.");
+    expect(lastReplyIn("kimi", ended)).toBe("Done: it works.");
+  });
+});
+
+/** A clock the test moves by hand, and two CLIs open in one workspace. */
+async function twoClis() {
+  let at = AT;
+  const ctx = setup({ now: () => new Date(at) });
+  const pass = (ms: number) => (at += ms);
+  const workspace = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+  const a = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+  const b = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+  pass(5000);
+  return { ctx, pass, workspace, a, b };
+}
+
+describe("CLIs talking through VibeForge", () => {
+  it("delivers a labelled message once the other CLI is free, and says when it is queued", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    expect(ctx.svc.whoIsHere(a.ptyId)).toMatchObject({ you: "argy", clis: [{ handle: "argy", you: true }, { handle: "pasty", you: false }] });
+
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Hello" })).toEqual({ ok: true, to: "pasty", delivered: "sent", note: undefined });
+    expect(ctx.sent).toEqual([{ ptyId: b.ptyId, text: '[Message from Argy, sent through VibeForge]\nHello\n\n(To answer, run: vibeforge tell argy "your answer")' }]);
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === b.ptyId)?.talk).toMatchObject({ with: ["Argy"], messages: 1, max: 8, held: false });
+
+    // Busy: told at once that it's queued, delivered once it has been quiet a moment.
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Second" })).toMatchObject({ ok: true, delivered: "queued" });
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent).toHaveLength(1);
+    pass(4000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent[1].text).toContain("Second");
+
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "argy", text: "me" })).toEqual({ ok: false, error: "That's you." });
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "grok", text: "hi" })).toMatchObject({ ok: false, error: expect.stringMatching(/No CLI called "grok".*Running now: pasty/) });
+    ctx.svc.close();
+  });
+
+  it("waits for the answer and reads it from the screen when the CLI keeps no log VibeForge reads", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.host.screen = async () => "pasty> [Message from Argy]\n\nThe answer is 42.\n\npasty> ";
+    const asked = ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "What is it?", wait: true });
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent[0].text).toContain("Argy is waiting for your answer");
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    pass(2000);
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    await ctx.svc.pumpMessages();
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    expect(await asked).toMatchObject({ ok: true, delivered: "sent", fromScreen: true, reply: expect.stringContaining("The answer is 42.") });
+    ctx.svc.close();
+  });
+
+  it("uses the CLI's own log when it has one, and forwards a late answer as a message", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    let answer: (reply: string) => void = () => undefined;
+    const watched: Array<{ kind: string; words: string }> = [];
+    ctx.host.watchReply = (opts) =>
+      new Promise((resolve) => {
+        watched.push({ kind: opts.kind, words: opts.words });
+        answer = resolve;
+      });
+    // Make the target a Codex CLI, whose log VibeForge reads.
+    const rows = JSON.parse(fs.readFileSync(path.join(ctx.configRoot, "engines.json"), "utf8"));
+    rows.engines.push({ id: "codex", label: "Codex", bin: "argy", args: [] });
+    fs.writeFileSync(path.join(ctx.configRoot, "engines.json"), JSON.stringify(rows));
+    const workspace = ctx.svc.listWorkspaces().workspaces[0];
+    const codex = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "codex" });
+    pass(5000);
+    const asked = ctx.svc.tell({ fromPty: a.ptyId, to: "codex", text: "Review it", wait: true, timeoutMs: 10_000 });
+    await ctx.svc.pumpMessages();
+    expect(watched).toEqual([{ kind: "codex", words: "Review it" }]);
+    pass(11_000);
+    await ctx.svc.pumpMessages();
+    expect(await asked).toMatchObject({ ok: true, timedOut: true, reply: null });
+    // The answer comes later: it goes to Argy as a message.
+    answer("Looks fine.");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    pass(4000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.at(-1)).toEqual({ ptyId: a.ptyId, text: expect.stringContaining("[Message from Codex, sent through VibeForge]\nLooks fine.") });
+    expect(b.ptyId).not.toBe(codex.ptyId);
+    ctx.svc.close();
+  });
+
+  it("sends the answer as a message when the asking CLI stops waiting early", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.host.screen = async () => "pasty> [Message from Argy]\n\nIt is 42.\n\npasty> ";
+    const gone = new AbortController();
+    void ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "What is it?", wait: true, gone: gone.signal });
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent).toHaveLength(1);
+    // Its own tool gave up after two minutes and hung up.
+    pass(120_000);
+    gone.abort();
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    pass(2000);
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    pass(4000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.at(-1)).toEqual({ ptyId: a.ptyId, text: expect.stringMatching(/^\[Message from Pasty, sent through VibeForge\][\s\S]*It is 42\./) });
+    ctx.svc.close();
+  });
+
+  it("leaves the message past the limit as a draft, starts again when a person types, and stops on Stop", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true, maxMessages: 2, reviewRounds: 1 } });
+    for (const text of ["one", "two"]) {
+      await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text });
+      pass(4000);
+    }
+    const third = await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "three" });
+    expect(third).toMatchObject({ ok: true, delivered: "draft", note: expect.stringContaining("2 messages") });
+    expect(ctx.sent.at(-1)).toMatchObject({ ptyId: a.ptyId, enter: false });
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === a.ptyId)?.talk).toMatchObject({ held: true });
+
+    // Clicking the pane (a focus report) or moving the mouse over it isn't.
+    ctx.svc.onHumanInput(a.ptyId, "\x1b[I");
+    ctx.svc.onHumanInput(a.ptyId, "\x1b[<35;10;4M\x1b[O");
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === a.ptyId)?.talk).toMatchObject({ held: true });
+    // Pressing Enter on it is a person stepping in.
+    ctx.svc.onHumanInput(a.ptyId, "\r");
+    pass(4000);
+    expect(await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "four" })).toMatchObject({ delivered: "sent" });
+
+    ctx.svc.stopTalk(a.ptyId);
+    expect(ctx.svc.liveForView().map((item) => item.talk ?? null)).toEqual([null, null]);
+    expect(await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "five" })).toMatchObject({ ok: false, error: expect.stringContaining("stopped") });
+    ctx.svc.onHumanInput(a.ptyId, "x");
+    pass(4000);
+    // Typing without Enter holds messages back for a while, so they don't land in a half-written prompt.
+    expect(await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "six" })).toMatchObject({ delivered: "queued" });
+    pass(15_000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.at(-1)?.text).toContain("six");
+
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: false, maxMessages: 2, reviewRounds: 1 } });
+    expect(await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "seven" })).toMatchObject({ ok: false, error: expect.stringContaining("turned off") });
+    ctx.svc.close();
+  });
+
+  it("holds messages queued while the CLI was busy to the limit as they go in, not as they were queued", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true, maxMessages: 2, reviewRounds: 1 } });
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    for (const text of ["one", "two", "three"]) expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text })).toMatchObject({ delivered: "queued" });
+    const waiting = ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "four", wait: true });
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    for (let step = 0; step < 4; step += 1) {
+      pass(4000);
+      await ctx.svc.pumpMessages();
+    }
+    expect(ctx.sent.map((item) => [item.text.split("\n")[1], item.enter ?? true])).toEqual([
+      ["one", true],
+      ["two", true],
+      ["three", false],
+      ["four", false],
+    ]);
+    // The one waiting for an answer is told it's a draft now; nothing is watched for.
+    expect(await waiting).toMatchObject({ ok: true, delivered: "draft", note: expect.stringContaining("2 messages") });
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === b.ptyId)?.talk).toMatchObject({ messages: 2, held: true, queued: 0 });
+    ctx.svc.close();
+  });
+
+  it("delivers tells and agent messages as drafts without Enter when the target pane shows an approval prompt", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.host.screen = async () => "Do you want to proceed?\n❯ 1. Yes\n  2. No";
+
+    const first = await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Check foo.ts" });
+    await ctx.svc.pumpMessages();
+    expect(first).toMatchObject({ ok: true, delivered: "draft", note: expect.stringMatching(/approval prompt/i) });
+    expect(ctx.sent.at(-1)).toMatchObject({ ptyId: b.ptyId, enter: false });
+
+    pass(4000);
+    const waited = await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Wait check", wait: true });
+    await ctx.svc.pumpMessages();
+    expect(waited).toMatchObject({ ok: true, delivered: "draft", note: expect.stringMatching(/approval prompt/i) });
+    expect(ctx.sent.at(-1)).toMatchObject({ ptyId: b.ptyId, enter: false });
+
+    // Once the prompt clears to a normal shell/CLI prompt, delivery presses Enter again.
+    pass(4000);
+    ctx.host.screen = async () => "pasty> ";
+    const normal = await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Continue" });
+    expect(normal).toMatchObject({ ok: true, delivered: "sent" });
+    expect(ctx.sent.at(-1)?.enter).toBeUndefined();
+    ctx.svc.close();
+  });
+
+  it("doesn't paste a queued message into another CLI started in the same terminal", async () => {
+    const { ctx, pass, workspace, a } = await twoClis();
+    const shell = await ctx.svc.startShell({ workspaceId: workspace.id });
+    ctx.svc.onPtyProgram(shell.ptyId, ["pasty"], ctx.place);
+    pass(6000);
+    ctx.svc.onPtyActivity(shell.ptyId, true);
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty-2", text: "for this one" })).toMatchObject({ delivered: "queued" });
+    // It quits, and the person starts Argy there.
+    ctx.svc.onPtyProgram(shell.ptyId, ["bash"], ctx.place);
+    ctx.svc.onPtyProgram(shell.ptyId, ["argy"], ctx.place);
+    pass(6000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.filter((item) => item.ptyId === shell.ptyId)).toEqual([]);
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === shell.ptyId)?.talk ?? null).toBeNull();
+    ctx.svc.close();
+  });
+
+  it("doesn't take a terminal's answers to a CLI's questions for a person typing", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true, maxMessages: 1, reviewRounds: 1 } });
+    await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "one" });
+    pass(4000);
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === b.ptyId)?.talk).toMatchObject({ held: true });
+    // Cursor position, device attributes, a colour, the terminal's name, a mode, an arrow key.
+    for (const reply of ["\x1b[12;40R", "\x1b[?62;22c\x1b[>0;276;0c", "\x1b]11;rgb:1e1e/1e1e/2e2e\x1b\\", "\x1bP>|xterm.js(6.0.0)\x1b\\", "\x1b[?2004;1$y", "\x1b[A", "\x1b"]) {
+      ctx.svc.onHumanInput(b.ptyId, reply);
+    }
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === b.ptyId)?.talk).toMatchObject({ held: true });
+    // Nor do they hold messages back as if a person were halfway through typing.
+    expect(await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: "two" })).toMatchObject({ delivered: "draft" });
+
+    // Nor do they lift a Stop.
+    ctx.svc.stopTalk(b.ptyId);
+    ctx.svc.onHumanInput(b.ptyId, "\x1b[12;40R");
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "three" })).toMatchObject({ ok: false, error: expect.stringContaining("stopped") });
+    // A pasted line is a person.
+    ctx.svc.onHumanInput(b.ptyId, "\x1b[200~go on\x1b[201~\r");
+    pass(4000);
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "four" })).toMatchObject({ delivered: "sent" });
+    ctx.svc.close();
+  });
+
+  it("keeps saved messages for days, and one a waiting message points at for as long as it waits", async () => {
+    const { ctx, pass, a, b } = await twoClis();
+    const long = (word: string) => `${word} `.repeat(3000);
+    const dir = path.join(ctx.dataRoot, "messages");
+    // Fifty long messages in a row: more than the old cap of forty, all kept.
+    for (let n = 0; n < 50; n += 1) {
+      await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: long(`m${n}`) });
+      pass(4000);
+    }
+    expect(fs.readdirSync(dir)).toHaveLength(50);
+    // One waits in line for a busy CLI for days; the others go once they're old.
+    ctx.svc.onHumanInput(a.ptyId, "\r");
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: long("held") });
+    pass(4 * 24 * 60 * 60 * 1000);
+    await ctx.svc.tell({ fromPty: b.ptyId, to: "argy", text: long("new") });
+    const left = fs.readdirSync(dir).map((name) => fs.readFileSync(path.join(dir, name), "utf8").split(" ")[0]);
+    expect(left.sort()).toEqual(["held", "new"]);
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    pass(4000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.at(-1)).toMatchObject({ ptyId: b.ptyId, text: expect.stringContaining(path.join(ctx.dataRoot, "messages")) });
+    ctx.svc.close();
+  });
+
+  it("reads who is there once for the window's whole list, not once for each CLI in it", async () => {
+    const { ctx, pass, workspace, a, b } = await twoClis();
+    for (let n = 0; n < 6; n += 1) await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: n % 2 ? "argy" : "pasty" });
+    for (const name of ["Notes", "Docs"]) {
+      const agent = ctx.svc.saveAgent({ name, brief: "b", engine: "argy", places: [ctx.place] });
+      await ctx.svc.launchAgent(workspace.id, agent.id, null);
+    }
+    pass(6000);
+    await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Hello" });
+    const reads = (["readEngineRows", "readSettings", "getAgent", "getRun"] as const).map((name) => [name, vi.spyOn(ctx.svc.store, name)] as const);
+    const live = ctx.svc.liveForView();
+    expect(live).toHaveLength(10);
+    expect(live.find((item) => item.ptyId === b.ptyId)?.talk).toMatchObject({ with: ["Argy"], messages: 1 });
+    expect(Object.fromEntries(reads.map(([name, spy]) => [name, spy.mock.calls.length]))).toEqual({ readEngineRows: 1, readSettings: 1, getAgent: 2, getRun: 10 });
+    // Nothing going on between CLIs: nothing to read at all.
+    ctx.svc.stopTalk(a.ptyId);
+    for (const [, spy] of reads) spy.mockClear();
+    expect(ctx.svc.liveForView().every((item) => item.talk === null)).toBe(true);
+    expect(reads.every(([, spy]) => spy.mock.calls.length === 0)).toBe(true);
+
+    // Nor is every agent read again each time a CLI goes busy or quiet, only once one has changed.
+    const agents = vi.spyOn(ctx.svc.store, "listAgents");
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    for (const working of [true, false, true, false]) {
+      ctx.svc.onPtyActivity(b.ptyId, working);
+      await settle();
+    }
+    expect(agents).not.toHaveBeenCalled();
+    ctx.svc.saveAgent({ name: "Tests", brief: "b", engine: "argy", places: [ctx.place] });
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    await settle();
+    expect(agents).toHaveBeenCalledTimes(1);
+    ctx.svc.close();
+  });
+
+  it("doesn't paste into a CLI that has only just started and hasn't settled yet", async () => {
+    let at = AT;
+    const ctx = setup({ now: () => new Date(at) });
+    const workspace = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+    const a = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+    at += 10_000;
+    const b = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    at += 2000;
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "Hi" })).toMatchObject({ delivered: "queued" });
+    expect(ctx.sent).toEqual([]);
+    // It drew its screen and went quiet: now it's ready.
+    ctx.svc.onPtyActivity(b.ptyId, true);
+    ctx.svc.onPtyActivity(b.ptyId, false);
+    at += 2000;
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.map((item) => item.ptyId)).toEqual([b.ptyId]);
+    ctx.svc.close();
+  });
+
+  it("keeps the rest of the queue when a person presses Stop while a message is going in", async () => {
+    const { ctx, pass, workspace, a, b } = await twoClis();
+    const c = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+    pass(6000);
+    for (const busy of [a, b, c]) ctx.svc.onPtyActivity(busy.ptyId, true);
+    await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "for b" });
+    await ctx.svc.tell({ fromPty: a.ptyId, to: "argy-2", text: "for c" });
+    await ctx.svc.tell({ fromPty: c.ptyId, to: "argy", text: "for a" });
+    for (const busy of [a, b, c]) ctx.svc.onPtyActivity(busy.ptyId, false);
+    pass(4000);
+    // While the message to b goes in, a person stops c.
+    const send = ctx.host.send;
+    ctx.host.send = async (ptyId, text, enter) => {
+      if (ptyId === b.ptyId) ctx.svc.stopTalk(c.ptyId);
+      return send(ptyId, text, enter);
+    };
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.map((item) => item.ptyId)).toEqual([b.ptyId]);
+    ctx.svc.close();
+  });
+
+  it("counts a message typed into a chat as a person stepping in", async () => {
+    let at = AT;
+    const ctx = setup({ now: () => new Date(at) });
+    const workspace = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true, maxMessages: 1, reviewRounds: 1 } });
+    const other = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    const chat = ctx.svc.createChat({ engine: "argy" });
+    const first = await ctx.svc.sendChat(chat.id, "hello");
+    at += 6000;
+    expect(await ctx.svc.tell({ fromPty: other.ptyId, to: "argy", text: "one" })).toMatchObject({ delivered: "sent" });
+    at += 4000;
+    expect(await ctx.svc.tell({ fromPty: other.ptyId, to: "argy", text: "two" })).toMatchObject({ delivered: "draft" });
+    // The person writes in the chat: the count starts again.
+    expect(await ctx.svc.sendChat(chat.id, "go on")).toMatchObject({ started: false, ptyId: first.ptyId });
+    at += 16_000;
+    expect(await ctx.svc.tell({ fromPty: other.ptyId, to: "argy", text: "three" })).toMatchObject({ delivered: "sent" });
+    ctx.svc.close();
+  });
+
+  it("leaves the first message between CLIs in two workspaces for a person to send (decision D1)", async () => {
+    let at = AT;
+    const ctx = setup({ now: () => new Date(at) });
+    const shop = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+    const otherFolder = tempDir();
+    const docs = ctx.svc.addWorkspace(otherFolder).workspaces.find((item) => item.path === otherFolder)!;
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true } });
+    const a = await ctx.svc.startEngine({ workspaceId: shop.id, engineId: "argy" });
+    const b = await ctx.svc.startEngine({ workspaceId: docs.id, engineId: "pasty" });
+    at += 6000;
+    // The first one goes into pasty's prompt without Enter, and says why.
+    const first = await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "one" });
+    expect(first).toMatchObject({ delivered: "draft" });
+    expect(first.ok && first.note).toContain("another workspace");
+    expect(ctx.sent.at(-1)).toMatchObject({ ptyId: b.ptyId, enter: false });
+    // A person sends it in pasty's terminal: from then on the two talk freely.
+    ctx.svc.onHumanInput(b.ptyId, "\r");
+    at += 16_000;
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "two" })).toMatchObject({ delivered: "sent" });
+    // Sent with Enter (the stand-in records a draft as enter: false, and a normal send without it).
+    expect(ctx.sent.at(-1)?.ptyId).toBe(b.ptyId);
+    expect(ctx.sent.at(-1)?.text).toContain("two");
+    expect(ctx.sent.at(-1)?.enter).not.toBe(false);
+    ctx.svc.close();
+  });
+
+  it("lets CLIs in two workspaces talk at once under Go ahead", async () => {
+    let at = AT;
+    const ctx = setup({ now: () => new Date(at) });
+    const shop = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+    const otherFolder = tempDir();
+    const docs = ctx.svc.addWorkspace(otherFolder).workspaces.find((item) => item.path === otherFolder)!;
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: true, handOff: "go" } });
+    const a = await ctx.svc.startEngine({ workspaceId: shop.id, engineId: "argy" });
+    await ctx.svc.startEngine({ workspaceId: docs.id, engineId: "pasty" });
+    at += 6000;
+    expect(await ctx.svc.tell({ fromPty: a.ptyId, to: "pasty", text: "one" })).toMatchObject({ delivered: "sent" });
+    ctx.svc.close();
+  });
+
+  it("sends a selection to another pane as a draft for a person to send", async () => {
+    const { ctx, a, b } = await twoClis();
+    expect(await ctx.svc.sendDraft({ fromPty: a.ptyId, toPty: b.ptyId, what: "selection", selection: "  the bit I picked\x1b[0m " })).toEqual({ sent: true });
+    expect(ctx.sent).toEqual([{ ptyId: b.ptyId, text: "From Argy:\nthe bit I picked[0m", enter: false }]);
+    expect(await ctx.svc.sendDraft({ fromPty: a.ptyId, toPty: b.ptyId, what: "selection", selection: " " })).toEqual({ sent: false });
+    ctx.svc.close();
+  });
+});
+
+/** Settings → Agents together → Go ahead: handed-out tasks start at once, within the limits. */
+function goAhead(ctx: ReturnType<typeof setup>, over: Partial<ReturnType<typeof ctx.svc.getSettings>["agentTalk"]> = {}) {
+  ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, handOff: "go", ...over } });
+}
+
+function gitRepo(): string {
+  const repo = tempDir();
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", ...args], { cwd: repo, stdio: "pipe" });
+  git("init", "-q");
+  fs.writeFileSync(path.join(repo, "a.txt"), "one\n");
+  git("add", "a.txt");
+  git("commit", "-qm", "init");
+  return repo;
+}
+
+describe("a review loop and handing out tasks", () => {
+  it("has the reviewer read the author's changes when its turn ends, and brings the review back", async () => {
+    let at = AT;
+    const repo = gitRepo();
+    const ctx = setup({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    const author = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+    const reviewer = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    ctx.host.screen = async (ptyId) => (ptyId === reviewer.ptyId ? "Findings: a.txt lost its newline." : "");
+    pass(5000);
+
+    // The author is mid-turn: the review waits for it.
+    ctx.svc.onPtyActivity(author.ptyId, true);
+    await ctx.svc.startReview(author.ptyId, reviewer.ptyId);
+    fs.writeFileSync(path.join(repo, "a.txt"), "one\ntwo");
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent).toHaveLength(0);
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === author.ptyId)?.talk?.review).toMatchObject({ role: "author", phase: "author", other: "Pasty" });
+    ctx.svc.onPtyActivity(author.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent).toHaveLength(1);
+    expect(ctx.sent[0].ptyId).toBe(reviewer.ptyId);
+    const patchPath = /changes are in (\S+?\.patch)/.exec(ctx.sent[0].text)?.[1] ?? "";
+    expect(fs.readFileSync(patchPath, "utf8")).toContain("+two");
+    expect(ctx.sent[0].text).toContain("Don't change any files");
+
+    // The reviewer works, goes quiet: its findings go to the author, and one round is the end.
+    ctx.svc.onPtyActivity(reviewer.ptyId, true);
+    pass(1000);
+    ctx.svc.onPtyActivity(reviewer.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    pass(4000);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent[1]).toEqual({ ptyId: author.ptyId, text: expect.stringContaining("[Review of your changes from Pasty, sent through VibeForge]\nFindings: a.txt lost its newline.") });
+    ctx.svc.onPtyActivity(author.ptyId, true);
+    pass(1000);
+    ctx.svc.onPtyActivity(author.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === author.ptyId)?.talk ?? null).toBeNull();
+    expect(ctx.sent).toHaveLength(2);
+    ctx.svc.close();
+  });
+
+  it("waits for the author's next turn when asked before it has changed anything", async () => {
+    let at = AT;
+    const repo = gitRepo();
+    const ctx = setup({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    const author = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+    const reviewer = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    pass(10_000);
+    await ctx.svc.startReview(author.ptyId, reviewer.ptyId);
+    await ctx.svc.pumpMessages();
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === author.ptyId)?.talk?.review).toMatchObject({ phase: "author" });
+    // Its turn: it edits, goes quiet, and the review goes out.
+    pass(1000);
+    ctx.svc.onPtyActivity(author.ptyId, true);
+    fs.writeFileSync(path.join(repo, "a.txt"), "changed\n");
+    pass(1000);
+    ctx.svc.onPtyActivity(author.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.map((item) => item.ptyId)).toEqual([reviewer.ptyId]);
+    ctx.svc.close();
+
+    // A turn that ends with nothing changed ends it.
+    const other = setup({ now: () => new Date(at) });
+    const space = other.svc.addWorkspace(gitRepo()).workspaces[0];
+    const quiet = await other.svc.startEngine({ workspaceId: space.id, engineId: "argy" });
+    const second = await other.svc.startEngine({ workspaceId: space.id, engineId: "pasty" });
+    pass(10_000);
+    await other.svc.startReview(quiet.ptyId, second.ptyId);
+    await other.svc.pumpMessages();
+    pass(1000);
+    other.svc.onPtyActivity(quiet.ptyId, true);
+    pass(1000);
+    other.svc.onPtyActivity(quiet.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await other.svc.pumpMessages();
+    expect(other.svc.liveForView().find((item) => item.ptyId === quiet.ptyId)?.talk ?? null).toBeNull();
+    expect(other.sent).toEqual([]);
+    other.svc.close();
+  });
+
+  it("reviews only what the author changed, not files that were already changed when it started", async () => {
+    let at = AT;
+    const repo = gitRepo();
+    // Someone's work in progress, there before the author starts.
+    fs.mkdirSync(path.join(repo, "promo"));
+    fs.writeFileSync(path.join(repo, "promo", "POST.md"), "draft\n");
+    fs.writeFileSync(path.join(repo, "a.txt"), "one\nmine\n");
+    const ctx = setup({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    const author = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "argy" });
+    const reviewer = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    pass(10_000);
+    // Nothing of its own yet: the review says so and waits for its next turn.
+    expect(await ctx.svc.startReview(author.ptyId, reviewer.ptyId)).toEqual({ changes: false });
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent).toEqual([]);
+    expect(await ctx.svc.sendDraft({ fromPty: author.ptyId, toPty: reviewer.ptyId, what: "changes" })).toEqual({ sent: false });
+    // It writes one new file and goes quiet: only that is sent.
+    ctx.svc.onPtyActivity(author.ptyId, true);
+    fs.writeFileSync(path.join(repo, "b.txt"), "new\n");
+    pass(1000);
+    ctx.svc.onPtyActivity(author.ptyId, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    expect(ctx.sent.map((item) => item.ptyId)).toEqual([reviewer.ptyId]);
+    expect(ctx.sent[0].text).toContain("(b.txt)");
+    const patch = fs.readFileSync(/changes are in (\S+?\.patch)/.exec(ctx.sent[0].text)?.[1] ?? "", "utf8");
+    expect(patch).toContain("+new");
+    expect(patch).not.toContain("POST.md");
+    expect(patch).not.toContain("mine");
+    ctx.svc.close();
+  });
+
+  it("hands a task to an agent in its own copy, never the sender's folder, and only one level deep", async () => {
+    const repo = gitRepo();
+    const ctx = setup();
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "Helper", brief: "Help.", engine: "argy", places: [repo] });
+    goAhead(ctx);
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+
+    const result = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Write the tests for a.txt\nKeep them small." });
+    expect(result).toMatchObject({ ok: true, title: "Write the tests for a.txt", started: true });
+    const task = ctx.svc.listTasks()[0];
+    expect(task).toMatchObject({ askedBy: "Pasty", isolated: true, status: "running", workspaceId: workspace.id });
+    expect(task.body).toContain("Asked by Pasty.");
+    const run = ctx.spawns.at(-1)!;
+    expect(run.cwd).toBe(path.join(ctx.dataRoot, "worktrees", task.id));
+
+    // The task's own CLI can't hand out more.
+    const taskPty = ctx.svc.listLive().find((item) => item.taskId === task.id)!.ptyId;
+    expect(await ctx.svc.handTask({ fromPty: taskPty, agent: "helper", text: "More" })).toMatchObject({ ok: false, error: expect.stringContaining("can't hand out tasks") });
+    expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "nobody", text: "x" })).toMatchObject({ ok: false, error: expect.stringContaining("Agents: helper") });
+    expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Later", start: false })).toMatchObject({ ok: true, started: false });
+
+    // Not a repository: no copy, so it waits in To do for a person.
+    const plain = tempDir();
+    const plainSpace = ctx.svc.addWorkspace(plain).workspaces.find((item) => item.path === plain)!;
+    await ctx.svc.saveAgent({ name: "Plain", brief: "b", engine: "argy", places: [plain] });
+    const there = await ctx.svc.startEngine({ workspaceId: plainSpace.id, engineId: "pasty" });
+    expect(await ctx.svc.handTask({ fromPty: there.ptyId, agent: "plain", text: "Tidy" })).toMatchObject({ ok: true, started: false, note: expect.stringContaining("isn't a git repository") });
+    ctx.svc.close();
+  });
+
+  it("titles a handed-out task by its first line, cut at a word", () => {
+    expect(taskTitle("Fix the  login\tbug")).toBe("Fix the login bug");
+    // Claude Code sent this one; a cut at 80 characters dropped the "hi".
+    expect(taskTitle("Create a file named hello.txt in the workspace root containing the single word: hi")).toBe("Create a file named hello.txt in the workspace root containing the single word…");
+    expect(taskTitle("x".repeat(100))).toBe(`${"x".repeat(79)}…`);
+  });
+
+  it("names agents in who by what task takes, and still takes the names who printed before", async () => {
+    const repo = gitRepo();
+    const ctx = setup();
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "VibeForge GitHub repo manager", brief: "b", engine: "argy", places: [repo] });
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    expect(ctx.svc.whoIsHere(sender.ptyId).agents).toEqual([{ name: "VibeForge GitHub repo manager", handle: "vibeforge-github-repo-manager", engine: "Argy", goodAt: "", tier: "" }]);
+    for (const name of ["vibeforge-github-repo-manager", "VibeForge GitHub repo manager", "vibeforge-github-repo-ma"]) {
+      expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: name, text: "Tidy", start: false })).toMatchObject({ ok: true });
+    }
+    expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "nobody", text: "x" })).toMatchObject({ ok: false, error: expect.stringContaining("Agents: vibeforge-github-repo-manager.") });
+    ctx.svc.close();
+  });
+
+  it("tells a CLI started in a Code pane about the others, where it takes instructions", async () => {
+    const ctx = setup();
+    const rows = JSON.parse(fs.readFileSync(path.join(ctx.configRoot, "engines.json"), "utf8"));
+    rows.engines.push({ id: "claude", label: "Claude Code", bin: "argy", args: [] });
+    fs.writeFileSync(path.join(ctx.configRoot, "engines.json"), JSON.stringify(rows));
+    const workspace = ctx.svc.addWorkspace(ctx.place).workspaces[0];
+    const started = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "claude" });
+    const argv = ctx.spawns.at(-1)!.argv;
+    expect(argv[1]).toBe("--append-system-prompt");
+    expect(argv[2]).toMatch(/^You are running in a terminal in VibeForge.*`vibeforge who`.*`vibeforge task <agent>/s);
+    expect(ctx.svc.getRun(started.runId).run.argv).toEqual(["/usr/bin/argy", "--append-system-prompt", "{VibeForge note}"]);
+    // A CLI with no such option starts as before, and so does every CLI with talking turned off.
+    await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    expect(ctx.spawns.at(-1)!.argv).toEqual(["/usr/bin/pasty"]);
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, on: false } });
+    await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "claude" });
+    expect(ctx.spawns.at(-1)!.argv).toEqual(["/usr/bin/argy"]);
+    ctx.svc.close();
+  });
+
+  it("reports a handed-out task back to the CLI that handed it out: its answer, its changes, or that it ended", async () => {
+    let at = AT;
+    const repo = gitRepo();
+    const ctx = setup({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "Helper", brief: "Help.", engine: "argy", places: [repo] });
+    goAhead(ctx);
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    pass(5000);
+    const reports = () => ctx.sent.filter((item) => item.ptyId === sender.ptyId && item.text.startsWith("[Task report"));
+    /** Pumps until a report is in: writing it reads the copy's changes with git, which takes real time. */
+    const nextReport = async (count: number) => {
+      for (let i = 0; i < 100 && reports().length < count; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        pass(1000);
+        await ctx.svc.pumpMessages();
+      }
+      return reports()[count - 1];
+    };
+
+    expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Add b.txt" })).toMatchObject({ ok: true, started: true, note: expect.stringContaining("comes back to you as a message") });
+    const task = ctx.svc.listTasks()[0];
+    const taskPty = ctx.svc.listLive().find((item) => item.taskId === task.id)!.ptyId;
+    await ctx.svc.pumpMessages();
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === taskPty)?.talk).toMatchObject({ reportsTo: "Pasty" });
+
+    // It works in its copy and goes quiet: the sender hears what it said and what it changed.
+    ctx.svc.onPtyActivity(taskPty, true);
+    fs.writeFileSync(path.join(ctx.spawns.at(-1)!.cwd, "b.txt"), "new\n");
+    pass(2000);
+    ctx.svc.onPtyActivity(taskPty, false);
+    ctx.host.screen = async () => "Added b.txt with one line.\n> ";
+    pass(SETTLE_MS + 100);
+    const report = await nextReport(1);
+    expect(report.text).toContain('[Task report from Helper (Argy), sent through VibeForge]\nHelper (Argy) finished its turn on the task you handed it: "Add b.txt".');
+    expect(report.text).toContain("Its answer:\nAdded b.txt with one line.");
+    expect(report.text).toMatch(/Its changes are in \S+\.patch \(b\.txt\), made in its own copy at \S+/);
+    expect(report.text).toContain("(To ask it more, run: vibeforge tell helper");
+    expect(fs.readFileSync(/changes are in (\S+?\.patch)/.exec(report.text)![1], "utf8")).toContain("+new");
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === taskPty)?.talk?.reportsTo ?? null).toBeNull();
+
+    // One that ends before it answers says so.
+    await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Never mind" });
+    const second = ctx.svc.listLive().find((item) => item.taskId && item.taskId !== task.id)!.ptyId;
+    await ctx.svc.pumpMessages();
+    await ctx.exit(second);
+    expect((await nextReport(2)).text).toContain('The task you handed out, "Never mind", ended before Helper answered.\nIt changed no files.');
+
+    // Waiting for it gets the answer there and then, and no report after.
+    const waited = ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Quick one", wait: true, timeoutMs: 60_000 });
+    // Its git copy takes a moment to make.
+    const isThird = (item: { taskId: string | null; ptyId: string }) => Boolean(item.taskId) && item.taskId !== task.id && item.ptyId !== taskPty;
+    for (let i = 0; i < 200 && !ctx.svc.listLive().some(isThird); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    const third = ctx.svc.listLive().find(isThird)!.ptyId;
+    ctx.host.screen = async () => "Done quickly.\n> ";
+    ctx.svc.onPtyActivity(third, true);
+    pass(1000);
+    ctx.svc.onPtyActivity(third, false);
+    pass(SETTLE_MS + 100);
+    await ctx.svc.pumpMessages();
+    expect(await waited).toMatchObject({ ok: true, started: true, reply: expect.stringContaining("Done quickly.") });
+    await nextReport(3);
+    expect(reports()).toHaveLength(2);
+
+    // Changes that can't be read are reported as unread, not as no changes at all.
+    expect(await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Make a repo" })).toMatchObject({ ok: true, started: true });
+    const made = ctx.svc.listTasks().find((item) => item.title === "Make a repo")!;
+    const madePty = ctx.svc.listLive().find((item) => item.taskId === made.id)!.ptyId;
+    await ctx.svc.pumpMessages();
+    const nested = path.join(made.copy!.path, "scratch");
+    fs.mkdirSync(nested);
+    execFileSync("git", ["init", "-q"], { cwd: nested });
+    fs.writeFileSync(path.join(nested, "notes.md"), "draft\n");
+    await ctx.exit(madePty);
+    const unread = (await nextReport(3)).text;
+    expect(unread).toContain("Its changes couldn't be read (scratch in the copy is a git repository of its own with nothing committed yet.");
+    expect(unread).not.toContain("It changed no files.");
+
+    // From a terminal outside VibeForge there's nobody to report to, so nothing is watched.
+    const before = new Set(ctx.svc.listLive().map((item) => item.ptyId));
+    expect(await ctx.svc.handTask({ fromPty: null, agent: "helper", text: "From outside" })).toMatchObject({ ok: true, started: true });
+    const outside = ctx.svc.listLive().find((item) => !before.has(item.ptyId))!.ptyId;
+    expect(ctx.svc.liveForView().find((item) => item.ptyId === outside)?.talk ?? null).toBeNull();
+    ctx.svc.close();
+  });
+
+  it("reports a waited-for task as a message when the asking CLI hangs up first", async () => {
+    let at = AT;
+    const repo = gitRepo();
+    const ctx = setup({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "Helper", brief: "Help.", engine: "argy", places: [repo] });
+    goAhead(ctx);
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    pass(5000);
+    const gone = new AbortController();
+    const waited = ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Slow one", wait: true, timeoutMs: 600_000, gone: gone.signal });
+    for (let i = 0; i < 200 && !ctx.svc.listLive().some((item) => item.taskId); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    const taskPty = ctx.svc.listLive().find((item) => item.taskId)!.ptyId;
+    // Its tool call timed out long before the task's answer.
+    pass(120_000);
+    gone.abort();
+    expect(await waited).toMatchObject({ ok: true, started: true, reply: null });
+    ctx.host.screen = async () => "Finished the slow one.\n> ";
+    ctx.svc.onPtyActivity(taskPty, true);
+    pass(2000);
+    ctx.svc.onPtyActivity(taskPty, false);
+    pass(SETTLE_MS + 100);
+    const reports = () => ctx.sent.filter((item) => item.ptyId === sender.ptyId && item.text.startsWith("[Task report"));
+    for (let i = 0; i < 100 && !reports().length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      pass(1000);
+      await ctx.svc.pumpMessages();
+    }
+    expect(reports()[0]?.text).toContain("Its answer:\nFinished the slow one.");
+    ctx.svc.close();
+  });
+
+  it("counts tasks still starting against the working limit, when a lead hands out several at once", async () => {
+    const repo = gitRepo();
+    const ctx = setup();
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "Helper", brief: "Help.", engine: "argy", places: [repo] });
+    goAhead(ctx, { maxWorking: 1, maxHandOffs: 10 });
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    const results = await Promise.all(["One", "Two", "Three"].map((text) => ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text })));
+    expect(results.filter((result) => result.ok && result.started)).toHaveLength(1);
+    expect(results.filter((result) => result.ok && !result.started)).toHaveLength(2);
+    expect(ctx.svc.listLive().filter((item) => item.taskId)).toHaveLength(1);
+    ctx.svc.close();
+  });
+});
+
+describe("a lead and its team", () => {
+  /** A repository with a Helper agent allowed in it, and a sending CLI's pane there. */
+  async function team(over: { now?: () => Date } = {}) {
+    const repo = gitRepo();
+    const ctx = setup(over);
+    const workspace = ctx.svc.addWorkspace(repo).workspaces[0];
+    await ctx.svc.saveAgent({ name: "Helper", brief: "Help.", engine: "argy", places: [repo], goodAt: "small, well-defined edits", tier: "fast" });
+    const sender = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    const talk = (ptyId: string) => ctx.svc.liveForView().find((item) => item.ptyId === ptyId)?.talk ?? null;
+    const taskPtyOf = (taskId: string) => ctx.svc.listLive().find((item) => item.taskId === taskId)?.ptyId ?? null;
+    return { repo, ctx, workspace, sender, talk, taskPtyOf };
+  }
+
+  it("holds a handed-out task for Start under Ask first, and it reports back once started", async () => {
+    const { ctx, sender, talk, taskPtyOf } = await team();
+    const first = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Add b.txt" });
+    expect(first).toMatchObject({ ok: true, started: false, note: expect.stringContaining("press Start on your terminal's title bar") });
+    const id = first.ok ? first.taskId : "";
+    expect(ctx.svc.listTasks().find((task) => task.id === id)?.status).toBe("todo");
+    expect(taskPtyOf(id)).toBeNull();
+    expect(talk(sender.ptyId)?.toStart).toEqual([{ taskId: id, title: "Add b.txt", agent: "Helper" }]);
+
+    // Start on the sender's title bar: it runs, and its pane reports to the sender.
+    expect(await ctx.svc.startHeldTasks(sender.ptyId)).toEqual({ started: 1, failed: [] });
+    expect(talk(sender.ptyId)?.toStart ?? []).toEqual([]);
+    expect(talk(taskPtyOf(id)!)).toMatchObject({ reportsTo: "Pasty" });
+
+    // One deleted from the board drops out; one executed from the board still reports back.
+    const second = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Never mind" });
+    await ctx.svc.deleteTask(second.ok ? second.taskId : "");
+    expect(talk(sender.ptyId)?.toStart ?? []).toEqual([]);
+    const third = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Add c.txt" });
+    const thirdId = third.ok ? third.taskId : "";
+    await ctx.svc.executeTask(thirdId);
+    expect(talk(sender.ptyId)?.toStart ?? []).toEqual([]);
+    expect(talk(taskPtyOf(thirdId)!)).toMatchObject({ reportsTo: "Pasty" });
+    ctx.svc.close();
+  });
+
+  it("goes ahead within its limits: hand-offs between two messages from the person, and tasks working at once", async () => {
+    const { ctx, sender, talk } = await team();
+    goAhead(ctx, { maxHandOffs: 2, maxWorking: 5 });
+    const hand = (text: string) => ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text });
+    expect(await hand("One")).toMatchObject({ started: true });
+    expect(await hand("Two")).toMatchObject({ started: true });
+    expect(await hand("Three")).toMatchObject({ started: false, note: expect.stringContaining("since the person last wrote to you") });
+    expect(talk(sender.ptyId)?.toStart.map((item) => item.title)).toEqual(["Three"]);
+    // The person writes to it: it may hand out two more.
+    ctx.svc.onHumanInput(sender.ptyId, "go on\r");
+    expect(await hand("Four")).toMatchObject({ started: true });
+    goAhead(ctx, { maxHandOffs: 2, maxWorking: 3 });
+    expect(await hand("Five")).toMatchObject({ started: false, note: expect.stringContaining("3 of your tasks are still working") });
+    expect(talk(sender.ptyId)?.toStart.map((item) => item.title)).toEqual(["Three", "Five"]);
+    // A person's Start isn't held back by the limits.
+    expect(await ctx.svc.startHeldTasks(sender.ptyId)).toEqual({ started: 2, failed: [] });
+    ctx.svc.close();
+  });
+
+  it("lets the CLI that handed a task out apply its changes, only when Settings says so", async () => {
+    const { repo, ctx, workspace, sender, taskPtyOf } = await team();
+    goAhead(ctx);
+    const handed = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "helper", text: "Add b.txt" });
+    const id = handed.ok ? handed.taskId : "";
+    fs.writeFileSync(path.join(ctx.spawns.at(-1)!.cwd, "b.txt"), "new\n");
+    expect(await ctx.svc.applyHandedTask({ fromPty: sender.ptyId, task: id })).toMatchObject({ ok: false, error: expect.stringContaining("A person applies") });
+    goAhead(ctx, { leadApplies: true });
+    const other = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "pasty" });
+    expect(await ctx.svc.applyHandedTask({ fromPty: other.ptyId, task: id })).toMatchObject({ ok: false, error: expect.stringContaining("Only the CLI that handed") });
+    expect(taskPtyOf(id)).not.toBeNull();
+    // Its session ends, its changes land as uncommitted edits, and the task is done.
+    expect(await ctx.svc.applyHandedTask({ fromPty: sender.ptyId, task: id })).toMatchObject({ ok: true, files: ["b.txt"], conflicts: [] });
+    expect(fs.readFileSync(path.join(repo, "b.txt"), "utf8")).toBe("new\n");
+    expect(ctx.svc.listTasks().find((task) => task.id === id)).toMatchObject({ status: "done", copy: null });
+    expect(taskPtyOf(id)).toBeNull();
+    ctx.svc.close();
+  });
+
+  it("says when a handed-out task sits at a question for a person, and reports its answer once it comes", async () => {
+    let at = AT;
+    const { ctx, workspace, sender, talk, taskPtyOf } = await team({ now: () => new Date(at) });
+    const pass = (ms: number) => (at += ms);
+    // The helper is a CLI whose log VibeForge reads (Codex here), so its screen is only a fallback.
+    const rows = JSON.parse(fs.readFileSync(path.join(ctx.configRoot, "engines.json"), "utf8"));
+    rows.engines.push({ id: "codex", label: "Codex", bin: "argy", args: [], promptArgs: ["{prompt}"] });
+    fs.writeFileSync(path.join(ctx.configRoot, "engines.json"), JSON.stringify(rows));
+    await ctx.svc.saveAgent({ name: "Logger", brief: "b", engine: "codex", places: [workspace.path] });
+    const watches: Array<(reply: string) => void> = [];
+    ctx.host.watchReply = () => new Promise((resolve) => watches.push(resolve));
+    ctx.host.screen = async () => "Do you trust the contents of this directory?\n  Yes, proceed   y\n  No, quit       n";
+    goAhead(ctx);
+    pass(5000);
+    const handed = await ctx.svc.handTask({ fromPty: sender.ptyId, agent: "logger", text: "Write notes/ideas.md" });
+    const pty = taskPtyOf(handed.ok ? handed.taskId : "")!;
+    const reports = () => ctx.sent.filter((item) => item.ptyId === sender.ptyId && item.text.startsWith("[Task report"));
+    const settle = async (count: number) => {
+      for (let i = 0; i < 100 && reports().length < count; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        pass(1000);
+        await ctx.svc.pumpMessages();
+      }
+    };
+
+    // It draws its trust question as its first screen and never moves, with nothing in its log:
+    // the sender hears it may be waiting. Nothing pumps by hand here: VibeForge's own timer looks.
+    pass(61_000);
+    for (let i = 0; i < 40 && reports().length < 1; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(reports()[0].text).toContain('Logger (Codex) went quiet on the task you handed it, "Write notes/ideas.md", without answering. It may be waiting for a person');
+    expect(reports()[0].text).toContain("The end of its screen:\nDo you trust the contents of this directory?");
+    expect(talk(pty)).toMatchObject({ reportsTo: "Pasty" });
+
+    // A person answers it, it works, and its answer arrives from its log as a second report.
+    ctx.svc.onPtyActivity(pty, true);
+    pass(2000);
+    ctx.svc.onPtyActivity(pty, false);
+    watches.at(-1)!("Wrote notes/ideas.md with five ideas.");
+    await settle(2);
+    expect(reports()[1].text).toContain("Logger (Codex) finished its turn on the task you handed it");
+    expect(reports()[1].text).toContain("Its answer:\nWrote notes/ideas.md with five ideas.");
+    ctx.svc.close();
+  });
+
+  it("tells the lead its team in this workspace and the rules, and lets its Claude Code run vibeforge", async () => {
+    const { ctx, workspace, sender } = await team();
+    const rows = JSON.parse(fs.readFileSync(path.join(ctx.configRoot, "engines.json"), "utf8"));
+    rows.engines.push({ id: "claude", label: "Claude Code", bin: "argy", args: [] });
+    fs.writeFileSync(path.join(ctx.configRoot, "engines.json"), JSON.stringify(rows));
+    const elsewhere = tempDir();
+    await ctx.svc.saveAgent({ name: "Faraway", brief: "b", engine: "pasty", places: [elsewhere] });
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, lead: "claude" } });
+
+    const lead = await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "claude" });
+    const argv = ctx.spawns.at(-1)!.argv;
+    expect(argv.slice(1, 4)).toEqual(["--allowedTools", "Bash(vibeforge:*)", "--append-system-prompt"]);
+    expect(argv[4]).toContain("you lead in this workspace");
+    expect(argv[4]).toContain("- helper: Helper, Argy. Good at: small, well-defined edits. Cheap and fast.");
+    expect(argv[4]).not.toContain("faraway");
+    expect(argv[4]).toContain("wait for the person to press Start");
+    expect(argv[4]).toContain("The person applies the changes");
+    // `who` lists the same team, with what each is good at.
+    expect(ctx.svc.whoIsHere(lead.ptyId).agents).toEqual([{ name: "Helper", handle: "helper", engine: "Argy", goodAt: "small, well-defined edits", tier: "fast" }]);
+    expect(ctx.svc.whoIsHere(sender.ptyId).agents.map((agent) => agent.handle)).toEqual(["helper"]);
+
+    goAhead(ctx, { leadApplies: true });
+    await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "claude" });
+    expect(ctx.spawns.at(-1)!.argv[4]).toMatch(/start at once\. At most 3 work at the same time, and you may hand out 4/);
+    expect(ctx.spawns.at(-1)!.argv[4]).toContain("vibeforge apply <task-id>");
+    // Not the lead: the plain note, and Claude Code still asks before running vibeforge.
+    ctx.svc.saveSettings({ agentTalk: { ...ctx.svc.getSettings().agentTalk, lead: "" } });
+    await ctx.svc.startEngine({ workspaceId: workspace.id, engineId: "claude" });
+    expect(ctx.spawns.at(-1)!.argv.slice(1, 2)).toEqual(["--append-system-prompt"]);
+    expect(ctx.spawns.at(-1)!.argv[2]).not.toContain("you lead");
+    ctx.svc.close();
+  });
+
+  it("enforces cwdAllowed and rate/concurrency limits on outside callers, skips stale grok prompts, and triggers stuckMs after an earlier quietAt", async () => {
+    let at = AT;
+    const pass = (ms: number) => (at += ms);
+    const repo = gitRepo();
+    const otherRepo = gitRepo();
+    const ctx = setup({ now: () => new Date(at) });
+    const ws = ctx.svc.addWorkspace(repo).workspaces[0];
+    ctx.svc.addWorkspace(otherRepo);
+    await ctx.svc.saveAgent({ name: "Scoped", brief: "b", engine: "argy", places: [repo] });
+    goAhead(ctx, { maxMessages: 1, maxWorking: 1, maxHandOffs: 2 });
+
+    // Outside caller respects agent places when a live ptyId IS in another workspace (tested via live session in otherRepo):
+    const otherPty = await ctx.svc.startEngine({ workspaceId: ctx.svc.listWorkspaces().workspaces[1].id, engineId: "argy" });
+    expect(await ctx.svc.handTask({ fromPty: otherPty.ptyId, agent: "scoped", text: "Do work" })).toMatchObject({ ok: false, error: expect.stringContaining("not allowed") });
+    await ctx.exit(otherPty.ptyId);
+
+    // Outside tell counts toward maxMessages limit:
+    await ctx.svc.startEngine({ workspaceId: ws.id, engineId: "argy" });
+    pass(5000);
+    expect(await ctx.svc.tell({ fromPty: null, to: "argy", text: "First outside message" })).toMatchObject({ ok: true, delivered: "sent" });
+    pass(5000);
+    expect(await ctx.svc.tell({ fromPty: null, to: "argy", text: "Second outside message" })).toMatchObject({ ok: true, delivered: "draft" });
+
+    // Outside handTask respects maxWorking / maxHandOffs:
+    const h1 = await ctx.svc.handTask({ fromPty: null, agent: "scoped", text: "Task one" });
+    expect(h1).toMatchObject({ ok: true, started: true });
+    const h2 = await ctx.svc.handTask({ fromPty: null, agent: "scoped", text: "Task two" });
+    expect(h2).toMatchObject({ ok: true, started: false });
+    // Any further outside hand-offs past maxHandOffs (even with start: false) are refused BEFORE writing a task file.
+    const countBefore = ctx.svc.listTasks().length;
+    const h3 = await ctx.svc.handTask({ fromPty: null, agent: "scoped", text: "Task three", start: false });
+    expect(h3).toMatchObject({ ok: false, error: expect.stringMatching(/Outside callers|hand out/i) });
+    expect(ctx.svc.listTasks()).toHaveLength(countBefore);
+
+    // grokTurn ignores an older prompt mentioning the same words before `since`:
+    const history = [
+      { type: "user", content: [{ type: "text", text: "Review it" }] },
+      { type: "assistant", content: [{ type: "text", text: "Old answer" }] },
+      { type: "user", content: [{ type: "text", text: "Review it" }] },
+      { type: "assistant", content: [{ type: "text", text: "New answer" }] },
+    ];
+    const events = [
+      { type: "turn_started", ts: new Date(AT - 10_000).toISOString() },
+      { type: "turn_ended", ts: new Date(AT - 9_000).toISOString() },
+      { type: "turn_started", ts: new Date(AT + 1000).toISOString() },
+      { type: "turn_ended", ts: new Date(AT + 2000).toISOString() },
+    ];
+    expect(grokTurn(history, events, AT, "Review it")).toEqual({ prompted: true, matched: true, reply: "New answer" });
+    ctx.svc.close();
+  });
+});

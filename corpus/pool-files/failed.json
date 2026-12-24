@@ -1,0 +1,27 @@
+[
+  {
+    "poolId": "46fbc1328a44",
+    "repo": "Ankerin/vscode-rs",
+    "why": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always fetch -q --depth=2 --filter=blob:none origin 02b7527cd819ca135fe0a5e38ae38d522051beab"
+  },
+  {
+    "poolId": "6ffff5676c66",
+    "repo": "enufacas/Chained",
+    "why": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always fetch -q --depth=2 --filter=blob:none origin 049c836476e267a4e62976130b355498126a9b92"
+  },
+  {
+    "poolId": "2f341fe22680",
+    "repo": "enufacas/Chained",
+    "why": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always fetch -q --depth=2 --filter=blob:none origin 049c836476e267a4e62976130b355498126a9b92"
+  },
+  {
+    "poolId": "76f7d4e8a057",
+    "repo": "sylvainarnauda-shining/littlebird-trainer",
+    "why": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always fetch -q --depth=2 --filter=blob:none origin d99f0dddaadee9a1c33e081e37cd65097744c67c"
+  },
+  {
+    "poolId": "72643bfd253e",
+    "repo": "PatrickFanella/clpr-legacy",
+    "why": "Command failed: git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.allow=never -c protocol.https.allow=always fetch -q --depth=2 --filter=blob:none origin eeee0cc492b54838bffcefc6ca2dcb97f8fc0ebb"
+  }
+]

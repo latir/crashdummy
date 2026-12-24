@@ -1,0 +1,727 @@
+import request from 'supertest';
+import fs from 'fs';
+import express from 'express';
+import { createServer, fetchRhizomePhotos, fetchSchedule } from '../server';
+import HomeAssistantRobot from '../homeassistant-robot';
+import Car from '../car';
+import Miele from '../miele';
+import HomeConnect from '../homeconnect';
+import IndoorClimate, { ThermostatControlError } from '../indoor-climate';
+import transcribeAudio from '../stt';
+import synthesizeSpeech from '../tts';
+import { executeAICommand } from '../ai-command';
+import { getPool } from '../db';
+
+// Mock dependencies
+vi.mock('fs');
+vi.mock('../homeassistant-robot');
+vi.mock('../car');
+vi.mock('../miele');
+vi.mock('../homeconnect');
+// Keep the real ThermostatControlError so the routes' instanceof check works.
+vi.mock('../indoor-climate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../indoor-climate')>()),
+  default: vi.fn(),
+}));
+vi.mock('../homeassistant-client');
+vi.mock('../stt', () => ({
+  __esModule: true,
+  default: vi.fn().mockResolvedValue('Turn on the lights'),
+}));
+vi.mock('../tts', () => ({
+  __esModule: true,
+  default: vi.fn().mockResolvedValue(Buffer.from('fake-audio')),
+}));
+vi.mock('../ai-command', () => ({
+  executeAICommand: vi.fn().mockResolvedValue('Lights are on.'),
+}));
+vi.mock('../db', () => ({
+  initPool: vi.fn(),
+  initDatabase: vi.fn(),
+  closePool: vi.fn(),
+  getPool: vi.fn().mockReturnValue(null),
+}));
+vi.mock('../influx', () => ({
+  initInflux: vi.fn(),
+  writePoint: vi.fn(),
+  flushWrites: vi.fn(),
+  closeClient: vi.fn(),
+}));
+vi.mock('../middleware/oidc.middleware', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, global-require
+  const { Router } = require('express');
+  return {
+    initOidc: vi.fn(),
+    getOidcIssuer: vi.fn().mockReturnValue(null),
+    validateBearerToken: vi.fn().mockImplementation(async (token: string) => {
+      if (token === 'test-oidc-token') {
+        return {
+          sub: 'test-user-123',
+          email: 'admin@test.com',
+          preferred_username: 'admin',
+        };
+      }
+      return null;
+    }),
+    isOidcEnabled: vi.fn().mockReturnValue(false),
+    createAuthRouter: vi.fn().mockReturnValue(Router()),
+  };
+});
+
+vi.mock('../mcp-auth', () => ({
+  verifyMcpToken: vi.fn().mockResolvedValue(null),
+  serverOrigin: vi.fn().mockReturnValue('http://localhost:8888'),
+  getMcpSigningKey: vi.fn().mockReturnValue(new Uint8Array(32)),
+}));
+
+// Mock global fetch
+global.fetch = vi.fn(() => Promise.resolve({
+  json: () => Promise.resolve({}),
+})) as vi.Mock;
+
+// Helper: base64 encode basic auth credentials
+function basicAuthHeader(user: string, pass: string): string {
+  return `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+}
+
+// Helper: OIDC Bearer auth header (validates via mocked validateBearerToken)
+const oidcAuthHeader = 'Bearer test-oidc-token';
+
+describe('Server', () => {
+  let app: express.Express;
+  /* eslint-disable @typescript-eslint/no-explicit-any */
+  let mockCleanbot: any;
+  let mockCar: any;
+  let mockMiele: any;
+  let mockHomeConnect: any;
+  let mockIndoorClimate: any;
+  /* eslint-enable @typescript-eslint/no-explicit-any */
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    process.env.BASIC_AUTH_PASSWORD = 'adminpassword';
+    process.env.RHIZOME_PASSWORD = 'rhizomepassword';
+    process.env.DEMO_PASSWORD = 'demopassword';
+    process.env.mieleAppliances = 'Washer, Dryer';
+    process.env.favouriteHomeKit = 'Light, Switch';
+    process.env.favouriteScenes = 'Good Morning, Bedtime';
+    process.env.MODERN_DOG_URL = 'https://moddogkitchener.portal.gingrapp.com/api/v1/reservations';
+
+    // Setup mocks
+    (fs.existsSync as vi.Mock).mockReturnValue(true);
+    (fs.readFileSync as vi.Mock).mockReturnValue('{}');
+
+    mockCleanbot = {
+      cachedStatus: { batteryLevel: 100, rooms: [{ id: 2, name: 'Kitchen' }] },
+      turnOn: vi.fn(),
+      turnOff: vi.fn(),
+      cleanRooms: vi.fn(),
+    };
+    (HomeAssistantRobot as unknown as vi.Mock).mockImplementation(function () { return mockCleanbot; });
+    // Mock static methods
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    (HomeAssistantRobot as any).batteryLevelStatus = vi.fn().mockReturnValue(100);
+    (HomeAssistantRobot as any).binStatus = vi.fn().mockReturnValue('OK');
+    (HomeAssistantRobot as any).runningStatus = vi.fn().mockReturnValue(false);
+    (HomeAssistantRobot as any).chargingStatus = vi.fn().mockReturnValue(false);
+    (HomeAssistantRobot as any).dockingStatus = vi.fn().mockReturnValue(false);
+    (HomeAssistantRobot as any).dockedStatus = vi.fn().mockReturnValue('Docked');
+    (HomeAssistantRobot as any).batteryStatus = vi.fn().mockReturnValue('Normal');
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+
+    mockCar = {
+      status: {},
+      odometer: 1000,
+      setStatus: vi.fn().mockResolvedValue(undefined),
+      start: vi.fn().mockResolvedValue('Started'),
+      stop: vi.fn().mockResolvedValue('Stopped'),
+      lock: vi.fn().mockResolvedValue('Locked'),
+      unlock: vi.fn().mockResolvedValue('Unlocked'),
+      resync: vi.fn(),
+    };
+    (Car as unknown as vi.Mock).mockImplementation(function () { return mockCar; });
+
+    mockMiele = {
+      getActivePrograms: vi.fn(),
+      listenEvents: vi.fn(),
+      washer: {},
+      dryer: {},
+    };
+    (Miele as unknown as vi.Mock).mockImplementation(function () { return mockMiele; });
+
+    mockHomeConnect = {
+      getActiveProgram: vi.fn(),
+      listenEvents: vi.fn(),
+      dishwasher: {},
+    };
+    (HomeConnect as unknown as vi.Mock).mockImplementation(function () { return mockHomeConnect; });
+
+    mockIndoorClimate = {
+      cachedStatus: {
+        timestamp: new Date(0),
+        thermostat: null,
+        sensors: [{
+          entityId: 'sensor.bedroom_temperature',
+          name: 'Bedroom',
+          area: 'Primary Bedroom',
+          temperature: 20.5,
+          unit: '°C',
+          available: true,
+          occupied: true,
+          isThermostat: false,
+          lastUpdated: null,
+        }],
+        unit: '°C',
+      },
+      temperatureObjectIds: vi.fn().mockReturnValue(['bedroom_temperature']),
+    };
+    const resolveStatus = () => Promise.resolve(mockIndoorClimate.cachedStatus);
+    mockIndoorClimate.setTemperature = vi.fn(resolveStatus);
+    mockIndoorClimate.setHvacMode = vi.fn(resolveStatus);
+    mockIndoorClimate.setPresetMode = vi.fn(resolveStatus);
+    mockIndoorClimate.setFanMode = vi.fn(resolveStatus);
+    mockIndoorClimate.resumeProgram = vi.fn(resolveStatus);
+    (IndoorClimate as unknown as vi.Mock).mockImplementation(function () { return mockIndoorClimate; });
+
+    app = await createServer();
+  });
+
+  it('should return 401 without auth', async () => {
+    await request(app).get('/').expect(401);
+  });
+
+  it.each([oidcAuthHeader, basicAuthHeader('demo', 'demopassword')])('forwards robot availability in API snapshots', async (authorization) => {
+    mockCleanbot.cachedStatus.stateKnown = false;
+    const unavailable = await request(app).get('/').set('Authorization', authorization).expect(200);
+    expect(unavailable.body.cleanbot.stateKnown).toBe(false);
+    mockCleanbot.cachedStatus.stateKnown = true;
+    const recovered = await request(app).get('/').set('Authorization', authorization).expect(200);
+    expect(recovered.body.cleanbot.stateKnown).toBe(true);
+  });
+
+  it('should return data for admin user', async () => {
+    const response = await request(app)
+      .get('/')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+
+    expect(response.body).toHaveProperty('timestamp');
+    expect(response.body).toHaveProperty('cleanbot');
+    expect(response.body).toHaveProperty('car');
+  });
+
+  it('should serve the calendar settings page for authenticated users', async () => {
+    const response = await request(app)
+      .get('/calendar-settings')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+
+    expect(response.headers['content-type']).toContain('text/html');
+    expect(response.text).toContain('Calendar Settings');
+  });
+
+  it('should omit missing robot status keys', async () => {
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    (HomeAssistantRobot as any).batteryLevelStatus = vi.fn().mockReturnValue(undefined);
+    /* eslint-enable @typescript-eslint/no-explicit-any */
+
+    const response = await request(app)
+      .get('/')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+
+    expect(response.body.cleanbot).not.toHaveProperty('batteryLevel');
+  });
+
+  it('should return data for rhizome user', async () => {
+    const response = await request(app)
+      .get('/')
+      .set('Authorization', basicAuthHeader('rhizome', 'rhizomepassword'))
+      .expect(200);
+
+    expect(response.body).toHaveProperty('rhizomeSchedule');
+    expect(response.body).not.toHaveProperty('cleanbot');
+  });
+
+  it('should return data for demo user', async () => {
+    const response = await request(app)
+      .get('/')
+      .set('Authorization', basicAuthHeader('demo', 'demopassword'))
+      .expect(200);
+
+    expect(response.body).toHaveProperty('cleanbot');
+    expect(response.body).not.toHaveProperty('mieleClientId'); // Admin only
+  });
+
+  it('includes indoor climate for admin and demo users but not rhizome', async () => {
+    const admin = await request(app).get('/').set('Authorization', oidcAuthHeader).expect(200);
+    expect(admin.body.indoorClimate.sensors).toEqual([
+      expect.objectContaining({ entityId: 'sensor.bedroom_temperature', name: 'Bedroom', temperature: 20.5 }),
+    ]);
+    const demo = await request(app)
+      .get('/')
+      .set('Authorization', basicAuthHeader('demo', 'demopassword'))
+      .expect(200);
+    expect(demo.body.indoorClimate).toEqual(admin.body.indoorClimate);
+    const rhizome = await request(app)
+      .get('/')
+      .set('Authorization', basicAuthHeader('rhizome', 'rhizomepassword'))
+      .expect(200);
+    expect(rhizome.body).not.toHaveProperty('indoorClimate');
+  });
+
+  it('returns the full empty indoor climate shape before the first poll', async () => {
+    const { default: RealIndoorClimate } = await vi.importActual<typeof import('../indoor-climate')>(
+      '../indoor-climate',
+    );
+    let instance: InstanceType<typeof RealIndoorClimate> | undefined;
+    (IndoorClimate as unknown as vi.Mock).mockImplementation(function (config) {
+      // The mocked HA client never yields a discovery result, so no poll succeeds.
+      instance = new RealIndoorClimate(config);
+      return instance;
+    });
+    app = await createServer();
+    const response = await request(app).get('/').set('Authorization', oidcAuthHeader).expect(200);
+    instance?.stop();
+    expect(response.body.indoorClimate).toEqual({
+      timestamp: new Date(0).toISOString(), thermostat: null, sensors: [], unit: null,
+    });
+  });
+
+  it('should turn on cleanbot', async () => {
+    await request(app)
+      .post('/turnOnCleanbot')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCleanbot.turnOn).toHaveBeenCalled();
+  });
+
+  it('should turn off cleanbot', async () => {
+    await request(app)
+      .post('/turnOffCleanbot')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCleanbot.turnOff).toHaveBeenCalled();
+  });
+
+
+  it('should clean a room by name', async () => {
+    await request(app)
+      .post('/cleanbot/rooms')
+      .set('Authorization', oidcAuthHeader)
+      .send({ rooms: ['Kitchen'] })
+      .expect(200);
+    expect(mockCleanbot.cleanRooms).toHaveBeenCalledWith([2], 1);
+  });
+
+  it('should reject unknown cleanbot rooms', async () => {
+    await request(app)
+      .post('/cleanbot/rooms')
+      .set('Authorization', oidcAuthHeader)
+      .send({ rooms: ['Garage'] })
+      .expect(400);
+    expect(mockCleanbot.cleanRooms).not.toHaveBeenCalled();
+  });
+
+  it('should reject cleanbot room repeats above three', async () => {
+    await request(app)
+      .post('/cleanbot/rooms')
+      .set('Authorization', oidcAuthHeader)
+      .send({ rooms: ['Kitchen'], repeats: 4 })
+      .expect(400);
+    expect(mockCleanbot.cleanRooms).not.toHaveBeenCalled();
+  });
+
+  it('should control the air purifier fan for admin', async () => {
+    await request(app)
+      .post('/airPurifierFan')
+      .set('Authorization', oidcAuthHeader)
+      .send({ on: true })
+      .expect(200);
+  });
+
+  it('should reject air purifier fan control for non-admin', async () => {
+    await request(app)
+      .post('/airPurifierFan')
+      .set('Authorization', basicAuthHeader('demo', 'demopassword'))
+      .send({ on: true })
+      .expect(403);
+  });
+
+  it('should validate air purifier speed input', async () => {
+    await request(app)
+      .post('/airPurifierSpeed')
+      .set('Authorization', oidcAuthHeader)
+      .send({})
+      .expect(400);
+  });
+
+  it('should set the air purifier speed for admin', async () => {
+    await request(app)
+      .post('/airPurifierSpeed')
+      .set('Authorization', oidcAuthHeader)
+      .send({ percentage: 50 })
+      .expect(200);
+  });
+
+  it('should reject air purifier fan control without an on flag', async () => {
+    await request(app)
+      .post('/airPurifierFan')
+      .set('Authorization', oidcAuthHeader)
+      .send({})
+      .expect(400);
+  });
+
+  it('should validate the air purifier preset mode', async () => {
+    await request(app)
+      .post('/airPurifierPreset')
+      .set('Authorization', oidcAuthHeader)
+      .send({ mode: 'bad mode!' })
+      .expect(400);
+  });
+
+  it('should reject an unsupported air purifier preset mode', async () => {
+    await request(app)
+      .post('/airPurifierPreset')
+      .set('Authorization', oidcAuthHeader)
+      .send({ mode: 'bogus' })
+      .expect(400);
+  });
+
+  it('should reject air purifier light control without brightness or on flag', async () => {
+    await request(app)
+      .post('/airPurifierLight')
+      .set('Authorization', oidcAuthHeader)
+      .send({ brightness: null })
+      .expect(400);
+  });
+
+  it('should control the air purifier light for admin', async () => {
+    await request(app)
+      .post('/airPurifierLight')
+      .set('Authorization', oidcAuthHeader)
+      .send({ on: true })
+      .expect(200);
+  });
+
+  it.each([
+    ['/thermostat/temperature', { temperature: '21.5' }, 'setTemperature', [{ temperature: 21.5 }]],
+    ['/thermostat/temperature', { targetTempLow: 20, targetTempHigh: '24' }, 'setTemperature',
+      [{ targetTempLow: 20, targetTempHigh: 24 }]],
+    ['/thermostat/mode', { mode: 'heat_cool' }, 'setHvacMode', ['heat_cool']],
+    ['/thermostat/preset', { preset: 'Work From Home' }, 'setPresetMode', ['Work From Home']],
+    ['/thermostat/fan', { mode: 'on' }, 'setFanMode', ['on']],
+    ['/thermostat/resume', {}, 'resumeProgram', [false]],
+    ['/thermostat/resume', { resumeAll: true }, 'resumeProgram', [true]],
+  ])('controls the thermostat via %s for admin and returns the status', async (route, body, method, args) => {
+    const response = await request(app)
+      .post(route)
+      .set('Authorization', oidcAuthHeader)
+      .send(body)
+      .expect(200);
+    expect(mockIndoorClimate[method]).toHaveBeenCalledWith(...args);
+    expect(response.body).toEqual(JSON.parse(JSON.stringify(mockIndoorClimate.cachedStatus)));
+  });
+
+  it('rejects thermostat control for non-admin users', async () => {
+    await request(app)
+      .post('/thermostat/temperature')
+      .set('Authorization', basicAuthHeader('demo', 'demopassword'))
+      .send({ temperature: 21 })
+      .expect(403);
+    expect(mockIndoorClimate.setTemperature).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['/thermostat/temperature', {}],
+    ['/thermostat/temperature', { temperature: 'warm' }],
+    ['/thermostat/temperature', { temperature: 21, targetTempLow: 20 }],
+    ['/thermostat/temperature', { targetTempLow: 20 }],
+    ['/thermostat/mode', { mode: '' }],
+    ['/thermostat/preset', {}],
+    ['/thermostat/fan', { mode: 3 }],
+    ['/thermostat/resume', { resumeAll: 'maybe' }],
+  ])('rejects an invalid %s body with 400', async (route, body) => {
+    await request(app)
+      .post(route)
+      .set('Authorization', oidcAuthHeader)
+      .send(body)
+      .expect(400);
+    expect(mockIndoorClimate.setTemperature).not.toHaveBeenCalled();
+    expect(mockIndoorClimate.setHvacMode).not.toHaveBeenCalled();
+    expect(mockIndoorClimate.setPresetMode).not.toHaveBeenCalled();
+    expect(mockIndoorClimate.setFanMode).not.toHaveBeenCalled();
+    expect(mockIndoorClimate.resumeProgram).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [400, 'Unsupported preset mode (supported: home, away)'],
+    [409, 'No thermostat discovered'],
+    [502, 'Thermostat change was sent but its new state could not be read'],
+    [503, 'Could not read the thermostat state; no change was sent'],
+  ] as const)('maps a %i thermostat control error to its status and message', async (status, message) => {
+    mockIndoorClimate.setPresetMode.mockRejectedValueOnce(new ThermostatControlError(status, message));
+    const response = await request(app)
+      .post('/thermostat/preset')
+      .set('Authorization', oidcAuthHeader)
+      .send({ preset: 'vacation' })
+      .expect(status);
+    expect(response.text).toBe(message);
+  });
+
+  it('returns 502 when Home Assistant fails a thermostat control', async () => {
+    mockIndoorClimate.setHvacMode.mockRejectedValueOnce(new Error('climate.set_hvac_mode timed out after 30000ms'));
+    const response = await request(app)
+      .post('/thermostat/mode')
+      .set('Authorization', oidcAuthHeader)
+      .send({ mode: 'heat' })
+      .expect(502);
+    expect(response.text).toBe('Thermostat control failed');
+  });
+
+  it('should handle deep clean', async () => {
+    await request(app)
+      .post('/turnOnDeepClean')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+
+    expect(mockCleanbot.turnOn).toHaveBeenCalled();
+  });
+
+  it('should stop deep clean', async () => {
+    await request(app)
+      .post('/turnOffDeepClean')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+
+    expect(mockCleanbot.turnOff).toHaveBeenCalled();
+  });
+
+  it('should start car', async () => {
+    await request(app)
+      .post('/startCar')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCar.start).toHaveBeenCalled();
+  });
+
+  it('should stop car', async () => {
+    await request(app)
+      .post('/stopCar')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCar.stop).toHaveBeenCalled();
+  });
+
+  it('should lock car', async () => {
+    await request(app)
+      .post('/lockCar')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCar.lock).toHaveBeenCalled();
+  });
+
+  it('should unlock car', async () => {
+    await request(app)
+      .post('/unlockCar')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCar.unlock).toHaveBeenCalled();
+  });
+
+  it('should resync car', async () => {
+    await request(app)
+      .post('/resyncCar')
+      .set('Authorization', oidcAuthHeader)
+      .expect(200);
+    expect(mockCar.resync).toHaveBeenCalled();
+  });
+
+  it('should return health status unauthenticated', async () => {
+    const response = await request(app)
+      .get('/health')
+      .expect(200);
+    expect(response.body).toHaveProperty('status');
+    expect(response.body).toHaveProperty('version');
+    expect(response.body).toHaveProperty('services');
+  });
+
+  it('should fetch schedule', async () => {
+    (global.fetch as vi.Mock).mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue({ schedule: [] }),
+    });
+
+    await fetchSchedule();
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('gingrapp.com'),
+      expect.anything(),
+    );
+
+    // Wait for promise chain
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(fs.writeFileSync).toHaveBeenCalledWith(
+      'cache/rhizome.json',
+      expect.anything(),
+    );
+  });
+
+  it('should fetch rhizome photos', async () => {
+    (global.fetch as vi.Mock).mockResolvedValue({
+      ok: true,
+      json: vi.fn().mockResolvedValue([{ download_url: 'http://photo.url' }]),
+    });
+
+    await fetchRhizomePhotos();
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('api.github.com'),
+    );
+
+    // Wait for promise chain
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(fs.writeFileSync).toHaveBeenCalledWith(
+      'cache/rhizomePhotos.json',
+      expect.anything(),
+    );
+  });
+
+  describe('POST /voice', () => {
+    const mockedTranscribeAudio = vi.mocked(transcribeAudio);
+    const mockedSynthesizeSpeech = vi.mocked(synthesizeSpeech);
+    const mockedExecuteAICommand = vi.mocked(executeAICommand);
+
+    beforeEach(() => {
+      mockedTranscribeAudio.mockResolvedValue('Turn on the lights');
+      mockedSynthesizeSpeech.mockResolvedValue(Buffer.from('fake-audio'));
+      mockedExecuteAICommand.mockResolvedValue('Lights are on.');
+    });
+
+    // Some tests below enable the memory path by giving getPool a live pool;
+    // restore the default (no DB) afterwards so it never leaks into other tests.
+    afterEach(() => {
+      vi.mocked(getPool).mockReturnValue(null);
+    });
+
+    const enableMemoryPool = () => {
+      vi.mocked(getPool).mockReturnValue({
+        query: vi.fn().mockResolvedValue({ rows: [] }),
+      } as never);
+    };
+
+    it('returns 403 for non-admin', async () => {
+      await request(app)
+        .post('/voice')
+        .set('Authorization', basicAuthHeader('rhizome', 'rhizomepassword'))
+        .send({ text: 'hello' })
+        .expect(403);
+    });
+
+    it('returns 400 when neither audio nor text is provided', async () => {
+      await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({})
+        .expect(400);
+    });
+
+    it('processes text input and returns audio/mpeg', async () => {
+      enableMemoryPool();
+      const response = await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({ text: 'Turn on the lights' })
+        .expect(200);
+
+      expect(response.headers['content-type']).toMatch(/audio\/mpeg/);
+      expect(mockedExecuteAICommand).toHaveBeenCalledWith(
+        'Turn on the lights',
+        expect.anything(),
+        [],
+        undefined,
+        undefined,
+        expect.stringContaining('long-term memory'),
+        'test-user-123',
+        // Hindsight is unconfigured in tests, so personal memory is never offered.
+        { personalMemory: false },
+      );
+      expect(mockedSynthesizeSpeech).toHaveBeenCalledWith('Lights are on.');
+      expect(response.headers['x-transcript']).toBe(encodeURIComponent('Turn on the lights'));
+      expect(response.headers['x-response']).toBe(encodeURIComponent('Lights are on.'));
+    });
+
+    it('processes base64 audio input via STT then returns audio/mpeg', async () => {
+      enableMemoryPool();
+      const fakeAudio = Buffer.from('fake audio bytes').toString('base64');
+      await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({ audio: fakeAudio, filename: 'recording.webm' })
+        .expect(200);
+
+      expect(mockedTranscribeAudio).toHaveBeenCalledWith(
+        expect.any(Buffer),
+        'recording.webm',
+      );
+      expect(mockedExecuteAICommand).toHaveBeenCalledWith(
+        'Turn on the lights',
+        expect.anything(),
+        [],
+        undefined,
+        undefined,
+        expect.stringContaining('long-term memory'),
+        'test-user-123',
+        // Hindsight is unconfigured in tests, so personal memory is never offered.
+        { personalMemory: false },
+      );
+    });
+
+    it('defaults filename to audio.webm when not provided', async () => {
+      const fakeAudio = Buffer.from('fake').toString('base64');
+      await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({ audio: fakeAudio })
+        .expect(200);
+
+      expect(mockedTranscribeAudio).toHaveBeenCalledWith(
+        expect.any(Buffer),
+        'audio.webm',
+      );
+    });
+
+    it('returns 500 when STT throws', async () => {
+      mockedTranscribeAudio.mockRejectedValue(new Error('STT failed'));
+      const fakeAudio = Buffer.from('fake').toString('base64');
+      const response = await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({ audio: fakeAudio })
+        .expect(500);
+
+      expect(response.body.error).toBe('STT failed');
+    });
+
+    it('returns 500 when TTS throws', async () => {
+      mockedSynthesizeSpeech.mockRejectedValue(new Error('TTS failed'));
+      const response = await request(app)
+        .post('/voice')
+        .set('Authorization', oidcAuthHeader)
+        .send({ text: 'hello' })
+        .expect(500);
+
+      expect(response.body.error).toBe('TTS failed');
+    });
+  });
+});
