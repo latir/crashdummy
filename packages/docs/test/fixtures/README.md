@@ -6,6 +6,7 @@ Small fixture repos for the `crashdummy-docs` checks. Each folder has a `README.
 
 | Fixture                | What it covers                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-definitions` | Claude Code and Cursor subagents, Copilot and OpenCode skills: description loads; formats no doc confirms stay undiscovered. |
 | `clean`                | A well-kept repo: no findings, score 100.                                                                                                   |
 | `cursor-mdc`           | A Cursor rule links repo files with `mdc:` links: the linked `.md` file is on demand, and a missing target is one stale path.               |
 | `duplicated`           | The same section in `CLAUDE.md` and a cursor rule. Different agent tools read them, so neither copy is dead: score 100.                     |

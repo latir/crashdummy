@@ -1,0 +1,6 @@
+---
+name: ci
+description: Debugs failing CI jobs.
+---
+
+Read the failing job log, find the first error and fix its cause.

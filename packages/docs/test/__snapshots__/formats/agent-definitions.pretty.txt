@@ -1,0 +1,31 @@
+crashdummy-docs: ~39 always-loaded tokens, score 100/100 (7 agent-facing files in .)
+
+  always loaded  ~39 tokens
+  conditional    ~6 tokens
+  on demand      ~150 tokens
+  dead           ~0 tokens
+  findings       0
+  score          100/100
+
+Always loaded
+  ~8 tokens         .claude/agents/review/security.md (description)
+  ~12 tokens        .claude/agents/reviewer.md (description)
+  ~7 tokens         .cursor/agents/verifier.md (description)
+  ~6 tokens         .github/skills/ci/SKILL.md (description)
+  ~6 tokens         .opencode/skills/release/SKILL.md (description)
+
+Conditional
+  ~6 tokens         apps/web/.claude/agents/web.md (description)
+
+On demand
+  ~22 tokens        .claude/agents/review/security.md (body; file 119 B)
+  ~26 tokens        .claude/agents/reviewer.md (body; file 150 B)
+  ~21 tokens        .cursor/agents/verifier.md (body; file 109 B)
+  ~25 tokens        .github/skills/ci/SKILL.md (body; file 121 B)
+  ~15 tokens  58 B  .opencode/skills/bare/SKILL.md
+  ~21 tokens        .opencode/skills/release/SKILL.md (body; file 107 B)
+  ~20 tokens        apps/web/.claude/agents/web.md (body; file 102 B)
+
+No findings.
+
+Token counts are estimates (~): characters / 4.

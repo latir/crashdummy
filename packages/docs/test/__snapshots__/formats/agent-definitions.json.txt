@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "root": ".",
+  "files": [
+    {
+      "path": ".claude/agents/review/security.md",
+      "harnesses": [
+        "claude-agents"
+      ],
+      "load": "on-demand",
+      "bytes": 119,
+      "tokens": 30,
+      "descriptionTokens": 8,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".claude/agents/reviewer.md",
+      "harnesses": [
+        "claude-agents"
+      ],
+      "load": "on-demand",
+      "bytes": 150,
+      "tokens": 38,
+      "descriptionTokens": 12,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".cursor/agents/verifier.md",
+      "harnesses": [
+        "cursor-agents"
+      ],
+      "load": "on-demand",
+      "bytes": 109,
+      "tokens": 28,
+      "descriptionTokens": 7,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".github/skills/ci/SKILL.md",
+      "harnesses": [
+        "copilot-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 121,
+      "tokens": 31,
+      "descriptionTokens": 6,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": ".opencode/skills/bare/SKILL.md",
+      "harnesses": [
+        "opencode-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 58,
+      "tokens": 15
+    },
+    {
+      "path": ".opencode/skills/release/SKILL.md",
+      "harnesses": [
+        "opencode-skills"
+      ],
+      "load": "on-demand",
+      "bytes": 107,
+      "tokens": 27,
+      "descriptionTokens": 6,
+      "descriptionLoad": "always"
+    },
+    {
+      "path": "apps/web/.claude/agents/web.md",
+      "harnesses": [
+        "claude-agents"
+      ],
+      "load": "on-demand",
+      "bytes": 102,
+      "tokens": 26,
+      "descriptionTokens": 6,
+      "descriptionLoad": "conditional"
+    }
+  ],
+  "findings": [],
+  "score": 100,
+  "totals": {
+    "alwaysLoadedTokens": 39,
+    "conditionalTokens": 6,
+    "onDemandTokens": 150,
+    "deadTokens": 0
+  }
+}

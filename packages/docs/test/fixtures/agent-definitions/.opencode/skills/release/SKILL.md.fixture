@@ -1,0 +1,6 @@
+---
+name: release
+description: Prepares release notes.
+---
+
+Collect merged changes and group them by type.
