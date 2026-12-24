@@ -575,12 +575,25 @@ describe('second review', () => {
       expect(shape(named)).toEqual(shape(inline));
     });
 
-    test('still stops after one level', () => {
-      const s = sum(`function deep() { expect(1).toBe(1); }
+    test('follows helpers three levels deep and stops after that', () => {
+      const three = sum(`function deep() { expect(1).toBe(1); }
         function check() { deep(); }
         function body() { check(); }
         test('x', body);`);
-      expect(shape(s)).toEqual({ x: [] });
+      expect(shape(three)).toEqual({ x: ['toBe:4'] });
+      const four = sum(`function deepest() { expect(1).toBe(1); }
+        function deeper() { deepest(); }
+        function deep() { deeper(); }
+        function check() { deep(); }
+        function body() { check(); }
+        test('x', body);`);
+      expect(shape(four)).toEqual({ x: [] });
+    });
+
+    test('a helper that calls itself is read once', () => {
+      const s = sum(`function check(n) { expect(n).toBe(1); if (n) check(n - 1); }
+        test('x', () => { check(2); });`);
+      expect(shape(s)).toEqual({ x: ['toBe:4'] });
     });
 
     test('helpers declared after the test are found', () => {

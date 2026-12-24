@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 15;
+export const SUMMARY_VERSION = 19;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -262,6 +262,17 @@ const CHAI_WORDS = new Set([
   'all',
   'itself',
 ]);
+/**
+ * Chai call matchers after which the chain asserts on something else: in
+ * `expect(o).to.have.property('count').that.equals(2)`, `equals` checks `o.count`.
+ */
+const CHAI_SUBJECT_CHANGERS = new Set([
+  'property',
+  'ownProperty',
+  'nestedProperty',
+  'ownPropertyDescriptor',
+]);
+
 /**
  * Chai assertions that are a property, not a call: `expect(x).to.be.true`,
  * `expect(spy).to.have.been.calledOnce` (sinon-chai), `await expect(p).to.be.rejected`
@@ -658,6 +669,7 @@ class AssertionFinder {
       const method = c['computed'] === true ? undefined : str(child(c, 'property') ?? c, 'name');
       if (
         method &&
+        !(written && this.localState(written) !== 'none') &&
         CDK_TEMPLATE_ASSERTIONS.has(method) &&
         CDK_ASSERTION_MODULES.some((m) => this.imports(m))
       ) {
@@ -780,6 +792,8 @@ class AssertionFinder {
     let chai = false;
     /** `value.should.equal(1)`: chai's `should` style, where the value is the object of `should`. */
     let should: AstNode | undefined;
+    /** The nearest earlier chai call that moved what the chain checks (`.property('count')`). */
+    let moved: AstNode | undefined;
     for (;;) {
       if (obj.type === 'MemberExpression' && obj['computed'] !== true) {
         const p = child(obj, 'property');
@@ -815,8 +829,14 @@ class AssertionFinder {
         const p = c?.type === 'MemberExpression' ? child(c, 'property') : undefined;
         const name = p ? str(p, 'name') : undefined;
         const inner = c ? child(c, 'object') : undefined;
-        if (!name || !inner || !TYPE_SELECTOR_CALLS.has(name)) break;
-        selectors = true;
+        if (!name || !inner) break;
+        if (TYPE_SELECTOR_CALLS.has(name)) selectors = true;
+        else if (CHAI_MATCHERS.has(name) && !isJestStyle(matcher)) {
+          // `expect(o).to.have.property('count').that.equals(2)`: an assertion earlier in the
+          // chain, recorded on its own, that the chain goes on past
+          chai = true;
+          if (CHAI_SUBJECT_CHANGERS.has(name)) moved ??= obj;
+        } else break;
         obj = unwrap(inner);
       } else break;
     }
@@ -854,7 +874,7 @@ class AssertionFinder {
       !isJestStyle(matcher) &&
       (chai || chaiExpect || CHAI_MATCHERS.has(matcher) || CHAI_PROPERTY_ASSERTIONS.has(matcher));
     const name = isChai ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
-    const subject = children(obj, 'arguments')[0];
+    const subject = moved ?? children(obj, 'arguments')[0];
     return {
       ref: {
         name,
@@ -1092,7 +1112,7 @@ interface Binding extends BindingInfo {
   derived?: MockState;
   /** Declared by hoisting but not reached yet: what it will be is not known. */
   pending?: boolean;
-  /** A named function, followed one level deep when a test calls it. */
+  /** A named function, followed (up to `HELPER_LEVELS` deep) when a test calls it. */
   helper?: HelperDef;
   /** `const page = { expectOk() {} }`: methods that run when called as `page.expectOk()`. */
   methods?: Map<string, HelperDef>;
@@ -1216,6 +1236,17 @@ interface Frame {
   timeout: number | undefined;
 }
 
+/** What expanding a test's code collects. */
+interface ExpandOut {
+  uses: MatcherUse[];
+  timeout?: number;
+  facts: AssertionFact[];
+  /** Which step of the test the next check is in: calls and assignments between checks move on. */
+  step: number;
+  /** Where the last check ends: calls inside it (`expect(x)`) are part of it, not a step. */
+  within: number;
+}
+
 type Entry =
   | {
       pos: number;
@@ -1237,7 +1268,9 @@ type Entry =
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
   /** A timeout set from inside a test or a helper, applied to the test that runs it. */
-  | { pos: number; timeout: number };
+  | { pos: number; timeout: number }
+  /** An assignment or `++`: what a later check sees may differ from what an earlier one saw. */
+  | { pos: number; mutation: true };
 
 interface RawTest {
   name: string;
@@ -1272,6 +1305,12 @@ interface RawTest {
   /** A branch of a conditional (`ci ? test(...) : test.skip(...)`): where the conditional starts. */
   alternativeOf?: number;
 }
+
+/**
+ * How deep helpers in the same file are followed from a test: a helper, the helpers it calls, and
+ * theirs. Enough for a helper wrapped once or twice; deeper chains are rare and cost walk time.
+ */
+export const HELPER_LEVELS = 3;
 
 /** Statements and expressions that may skip what they contain, or run it more than once. */
 const GUARDS = new Set([
@@ -2453,8 +2492,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     },
     'MethodDefinition:exit': popTarget,
 
+    UpdateExpression(node) {
+      push({ pos: node.start, mutation: true });
+    },
+
     // fn = vi.fn(), helper = () => ..., obj.check = () => ...
     AssignmentExpression(node) {
+      push({ pos: node.start, mutation: true });
       if (node['operator'] !== '=') return;
       const leftRaw = child(node, 'left');
       const rightRaw = child(node, 'right');
@@ -2511,13 +2555,25 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       return undefined;
     };
 
-    /** Matchers and timeout effects of some code, with helper calls followed `follow` level(s). */
+    /**
+     * Matchers and timeout effects of some code, with helper calls followed `levels` deep: a helper
+     * that calls another helper (`readRows(page)` wrapping `readPicker(page, placeholder)`) is
+     * read through. `inside` holds the helpers already being read, so recursion stops.
+     */
     const expand = (
       entries: readonly Entry[],
-      out: { uses: MatcherUse[]; timeout?: number; facts: AssertionFact[] },
-      follow: boolean,
+      out: ExpandOut,
+      levels: number,
+      inside: ReadonlySet<HelperDef> = new Set(),
     ): void => {
-      for (const entry of [...entries].sort((a, b) => a.pos - b.pos)) {
+      // an assertion before the calls inside it (`expect(x)` starts where the assertion does)
+      const order = (e: Entry): number => ('ref' in e ? 0 : 1);
+      for (const entry of [...entries].sort((a, b) => a.pos - b.pos || order(a) - order(b))) {
+        if ('mutation' in entry) {
+          out.step++;
+          continue;
+        }
+        if (!('ref' in entry) && !('timeout' in entry) && entry.pos >= out.within) out.step++;
         if ('ref' in entry) {
           const pending = entry.pendingCall;
           if (
@@ -2531,7 +2587,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           ) {
             continue;
           }
-          const use = toUse(entry);
+          const use: MatcherUse = toUse(entry);
+          if (inside.size > 0) use.viaHelper = true;
+          if (out.step > 0) use.step = out.step;
+          out.within = entry.node.end;
           const resolved = lattice.resolveMatcher(entry.ref);
           out.uses.push(use);
           out.facts.push({
@@ -2544,7 +2603,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             subject: entry.subject,
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
-            viaHelper: !follow,
+            viaHelper: inside.size > 0,
             known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
@@ -2554,9 +2613,15 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
               (use.name.startsWith('chai.') && entry.ref.modifiers?.includes('resolves') === true),
           });
         } else if ('timeout' in entry) out.timeout = entry.timeout;
-        else if (follow) {
+        else if (levels > 0) {
           const def = helperOf(entry);
-          if (def) expand(def.entries, out, false);
+          if (def && !inside.has(def)) {
+            // positions in the helper are not comparable with those here
+            const within = out.within;
+            out.within = -1;
+            expand(def.entries, out, levels - 1, new Set([...inside, def]));
+            out.within = within;
+          }
         }
       }
     };
@@ -2695,19 +2760,16 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const used = new Set<string>();
     const counters = new Map<string, number>();
     const cases: TestCase[] = all.map((t) => {
-      const out: { uses: MatcherUse[]; timeout?: number; facts: AssertionFact[] } = {
-        uses: [],
-        facts: [],
-      };
+      const out: ExpandOut = { uses: [], facts: [], step: 0, within: -1 };
       // `test('x', namedFn)`: the named function is the test body, so it is expanded exactly like
-      // an inline body, with one level of helper calls.
+      // an inline body, with helper calls followed up to HELPER_LEVELS deep.
       const callback = t.fnRef
         ? t.fnRef.def !== undefined
           ? (t.fnRef.def ?? undefined)
           : t.fnRef.scope.lookup(str(t.fnRef.node, 'name') ?? '')?.helper
         : undefined;
-      if (callback) expand(callback.entries, out, true);
-      expand(t.entries, out, true);
+      if (callback) expand(callback.entries, out, HELPER_LEVELS);
+      expand(t.entries, out, HELPER_LEVELS);
 
       // Ids are unique even when a title already looks like a suffixed one ('x', 'x', 'x #2').
       const base = [...t.path, t.name].join(' > ');

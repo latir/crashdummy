@@ -217,33 +217,33 @@
       }
     },
     "integrity/assertions-dropped": {
-      "fired": 18,
-      "labelled": 15,
-      "truePositives": 0,
-      "precision": 0,
+      "fired": 19,
+      "labelled": 9,
+      "truePositives": 9,
+      "precision": 1,
       "precisionInterval": {
-        "low": 0,
-        "high": 0.20388926630434784
+        "low": 0.7008472464490407,
+        "high": 1
       },
       "randomSet": {
         "problems": 0,
         "caught": 0,
         "recall": null,
-        "falsePositives": 1,
-        "tests": 459
+        "falsePositives": 0,
+        "tests": 458
       },
       "agreement": {
         "cohen": {
-          "opus-sonnet": 0,
-          "opus-haiku": 0,
-          "sonnet-haiku": 0
+          "opus-sonnet": 0.9174674213505346,
+          "opus-haiku": 0.7463592233009718,
+          "sonnet-haiku": 0.6195546950629228
         },
-        "fleiss": -0.00031999999979297753,
-        "items": 1042
+        "fleiss": 0.7926779266470013,
+        "items": 1045
       },
       "groundTruth": {
         "human": 0,
-        "models": 1041
+        "models": 1035
       }
     },
     "integrity/matcher-weakened": {
@@ -381,17 +381,17 @@
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
-      "findings": 48,
-      "decided": 34,
-      "truePositives": 14,
-      "disputed": 14,
-      "decoys": 48,
-      "decoysDecided": 48,
+      "findings": 42,
+      "decided": 36,
+      "truePositives": 32,
+      "disputed": 6,
+      "decoys": 54,
+      "decoysDecided": 53,
       "decoyProblems": 0,
-      "precision": 0.4117647058823529,
+      "precision": 0.8888888888888888,
       "precisionInterval": {
-        "low": 0.26365737785688864,
-        "high": 0.5777869585348072
+        "low": 0.7468487098496367,
+        "high": 0.9559343109125816
       },
       "decoyRate": 0
     },
@@ -508,9 +508,9 @@
       "precision": 1
     },
     "integrity/assertions-dropped": {
-      "labelled": 49,
-      "truePositives": 14,
-      "precision": 0.2857142857142857
+      "labelled": 45,
+      "truePositives": 41,
+      "precision": 0.9111111111111111
     },
     "integrity/matcher-weakened": {
       "labelled": 11,

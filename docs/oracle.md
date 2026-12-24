@@ -4,7 +4,7 @@ Oracle rules ask one question of a single test file: does each test check what t
 
 | Rule                            | Fires when                                                                                                                           | Evidence | Penalty / cap | Gate    |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------------- | ------- |
-| `oracle/no-assertion`           | A test has no assertion, after following local helpers one level deep.                                                               | strong   | 15 / 30       | yes     |
+| `oracle/no-assertion`           | A test has no assertion, after following local helpers up to three levels deep.                                                      | strong   | 15 / 30       | yes     |
 | `oracle/tautological-assertion` | The checked value is a literal, or a plain reference is compared with itself (`expect(x).toBe(x)`).                                  | strong   | 15 / 30       | yes     |
 | `oracle/swallowed-async`        | An `.resolves` / `.rejects` assertion is not awaited or returned, `expect` runs in a dropped `.then`, or an async test takes `done`. | strong   | 10 / 20       | yes     |
 | `oracle/mocks-subject`          | `vi.mock` / `jest.mock` replaces the module the test file is named after (`cart.test.ts` and `./cart`).                              | moderate | 15 / 30       | not yet |
@@ -26,7 +26,7 @@ Any other name has to be listed in `assertFunctionNames` (`*` is a wildcard, mat
 { "assertFunctionNames": ["verifyReady", "check*", "helpers.verify*"] }
 ```
 
-Helpers in the same file are followed one level deep without any configuration, whatever they are called. That includes one named `expectOk`: if its body asserts nothing, calling it is not an assertion. The name is only trusted when the code cannot be read.
+Helpers in the same file are followed up to three levels deep (a helper, the helpers it calls, and theirs) without any configuration, whatever they are called. That includes one named `expectOk`: if its body asserts nothing, calling it is not an assertion. The name is only trusted when the code cannot be read.
 
 ## What counts as an assertion
 

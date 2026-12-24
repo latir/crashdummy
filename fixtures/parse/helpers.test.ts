@@ -32,7 +32,7 @@ test('calls helper twice', () => {
   expectValid(render('d'));
 });
 
-test('helper that calls a helper is followed one level only', () => {
+test('helper that calls a helper is followed', () => {
   twoLevels();
 });
 

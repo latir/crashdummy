@@ -28,8 +28,8 @@
     "reason": "only 3 labelled findings, need 20"
   },
   "integrity/assertions-dropped": {
-    "default": "off",
-    "reason": "precision 29% is below 90%"
+    "default": "on",
+    "reason": "precision 91% over 45 findings"
   },
   "integrity/matcher-weakened": {
     "default": "off",

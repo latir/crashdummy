@@ -17,7 +17,7 @@ const titleOf = (id: string): string => {
 
 /**
  * A test that runs code but checks nothing passes whatever the code does. Assertions inside local
- * helpers the test calls count, one level deep. A helper imported from another file cannot be
+ * helpers the test calls count, up to three levels deep. A helper imported from another file cannot be
  * followed: it counts when it is named `expectX` or `assertX`, and otherwise its name has to be
  * listed in `assertFunctionNames`.
  */
