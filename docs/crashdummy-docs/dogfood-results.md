@@ -1,10 +1,12 @@
-# Dogfood results: crashdummy docs v0 (CD-34, CD-35, CD-41, CD-42)
+# Dogfood results: crashdummy docs v0 (CD-34, CD-35, CD-41, CD-42, CD-44)
 
 crashdummy docs v0 was run on this repo and on six open-source repos that keep agent files: AGENTS.md, CLAUDE.md, Claude rules and skills, Cursor rules and Copilot instructions. Every finding got a manual verdict. Every one of the 84 findings was a true positive. The tool takes under 100 ms on a normal repo. It is still too slow on large monorepos.
 
 CD-41 added eight more repos, chosen for formats the first set lacked: nested AGENTS.md and CLAUDE.md, GEMINI.md, Cursor skills, Claude commands, Windsurf rules and `.cursorrules`. The first run on them found 3 missed formats and 42 false positives (precision 98.1% on 2,184 findings); all are fixed test-first, and the 15-repo set now has 2,266 findings, every one a true positive. See [Second round (CD-41)](#second-round-cd-41).
 
 CD-35 records large-repo timings with a per-phase breakdown in `bench/docs-history.jsonl`, measures three ways to speed them up and keeps the current behaviour. See [Large repos (CD-35)](#large-repos-cd-35).
+
+CD-44 makes the large repos faster with output-identical changes: mastra 2,390 to 1,908 ms, packmind 1,850 to 1,376 ms, twenty 1,465 to 1,440 ms (median wall time, same session); every report of the 15 repos is byte-identical. See [Speed-ups (CD-44)](#speed-ups-cd-44).
 
 CD-42 reports a whole copied agent file once instead of once per section (spec §7). On the same 15 repos the findings drop from 2,266 to 695 (duplicates 2,171 to 600), with every score and token total unchanged. See [Whole copied files (CD-42)](#whole-copied-files-cd-42).
 
@@ -255,12 +257,39 @@ Each measured on this machine in one session.
 
 **Keep the current behaviour: none of (a), (b) or (c).** (a) gains nothing on this machine and adds a second code path to keep equal; (b) gives up the only true positives the symbol check has found, and twenty still misses the budget; (c) saves about half a second at the price of writing files, against ADR 0001. Large monorepos stay outside the 300 ms budget (spec §10), measured in `bench/docs-history.jsonl` so a regression shows. No behaviour changes, so there is no ADR.
 
-The breakdown points at cheaper, output-identical work for a later ticket, each to be proven by unchanged fixtures and dogfood output:
+The breakdown points at cheaper, output-identical work for a later ticket, each to be proven by unchanged fixtures and dogfood output (all four done in CD-44, [below](#speed-ups-cd-44)):
 
 - `stale/missing-path` rescans every repo path once per span that is anchored but not found (`foundAsSuffix`): 341 ms on packmind, 223 ms on mastra.
 - The presence search's alternation regex: 705 ms on mastra.
 - Discovery tests every path against every registry pattern: 159 to 207 ms on the large repos.
 - The repo index used by `stale/missing-path` walks the tree a second time instead of reusing the walk.
+
+## Speed-ups (CD-44)
+
+Output-identical changes aimed at the CD-35 breakdown, measured on the same 4-core machine (Intel Xeon at 2.1 GHz, 16 GB, Linux, Node 22.23). `node bench/docs.mjs --phases --runs 5` ran three times on the base build (`origin/main` at `2ff6327`, CD-35 merged) and three times on this branch, interleaved, on the pinned checkouts; each cell is the median of the three rounds of medians of 5, in ms. `missing-symbol` includes its export index and presence search; `Read` is the file reads in the checks. The machine was noisy: twenty's in-process total moved 150 ms between rounds of one build.
+
+| Repo     | Build | Wall      | Startup | git | Walk | Discovery | Read | missing-symbol (presence search) | missing-path | duplicate | missing-script |
+| -------- | ----- | --------- | ------- | --- | ---- | --------- | ---- | -------------------------------- | ------------ | --------- | -------------- |
+| twenty   | base  | 1,465     | 57      | 200 | 144  | 190       | 495  | 235 (0)                          | 37           | 104       | 9              |
+| twenty   | CD-44 | **1,440** | 57      | 184 | 193  | 106       | 523  | 226 (0)                          | 23           | 88        | 7              |
+| mastra   | base  | 2,390     | 67      | 67  | 71   | 152       | 479  | 1,042 (610)                      | 213          | 237       | 70             |
+| mastra   | CD-44 | **1,908** | 76      | 71  | 76   | 122       | 484  | 636 (278)                        | 132          | 237       | 47             |
+| packmind | base  | 1,850     | 63      | 21  | 25   | 168       | 123  | 421 (202)                        | 354          | 550       | 95             |
+| packmind | CD-44 | **1,376** | 53      | 22  | 28   | 131       | 123  | 350 (195)                        | 163          | 418       | 72             |
+
+twenty's walk, git and reads are noise between rounds (the walk does the same work as before); seven interleaved single runs put its in-process total at a median of 1,418 ms (base) and 1,333 ms (CD-44). Its remaining time is fixed cost: `git ls-files` for ignored paths, the walk, and reading 146 MB of sources for the export index. The `--record` lines in [`bench/docs-history.jsonl`](../../bench/docs-history.jsonl) (commit `9ce34aa76e9b`) cover the six large repos.
+
+What changed, in order of gain:
+
+- **Presence search (mastra −330 ms).** One alternation regex over 190 MB, where the last names are found 144 MB in, became a sampled trigram filter (`checks/presence.ts`). Names are ASCII identifiers, so a whole-word occurrence is a whole token and two names never overlap: each can be looked for on its own. A name of 6+ characters is found by testing only the trigrams that end every `m − 2` positions (`m`, the shortest name still sought), since every occurrence covers one of them; shorter names use `indexOf`; every hit passes the regex's word-boundary and comment-line tests. A per-name `indexOf` and a hand-written tokenizer were measured first and were no faster than the regex.
+- **`foundAsSuffix` (packmind and mastra, part of −190 and −80 ms in missing-path).** Each anchored span that did not exist grouped every repo path by directory; a name index built once now looks up only the entries named as the module match asks (exact names, and for an extensionless name the entries whose stem is it). `moduleMatch` holds for a directory listing when it holds for one of its names, so grouping never mattered.
+- **`proseLines` memoized (packmind −100 ms across checks).** Discovery and the checks masked each agent file's fences and code spans about eight times; the result is cached per text and returned frozen.
+- **Sections split once per distinct text (packmind duplicate −130 ms).** packmind's 406 agent files hold 200 distinct texts (mirrored skills and rules); units and sentences are computed once per text, word ids still per file in the same order.
+- **Registry literal prefilter (discovery −30 to −85 ms).** A path without a glob's longest literal run cannot match it, so the regex runs only on paths that contain it.
+- **Shared directory listings (mastra missing-path −30 ms).** The repo index of the stale checks walked the tree again; the walk and the checks now share one listing per directory in a run.
+- **Export index pre-check (mastra ~−35 ms self time).** An exported name is checked by its end characters before any key string is built.
+
+How identity was verified: before any change, the built bin's `json`, `agent` and `pretty` reports (and exit codes) of all 15 dogfood repos were saved; after each commit the same capture was compared with `diff -r`, empty every time. Fixture snapshots, the growth tests and `pnpm test:dogfood` pass unchanged. New tests pin each rewritten matcher to the old one: `presence.test.ts` (the old regex kept as the reference: word boundaries, names inside longer words, `$` and `_`, non-ASCII neighbours, comment lines, CRLF, escapes, shared trigrams, a name only in the last text, 300 random rounds, rebuild count, linear growth), `repo-suffix.test.ts` (`hasSuffix` and `foundAsSuffix` against the full scan, fixed and random trees; the shared lister), `registry.test.ts` (`entryMatches` against the plain regex for every glob) and `references.test.ts` (memoized and frozen).
 
 ## Outcome check (§11 row 6)
 
