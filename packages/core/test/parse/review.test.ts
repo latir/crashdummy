@@ -1287,3 +1287,61 @@ describe('review round 5, scope and ordering', () => {
     expect(t.tests[0]!.timeoutMs).toBe(5000);
   });
 });
+
+describe('fourth review: wrappers', () => {
+  test('a wrapper assigned before its call reads its inline bodies', () => {
+    const s = sum(`let wrapped;
+      wrapped = (name, fn) => test(name, fn);
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(shape(s)).toEqual({ x: ['toBe:4'] });
+  });
+
+  test('a reassigned named body that skips itself skips the test', () => {
+    const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+      let body;
+      body = () => { test.skip(); expect(1).toBe(1); };
+      wrapped('x', body);`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['x', 'skip']]);
+  });
+
+  test('a registration in finally runs as well as the returned one', () => {
+    const s = sum(`function wrapped(name, fn) {
+        try { return test(name, fn); } finally { test.only(name, fn); }
+      }
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(s.tests.map((t) => t.modifier)).toEqual([undefined, 'only']);
+  });
+
+  test('an unguarded return ends the wrapper: what follows it is not a test', () => {
+    const s = sum(`function wrapped(name, fn) {
+        return test.skip(name, fn);
+        test(name, fn);
+      }
+      wrapped('x', () => { expect(1).toBe(1); });`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([['x', 'skip']]);
+  });
+
+  test('a title that is not a literal keeps the call text and location', () => {
+    const s = sum(`function wrapped(name, fn) { return test(name, fn); }
+      const title = 'a';
+      wrapped(title, () => { expect(1).toBe(1); });
+      wrapped(\`b \${title}\`, () => { expect(2).toBe(2); });`);
+    expect(s.tests.map((t) => [t.id, t.loc.line])).toEqual([
+      ['title', 3],
+      ['`b ${title}`', 4],
+    ]);
+  });
+
+  test('a body that was not a local helper at the call keeps no later skip', () => {
+    const s = sum(`import { importedBody } from './bodies.js';
+      function wrapped(name, fn) { return test(name, fn); }
+      let body = importedBody;
+      wrapped('x', body);
+      body = () => { test.skip(); };
+      wrapped('y', body);`);
+    expect(s.tests.map((t) => [t.id, t.modifier])).toEqual([
+      ['x', undefined],
+      ['y', 'skip'],
+    ]);
+  });
+});
