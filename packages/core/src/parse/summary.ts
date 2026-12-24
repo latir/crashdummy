@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 18;
+export const SUMMARY_VERSION = 19;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -1236,6 +1236,17 @@ interface Frame {
   timeout: number | undefined;
 }
 
+/** What expanding a test's code collects. */
+interface ExpandOut {
+  uses: MatcherUse[];
+  timeout?: number;
+  facts: AssertionFact[];
+  /** Which step of the test the next check is in: calls and assignments between checks move on. */
+  step: number;
+  /** Where the last check ends: calls inside it (`expect(x)`) are part of it, not a step. */
+  within: number;
+}
+
 type Entry =
   | {
       pos: number;
@@ -1257,7 +1268,9 @@ type Entry =
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
   /** A timeout set from inside a test or a helper, applied to the test that runs it. */
-  | { pos: number; timeout: number };
+  | { pos: number; timeout: number }
+  /** An assignment or `++`: what a later check sees may differ from what an earlier one saw. */
+  | { pos: number; mutation: true };
 
 interface RawTest {
   name: string;
@@ -2479,8 +2492,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     },
     'MethodDefinition:exit': popTarget,
 
+    UpdateExpression(node) {
+      push({ pos: node.start, mutation: true });
+    },
+
     // fn = vi.fn(), helper = () => ..., obj.check = () => ...
     AssignmentExpression(node) {
+      push({ pos: node.start, mutation: true });
       if (node['operator'] !== '=') return;
       const leftRaw = child(node, 'left');
       const rightRaw = child(node, 'right');
@@ -2544,11 +2562,18 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
      */
     const expand = (
       entries: readonly Entry[],
-      out: { uses: MatcherUse[]; timeout?: number; facts: AssertionFact[] },
+      out: ExpandOut,
       levels: number,
       inside: ReadonlySet<HelperDef> = new Set(),
     ): void => {
-      for (const entry of [...entries].sort((a, b) => a.pos - b.pos)) {
+      // an assertion before the calls inside it (`expect(x)` starts where the assertion does)
+      const order = (e: Entry): number => ('ref' in e ? 0 : 1);
+      for (const entry of [...entries].sort((a, b) => a.pos - b.pos || order(a) - order(b))) {
+        if ('mutation' in entry) {
+          out.step++;
+          continue;
+        }
+        if (!('ref' in entry) && !('timeout' in entry) && entry.pos >= out.within) out.step++;
         if ('ref' in entry) {
           const pending = entry.pendingCall;
           if (
@@ -2562,8 +2587,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           ) {
             continue;
           }
-          const use =
-            inside.size > 0 ? { ...toUse(entry), viaHelper: true as const } : toUse(entry);
+          const use: MatcherUse = toUse(entry);
+          if (inside.size > 0) use.viaHelper = true;
+          if (out.step > 0) use.step = out.step;
+          out.within = entry.node.end;
           const resolved = lattice.resolveMatcher(entry.ref);
           out.uses.push(use);
           out.facts.push({
@@ -2588,8 +2615,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         } else if ('timeout' in entry) out.timeout = entry.timeout;
         else if (levels > 0) {
           const def = helperOf(entry);
-          if (def && !inside.has(def))
+          if (def && !inside.has(def)) {
+            // positions in the helper are not comparable with those here
+            const within = out.within;
+            out.within = -1;
             expand(def.entries, out, levels - 1, new Set([...inside, def]));
+            out.within = within;
+          }
         }
       }
     };
@@ -2728,10 +2760,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const used = new Set<string>();
     const counters = new Map<string, number>();
     const cases: TestCase[] = all.map((t) => {
-      const out: { uses: MatcherUse[]; timeout?: number; facts: AssertionFact[] } = {
-        uses: [],
-        facts: [],
-      };
+      const out: ExpandOut = { uses: [], facts: [], step: 0, within: -1 };
       // `test('x', namedFn)`: the named function is the test body, so it is expanded exactly like
       // an inline body, with helper calls followed up to HELPER_LEVELS deep.
       const callback = t.fnRef

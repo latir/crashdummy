@@ -35,9 +35,15 @@ function covers(a: MatcherUse, m: MatcherUse): boolean {
  */
 const identified = (m: MatcherUse): boolean => m.subjectKey !== undefined && !m.viaHelper;
 
+/**
+ * A copy is the same check at the same moment: `expect(store.status).toBe('ready')` before and
+ * after `await store.refresh()` are two checks.
+ */
+const copyKey = (m: MatcherUse): string => `${shape(m)}|${m.step ?? 0}`;
+
 /** How many different checks there are: exact copies of an identified check count once. */
 const distinct = (ms: readonly MatcherUse[]): number =>
-  new Set(ms.filter(identified).map(shape)).size + ms.filter((m) => !identified(m)).length;
+  new Set(ms.filter(identified).map(copyKey)).size + ms.filter((m) => !identified(m)).length;
 
 /** The assertions of `before` that `after` no longer has, identical ones cancelling out. */
 function dropped(before: readonly MatcherUse[], after: readonly MatcherUse[]): MatcherUse[] {
@@ -91,8 +97,8 @@ export const assertionsDropped: IntegrityRule = {
       // the same check written twice is one check: dropping a copy is not a drop, and a copy is
       // not lost while the test still has the check
       if (distinct(after.matchers) >= distinct(before.matchers)) continue;
-      const kept = new Set(after.matchers.filter(identified).map(shape));
-      const copy = (m: MatcherUse): boolean => identified(m) && kept.has(shape(m));
+      const kept = new Set(after.matchers.filter(identified).map(copyKey));
+      const copy = (m: MatcherUse): boolean => identified(m) && kept.has(copyKey(m));
       // a new check on the same thing that covers the old one replaces it
       const newHere = dropped(after.matchers, before.matchers);
       const replaced = (m: MatcherUse): boolean => newHere.some((a) => covers(a, m));

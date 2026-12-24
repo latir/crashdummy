@@ -106,6 +106,11 @@ export interface MatcherUse {
    * the helper's parameters, so two calls with different arguments look like the same check.
    */
   viaHelper?: true;
+  /**
+   * Which step of the test the check is in: a call or an assignment outside a check starts the
+   * next one. Two identical checks in different steps check different moments. Missing for step 0.
+   */
+  step?: number;
 }
 
 /** Output of every rule. */
