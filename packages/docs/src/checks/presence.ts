@@ -12,6 +12,10 @@ const ESCAPE = /\\u\{([0-9A-Fa-f]+)\}|\\u([0-9A-Fa-f]{4})/g;
 const NAME = /^[\w$]+$/;
 /** Names this long or longer are found by sampled trigrams; shorter ones by `indexOf`. */
 const SAMPLED = 6;
+/** Up to this many short names, each is found with `indexOf`; past it, by one token pass. */
+const MAX_INDEXOF = 4;
+/** Names per trigram verified one by one; past it, the word token around the hit is looked up. */
+const MAX_BUCKET = 4;
 
 /** `text` with identifier escapes decoded, so `load\u0043onfig` is seen as `loadConfig`. */
 export function decodeEscapes(text: string): string {
@@ -51,22 +55,28 @@ function trigramAt(text: string, e: number): number {
  * A name of `SAMPLED` or more characters is found by trigrams. With `m` the shortest such name
  * still sought, an occurrence of length `len >= m` holds the trigrams ending at `len - 2 >= m - 2`
  * consecutive positions, so one of the positions `2, 2 + (m - 2), 2 + 2(m - 2), …` falls inside
- * it. Only the trigrams ending there are looked up in the names' trigram table; each hit is
- * verified in place. Shorter names are found with `indexOf`. Every candidate passes the same word
- * boundary and comment-line tests as the regex did. Linear: per text, the sampled positions plus
- * the hits, and the tables are rebuilt only when the shortest name sought grows or the names
- * sought halve (`work.builds` counts the builds, for tests).
+ * it. Only the trigrams ending there are looked up in the names' trigram table; a hit is verified
+ * against each name holding the trigram, or, past `MAX_BUCKET` of them, by looking the word token
+ * around it up in `names`, once per token.
+ * Shorter names are found with `indexOf`, or, past `MAX_INDEXOF` of them, by one pass over the
+ * word tokens. Every candidate passes the same word boundary and comment-line tests as the regex
+ * did. Linear in the texts whatever the names (`work.checks` counts the candidates, for tests),
+ * and the trigram set is rebuilt only when the shortest name sought grows or the names sought
+ * halve (`work.builds` counts the builds).
  */
 export function foundInText(
   texts: Iterable<string>,
   names: ReadonlySet<string>,
-  work?: { builds: number },
+  work?: { builds: number; checks?: number },
 ): Set<string> {
   const found = new Set<string>();
   if (names.size === 0) return found;
+  let maxLength = 0;
   for (const name of names) {
     if (!NAME.test(name)) throw new Error(`not an identifier: ${JSON.stringify(name)}`);
+    maxLength = Math.max(maxLength, name.length);
   }
+  const check = work?.checks !== undefined ? () => work.checks!++ : () => {};
   const grams = new Uint8Array(1 << 21); // trigram key → 1 when some sampled name holds it
   let table = new Map<number, (string | number)[]>(); // trigram key → name, offset, name, offset …
   let short: string[] = [];
@@ -124,30 +134,69 @@ export function foundInText(
       }
       return !comment;
     };
+    /** The word token `[start, end)` of `text`, if it is a sought name: found when it counts. */
+    const token = (start: number, end: number) => {
+      check();
+      const length = end - start;
+      if (length > maxLength) return;
+      const word = text.slice(start, end);
+      if (names.has(word) && !found.has(word) && counts(start, length)) found.add(word);
+    };
     const before = found.size;
-    for (const name of short) {
-      if (found.has(name)) continue;
-      for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
-        if (counts(at, name.length)) {
-          found.add(name);
-          break;
+    if (short.length <= MAX_INDEXOF) {
+      for (const name of short) {
+        if (found.has(name)) continue;
+        for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+          check();
+          if (counts(at, name.length)) {
+            found.add(name);
+            break;
+          }
         }
+      }
+    } else {
+      // Many short names: one pass over the word tokens, each looked up once (Copilot round 1
+      // on PR #54: one `indexOf` pass per name is names × text).
+      for (let i = 0; i < n;) {
+        if (!isWord(text.charCodeAt(i))) {
+          i++;
+          continue;
+        }
+        const start = i;
+        while (i < n && isWord(text.charCodeAt(i))) i++;
+        if (i - start < SAMPLED) token(start, i);
       }
     }
     if (found.size === names.size) return found;
     if (step > 0) {
+      // A sampled trigram that some name holds is all word characters, so any occurrence of a
+      // sought name through it is the whole word token around it. A small bucket is verified
+      // name by name; a large one (Copilot round 1 on PR #54: numbered names share every
+      // trigram of their stem, names × text) by looking the token up once, and the samples
+      // inside that token are skipped. Each character is scanned at most once by token lookups.
+      let tokenEnd = 0;
       for (let e = 2; e < n; e += step) {
+        if (e < tokenEnd) continue;
         const key = trigramAt(text, e);
         if (key === -1 || grams[key] === 0) continue;
         const list = table.get(key)!;
-        for (let i = 0; i < list.length; i += 2) {
-          const name = list[i] as string;
-          if (found.has(name)) continue;
-          const at = e - 2 - (list[i + 1] as number);
-          if (at >= 0 && text.startsWith(name, at) && counts(at, name.length)) {
-            if (found.add(name).size === names.size) return found;
+        if (list.length <= 2 * MAX_BUCKET) {
+          for (let i = 0; i < list.length; i += 2) {
+            check();
+            const name = list[i] as string;
+            if (found.has(name)) continue;
+            const at = e - 2 - (list[i + 1] as number);
+            if (at >= 0 && text.startsWith(name, at) && counts(at, name.length)) found.add(name);
           }
+        } else {
+          let start = e - 2;
+          while (start > tokenEnd && isWord(text.charCodeAt(start - 1))) start--;
+          let end = e + 1;
+          while (end < n && isWord(text.charCodeAt(end))) end++;
+          tokenEnd = end;
+          if (end - start >= SAMPLED) token(start, end);
         }
+        if (found.size === names.size) return found;
       }
     }
     if (found.size === before) continue;

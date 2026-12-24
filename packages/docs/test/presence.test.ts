@@ -150,6 +150,54 @@ describe('foundInText (the presence search)', () => {
     expect(work.builds).toBeLessThanOrEqual(1 + Math.ceil(Math.log2(n)) + 3);
   });
 
+  test('a crowded trigram bucket: the token lookup finds the same names as the regex', () => {
+    const names = Array.from({ length: 20 }, (_, i) => `loadConfig${i}`);
+    agree(
+      [
+        'x = loadConfig3 + loadConfig12x + xloadConfig4;\n// loadConfig5\nloadConfigs(); loadConfig7',
+        'loadConfig19',
+        'é loadConfig0é $loadConfig1 loadConfig2$',
+      ],
+      names,
+      ['loadConfig0', 'loadConfig19', 'loadConfig3', 'loadConfig7'],
+    );
+  });
+
+  test('work stays linear in the text when many sought names share trigrams', () => {
+    // Copilot round 1 on PR #54: numbered names share every trigram of their stem, so each
+    // sampled position that hits the stem looked at every name: names × text. The candidates
+    // checked per text must not grow with the number of names.
+    const checksFor = (count: number) => {
+      const names = new Set(
+        Array.from({ length: count }, (_, i) => `loadConfig${String(i).padStart(6, '0')}`),
+      );
+      const work = { builds: 0, checks: 0 };
+      foundInText(['loadConfigs();\n'.repeat(2000)], names, work);
+      return work.checks;
+    };
+    const few = checksFor(10);
+    const many = checksFor(1000);
+    expect(many).toBeLessThanOrEqual(Math.max(few, 1) * 2);
+  });
+
+  test('many short names: work stays linear in the text', () => {
+    // Every string over {a, b} of 2 to 5 letters, searched in one long word over {a, b}: each
+    // name is a substring everywhere and a whole word nowhere.
+    const all: string[] = [];
+    for (let len = 2; len <= 5; len++) {
+      for (let k = 0; k < 2 ** len; k++)
+        all.push(k.toString(2).padStart(len, '0').replace(/0/g, 'a').replace(/1/g, 'b'));
+    }
+    let word = '';
+    for (let i = 0; i < 4000; i++) word += 'ab'[(i * 7 + (i >> 3)) % 2];
+    const checksFor = (count: number) => {
+      const work = { builds: 0, checks: 0 };
+      expect(foundInText([`${word}\n`], new Set(all.slice(0, count)), work).size).toBe(0);
+      return work.checks;
+    };
+    expect(checksFor(all.length)).toBeLessThanOrEqual(Math.max(checksFor(6), 1) * 2);
+  });
+
   test('a name that is not an identifier is refused', () => {
     expect(() => foundInText(['a.b'], new Set(['a.b']))).toThrow(/not an identifier/);
   });
