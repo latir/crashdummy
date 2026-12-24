@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 13;
+export const SUMMARY_VERSION = 15;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -232,6 +232,164 @@ const TYPE_SELECTORS = new Set([
 ]);
 /** `expectTypeOf(fn).parameter(0)`: the same, taking an argument. */
 const TYPE_SELECTOR_CALLS = new Set(['parameter']);
+/**
+ * Chai's language chains and flags: `expect(x).to.be.equal(1)`, `.to.not.have.been.called`. They
+ * read as English and change nothing, except `deep`, which compares by value, and `not`.
+ */
+const CHAI_WORDS = new Set([
+  'to',
+  'be',
+  'been',
+  'is',
+  'that',
+  'which',
+  'and',
+  'has',
+  'have',
+  'with',
+  'at',
+  'of',
+  'same',
+  'but',
+  'does',
+  'still',
+  'also',
+  'deep',
+  'nested',
+  'own',
+  'ordered',
+  'any',
+  'all',
+  'itself',
+]);
+/**
+ * Chai assertions that are a property, not a call: `expect(x).to.be.true`,
+ * `expect(spy).to.have.been.calledOnce` (sinon-chai), `await expect(p).to.be.rejected`
+ * (chai-as-promised), `.to.be.reverted` (hardhat).
+ */
+export const CHAI_PROPERTY_ASSERTIONS = new Set([
+  'true',
+  'false',
+  'null',
+  'undefined',
+  'NaN',
+  'exist',
+  'empty',
+  'ok',
+  'finite',
+  'extensible',
+  'sealed',
+  'frozen',
+  'arguments',
+  'called',
+  'calledOnce',
+  'calledTwice',
+  'calledThrice',
+  'notCalled',
+  'calledWithNew',
+  'rejected',
+  'fulfilled',
+  'reverted',
+]);
+/**
+ * Chai's call matchers. Without chai's words or chai's own `expect`, only these names mark an
+ * assertion as chai's, so Jest's aliases (`lastCalledWith`) and custom matchers keep their names.
+ */
+const CHAI_MATCHERS = new Set([
+  'equal',
+  'equals',
+  'eq',
+  'eql',
+  'eqls',
+  'include',
+  'includes',
+  'contain',
+  'contains',
+  'lengthOf',
+  'length',
+  'match',
+  'matches',
+  'string',
+  'property',
+  'ownProperty',
+  'haveOwnProperty',
+  'ownPropertyDescriptor',
+  'keys',
+  'key',
+  'instanceOf',
+  'instanceof',
+  'a',
+  'an',
+  'above',
+  'gt',
+  'greaterThan',
+  'least',
+  'gte',
+  'greaterThanOrEqual',
+  'below',
+  'lt',
+  'lessThan',
+  'most',
+  'lte',
+  'lessThanOrEqual',
+  'within',
+  'closeTo',
+  'approximately',
+  'throw',
+  'throws',
+  'Throw',
+  'satisfy',
+  'satisfies',
+  'members',
+  'oneOf',
+  'respondTo',
+  'respondsTo',
+  'change',
+  'changes',
+  'increase',
+  'increases',
+  'decrease',
+  'decreases',
+  'by',
+  'rejectedWith',
+  'revertedWith',
+  'revertedWithCustomError',
+  'revertedWithPanic',
+  'emit',
+  'calledWith',
+  'calledWithExactly',
+  'calledWithMatch',
+  'calledOnceWith',
+  'calledOnceWithExactly',
+  'neverCalledWith',
+  'callCount',
+  'returned',
+  'thrown',
+  'calledOn',
+  'calledBefore',
+  'calledAfter',
+  'changeTokenBalance',
+  'changeTokenBalances',
+  'changeEtherBalance',
+  'changeEtherBalances',
+]);
+/** Chai assertions that settle later and must be awaited or returned for a failure to count. */
+export const ASYNC_ASSERTIONS = new Set([
+  'chai.rejected',
+  'chai.fulfilled',
+  'chai.rejectedWith',
+  'chai.reverted',
+  'chai.revertedWith',
+  'chai.revertedWithCustomError',
+  'chai.revertedWithPanic',
+  'chai.emit',
+  'chai.changeTokenBalance',
+  'chai.changeTokenBalances',
+  'chai.changeEtherBalance',
+  'chai.changeEtherBalances',
+]);
+/** Chai names a matcher `chai.<name>` (`chai.deep.equal` under `deep`); the lattice places them. */
+const isJestStyle = (name: string): boolean => /^to[A-Z]/.test(name);
 const EXPECT_ROOTS = new Set([
   'expect',
   'expect.soft',
@@ -332,6 +490,38 @@ function calledNames(body: AstNode): string[] {
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
 
 /** Assertions a test runner puts on the test's own argument (ava, tap): `t.is`, `t.true`, ... */
+/**
+ * Browser waits that name what they wait for and fail the test when it never comes:
+ * `page.waitForURL('**\/list')`, `page.waitForSelector('.row')`, `locator.waitFor()`. A fixed
+ * sleep (`waitForTimeout`) or a wait for any page to load (`waitForLoadState`) checks nothing.
+ */
+const TARGETED_WAITS = new Set([
+  'waitForURL',
+  'waitForSelector',
+  'waitForResponse',
+  'waitForRequest',
+  'waitForEvent',
+  'waitForFunction',
+]);
+/** Methods of the AWS CDK's `Template` that fail the test when the template does not match. */
+const CDK_TEMPLATE_ASSERTIONS = new Set([
+  'hasResource',
+  'hasResourceProperties',
+  'resourceCountIs',
+  'resourcePropertiesCountIs',
+  'hasOutput',
+  'hasParameter',
+  'hasMapping',
+  'hasCondition',
+  'templateMatches',
+  'hasError',
+  'hasWarning',
+  'hasInfo',
+  'hasNoError',
+  'hasNoWarning',
+  'hasNoInfo',
+]);
+const CDK_ASSERTION_MODULES = ['aws-cdk-lib/assertions', '@aws-cdk/assertions'];
 const CONTEXT_ASSERTIONS = new Set([
   'is',
   'not',
@@ -445,6 +635,8 @@ class AssertionFinder {
     private readonly isNodeTest: () => boolean,
     /** Whether a call path names a function or method written in this file, which is followed. */
     private readonly localState: (path: string[]) => 'none' | 'local' | 'pending',
+    /** Whether the file imports a module (imports come first, so they are known by now). */
+    private readonly imports: (spec: string) => boolean = () => false,
   ) {}
 
   find(call: AstNode): Assertion | undefined {
@@ -456,6 +648,21 @@ class AssertionFinder {
     if (c.type === 'MemberExpression') {
       const chain = this.expectChain(c, args);
       if (chain) return chain;
+      // a method written in this file is followed instead, whatever it is called
+      const written = memberPath(c);
+      const wait =
+        written && this.localState(written) !== 'none' ? undefined : this.targetedWait(c, args);
+      if (wait) return wait;
+      // the CDK's template assertions, on any receiver: `Template.fromStack(stack).hasResource(...)`,
+      // `this.template.resourceCountIs(...)`
+      const method = c['computed'] === true ? undefined : str(child(c, 'property') ?? c, 'name');
+      if (
+        method &&
+        CDK_TEMPLATE_ASSERTIONS.has(method) &&
+        CDK_ASSERTION_MODULES.some((m) => this.imports(m))
+      ) {
+        return { ref: { name: `cdk.${method}` }, subject: undefined, custom: true };
+      }
       // supertest: `request(app).post('/x').send(body).expect(400)`
       if (isSupertestExpect(c, args)) {
         return { ref: { name: 'supertest.expect' }, subject: undefined, custom: true };
@@ -519,6 +726,45 @@ class AssertionFinder {
     return undefined;
   }
 
+  /**
+   * `page.waitForURL(pattern)`, `page.locator('.row').waitFor()`: a wait for something named,
+   * which fails the test when it never comes. Counted without a strength, like `sinon.assert`.
+   */
+  private targetedWait(member: AstNode, args: AstNode[]): Assertion | undefined {
+    if (member['computed'] === true) return undefined;
+    const name = str(child(member, 'property') ?? member, 'name') ?? '';
+    // the target is the first argument: a wait for nothing in particular checks nothing
+    if (TARGETED_WAITS.has(name) && args.length > 0) {
+      return { ref: { name: `wait.${name}` }, subject: undefined, custom: true };
+    }
+    // `locator.waitFor()` or `locator.waitFor({ state: 'visible' })`: the locator is the target.
+    // Anything else named `waitFor` with other arguments is somebody's own method.
+    if (name === 'waitFor') {
+      const first = args[0] ? unwrap(args[0]) : undefined;
+      const options =
+        args.length === 0 ||
+        (args.length === 1 &&
+          first?.type === 'ObjectExpression' &&
+          children(first, 'properties').every((p) =>
+            ['state', 'timeout'].includes(str(child(p, 'key') ?? p, 'name') ?? ''),
+          ));
+      if (options) return { ref: { name: 'wait.waitFor' }, subject: undefined, custom: true };
+    }
+    return undefined;
+  }
+
+  /** A chai assertion that is a property: `expect(x).to.be.true`. */
+  findProperty(member: AstNode): Assertion | undefined {
+    const prop = child(member, 'property');
+    if (
+      member['computed'] === true ||
+      !CHAI_PROPERTY_ASSERTIONS.has(str(prop ?? member, 'name') ?? '')
+    )
+      return undefined;
+    const found = this.expectChain(member, []);
+    return found?.ref.name.startsWith('chai.') ? found : undefined;
+  }
+
   private expectChain(member: AstNode, args: AstNode[]): Assertion | undefined {
     if (member['computed'] === true) return undefined;
     const prop = child(member, 'property');
@@ -530,15 +776,34 @@ class AssertionFinder {
     let negated = false;
     const modifiers: ResolveModifier[] = [];
     let selectors = false;
+    let deep = false;
+    let chai = false;
+    /** `value.should.equal(1)`: chai's `should` style, where the value is the object of `should`. */
+    let should: AstNode | undefined;
     for (;;) {
       if (obj.type === 'MemberExpression' && obj['computed'] !== true) {
         const p = child(obj, 'property');
         const name = p ? str(p, 'name') : undefined;
         const inner = child(obj, 'object');
         if (!name || !inner) break;
+        if (name === 'should' && !isJestStyle(matcher)) {
+          should = inner;
+          break;
+        }
         if (CHAIN_MODS.has(name)) {
           if (name === 'not') negated = !negated;
           else modifiers.push(name as ResolveModifier);
+        } else if (CHAI_WORDS.has(name) && !isJestStyle(matcher)) {
+          chai = true;
+          if (name === 'deep') deep = true;
+        } else if (CHAI_PROPERTY_ASSERTIONS.has(name) && !isJestStyle(matcher)) {
+          // `expect(x).to.be.true.and.not.false`: an assertion earlier in the chain, recorded on
+          // its own, that the chain goes on past
+          chai = true;
+        } else if (name === 'eventually' && !isJestStyle(matcher)) {
+          // chai-as-promised: the assertion is on what the promise resolves to
+          chai = true;
+          modifiers.push('resolves');
         } else if (TYPE_SELECTORS.has(name)) {
           selectors = true;
         } else break;
@@ -555,6 +820,17 @@ class AssertionFinder {
         obj = unwrap(inner);
       } else break;
     }
+    if (should) {
+      return {
+        ref: {
+          name: `chai.${deep ? 'deep.' : ''}${matcher}`,
+          negated,
+          arg: this.matcherArg(matcher, args),
+          modifiers,
+        },
+        subject: should,
+      };
+    }
     if (obj.type !== 'CallExpression') return undefined;
     const expectCallee = child(obj, 'callee');
     const root = expectCallee ? this.norm(memberPath(expectCallee))?.join('.') : undefined;
@@ -568,10 +844,20 @@ class AssertionFinder {
     // selectors only mean something on `expectTypeOf`: `expect(x).returns.toBe(1)` is not one
     if (selectors && !typeLevel) return undefined;
 
+    if (chai && typeLevel) return undefined;
+    // chai's when its words led here, its `expect` was imported, or the matcher is one of its
+    // own; anything else (Jest's `lastCalledWith`, a custom matcher) keeps its name
+    const head = expectCallee ? memberPath(expectCallee)?.[0] : undefined;
+    const chaiExpect = head !== undefined && this.lookup(head)?.importFrom === 'chai';
+    const isChai =
+      !typeLevel &&
+      !isJestStyle(matcher) &&
+      (chai || chaiExpect || CHAI_MATCHERS.has(matcher) || CHAI_PROPERTY_ASSERTIONS.has(matcher));
+    const name = isChai ? `chai.${deep ? 'deep.' : ''}${matcher}` : matcher;
     const subject = children(obj, 'arguments')[0];
     return {
       ref: {
-        name: matcher,
+        name,
         negated,
         arg: this.matcherArg(matcher, args),
         // `resolves` on a type is part of the type, not an await the test must make
@@ -1084,6 +1370,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         (path.length > 1 && binding.methods?.has(path[1] ?? '') === true);
       return local ? 'local' : 'none';
     },
+    (spec) => imports.includes(spec),
   );
 
   const imports: string[] = [];
@@ -1560,6 +1847,22 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     return { name, scope, frames: [...frames], pos, ...(def !== undefined ? { def } : {}) };
   };
 
+  const recordAssertion = (node: AstNode, found: Assertion, ctx: WalkContext): void => {
+    const signals = subjectSignals(found.subject, norm);
+    push({
+      pos: node.start,
+      ref: found.ref,
+      signals,
+      mock: signals.root ? mockStateOf(scope.lookup(signals.root)) : NOT_MOCK,
+      node,
+      loc: ctx.loc(node.start),
+      subject: found.subject,
+      custom: found.custom === true,
+      ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
+      typeLevel: found.typeLevel === true,
+    });
+  };
+
   const onCall = (node: AstNode, ctx: WalkContext): void => {
     const callee = child(node, 'callee');
     const calleePath = pathOf(callee);
@@ -1702,19 +2005,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     // assertions
     const found = finder.find(node);
     if (found) {
-      const signals = subjectSignals(found.subject, norm);
-      push({
-        pos: node.start,
-        ref: found.ref,
-        signals,
-        mock: signals.root ? mockStateOf(scope.lookup(signals.root)) : NOT_MOCK,
-        node,
-        loc: ctx.loc(node.start),
-        subject: found.subject,
-        custom: found.custom === true,
-        ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
-        typeLevel: found.typeLevel === true,
-      });
+      recordAssertion(node, found, ctx);
       // a name declared further down may turn out to be a helper that is followed instead
       if (!found.pendingCall) return;
     }
@@ -1921,6 +2212,13 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const imported = child(s, 'imported');
       const importedName = imported ? (str(imported, 'name') ?? staticString(imported)) : undefined;
 
+      // chai's `expect`, under another name (`expect as check`) or through the namespace
+      // (`chai.expect(...)`), is `expect`; the file's framework is still whatever runs it
+      if (spec === 'chai') {
+        if (s.type === 'ImportSpecifier' && importedName === 'expect') {
+          binding.framework = { kind: 'named', imported: 'expect' };
+        } else if (s.type !== 'ImportSpecifier') binding.framework = { kind: 'namespace' };
+      }
       if (framework) {
         if (s.type === 'ImportNamespaceSpecifier') binding.framework = { kind: 'namespace' };
         else if (s.type === 'ImportDefaultSpecifier') {
@@ -1954,6 +2252,20 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     },
 
     CallExpression: onCall,
+    // a chai assertion that is a property and not a call: `expect(x).to.be.true;`
+    MemberExpression(node, ctx) {
+      const parent = ctx.ancestors[ctx.ancestors.length - 1];
+      // the callee of a call is that call's matcher chain, not an assertion of its own; a member
+      // the chain goes on past is one only when it goes on with chai's words
+      // (`expect(x).to.be.true.and.not.false`)
+      if (parent?.type === 'CallExpression' && child(parent, 'callee') === node) return;
+      if (parent?.type === 'MemberExpression' && child(parent, 'object') === node) {
+        const next = str(child(parent, 'property') ?? parent, 'name') ?? '';
+        if (!CHAI_WORDS.has(next) && next !== 'not') return;
+      }
+      const found = finder.findProperty(node);
+      if (found) recordAssertion(node, found, ctx);
+    },
     'CallExpression:exit'(node) {
       if (node === currentTestNode) {
         currentTest = undefined;
@@ -2220,20 +2532,26 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             continue;
           }
           const use = toUse(entry);
+          const resolved = lattice.resolveMatcher(entry.ref);
           out.uses.push(use);
           out.facts.push({
             node: entry.node,
             loc: entry.loc,
             matcher: use.name,
+            canonical: resolved.canonical,
             strength: use.strength,
             negated: use.negated,
             subject: entry.subject,
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
             viaHelper: !follow,
-            known: lattice.resolveMatcher(entry.ref).known,
+            known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
+            settlesLater:
+              ASYNC_ASSERTIONS.has(use.name) ||
+              use.name.startsWith('wait.') ||
+              (use.name.startsWith('chai.') && entry.ref.modifiers?.includes('resolves') === true),
           });
         } else if ('timeout' in entry) out.timeout = entry.timeout;
         else if (follow) {

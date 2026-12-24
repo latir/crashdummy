@@ -3102,7 +3102,7 @@
    "testId": "EditorToolbarCoordinator > when Insert Link toolbar button is clicked with no selection > should not modify the textarea",
    "title": "should not modify the textarea",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3214,7 +3214,7 @@
    "testId": "user must be able to lock a flow and it must be saved",
    "title": "user must be able to lock a flow and it must be saved",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3312,7 +3312,7 @@
    "testId": "ChannelPool > acquire() / release() > throws if called before open()",
    "title": "throws if called before open()",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3830,7 +3830,7 @@
    "testId": "StaticSiteStack > creates a private S3 bucket with public access blocked",
    "title": "creates a private S3 bucket with public access blocked",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3914,7 +3914,7 @@
    "testId": "LkmlAssistantStack Production > Production Lambda Functions Have Higher Memory",
    "title": "Production Lambda Functions Have Higher Memory",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3942,7 +3942,7 @@
    "testId": "Landing Page Screenshots - Dark Mode > 01c-dark. Main Interface - Japan Note",
    "title": "01c-dark. Main Interface - Japan Note",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4418,7 +4418,7 @@
    "testId": "FlashLoanArbitrageV2 - Comprehensive Tests > Emergency Withdrawals > Should revert emergency withdraw if not stopped",
    "title": "Should revert emergency withdraw if not stopped",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4474,7 +4474,7 @@
    "testId": "Account CRUD Operations > Delete an Account record",
    "title": "Delete an Account record",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5286,7 +5286,7 @@
    "testId": "UmbExtensionRegistry with kinds > should merge with kinds",
    "title": "should merge with kinds",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5468,7 +5468,7 @@
    "testId": "parseIndexText > parses non-counting `-` events with null eventNumber",
    "title": "parses non-counting `-` events with null eventNumber",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5566,7 +5566,7 @@
    "testId": "renderEventSidRows > no grep — output contains no ↳ lines regardless of searchText content",
    "title": "no grep — output contains no ↳ lines regardless of searchText content",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5636,7 +5636,7 @@
    "testId": "🔬 Comprehensive Mainnet Fork Simulation > 🛡️ Slippage Protection Tests (15 scenarios) > `${index + 1}. ${test.name}: Should ${test.expected}`",
    "title": "`${index + 1}. ${test.name}: Should ${test.expected}`",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5790,7 +5790,7 @@
    "testId": "Auth Info Display > showAuthInfoIfNeeded > should call displayControlPlaneInfo for accounts: commands",
    "title": "should call displayControlPlaneInfo for accounts: commands",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5832,7 +5832,7 @@
    "testId": "UmbExtensionRegistry with exclusions > prevents late comers from begin registered",
    "title": "prevents late comers from begin registered",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5846,7 +5846,7 @@
    "testId": "Landing Page Screenshots - Dark Mode > 01b-dark. Main Interface - Japan Preview",
    "title": "01b-dark. Main Interface - Japan Preview",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6168,7 +6168,7 @@
    "testId": "EditorUploadService > should exist",
    "title": "should exist",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6308,7 +6308,7 @@
    "testId": "workflow pr deterministic helpers > preserves undefined list inputs so built-in defaults still apply",
    "title": "preserves undefined list inputs so built-in defaults still apply",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6672,7 +6672,7 @@
    "testId": "LkmlAssistantStack Production > Production Tables Have Deletion Protection",
    "title": "Production Tables Have Deletion Protection",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6770,7 +6770,7 @@
    "testId": "ChannelsHistory > JSON output > should output JSON when requested with error and shouldOutputJson set to false",
    "title": "should output JSON when requested with error and shouldOutputJson set to false",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7106,7 +7106,7 @@
    "testId": "StaticSiteStack > creates A + AAAA alias records by default",
    "title": "creates A + AAAA alias records by default",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7134,7 +7134,7 @@
    "testId": "ChannelsHistory > JSON output > should output JSON when requested",
    "title": "should output JSON when requested",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7176,7 +7176,7 @@
    "testId": "renderEventSidRows > first matching searchText line — picks the first line the regex hits",
    "title": "first matching searchText line — picks the first line the regex hits",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7638,7 +7638,7 @@
    "testId": "EditorSaveQueue > when content changes multiple times within debounce period > should only call save once with the latest content",
    "title": "should only call save once with the latest content",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {

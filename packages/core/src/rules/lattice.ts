@@ -26,6 +26,8 @@ export interface ResolvedMatcher {
   /** Index of the level inside the chain; 0 is strongest. */
   rank?: number;
   negated: boolean;
+  /** The name after aliases: `toHaveBeenCalled` for `toBeCalled`, `toBe` for chai's `equal`. */
+  canonical: string;
 }
 
 export type Comparison = 'weaker' | 'equal' | 'stronger' | 'incomparable';
@@ -159,17 +161,25 @@ export function createLattice(overrides: MatcherOverrides = {}): Lattice {
         chain: argOverride.chain,
         rank: 0,
         negated,
+        canonical: name,
       };
     }
 
     const placed = own ?? lookupIn(index, name, ref.arg);
-    if (!placed) return { strength: DEFAULT_STRENGTH, known: false, negated };
+    if (!placed) return { strength: DEFAULT_STRENGTH, known: false, negated, canonical: name };
 
     let strength = placed.strength;
     if (negated) {
       strength = placed.existenceWhenNegated ? 1 : (Math.min(strength, NEGATED_MAX) as Strength);
     }
-    return { strength, known: true, chain: placed.chain, rank: placed.rank, negated };
+    return {
+      strength,
+      known: true,
+      chain: placed.chain,
+      rank: placed.rank,
+      negated,
+      canonical: name,
+    };
   }
 
   function compareMatchers(

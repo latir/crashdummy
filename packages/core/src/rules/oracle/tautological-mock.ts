@@ -258,7 +258,7 @@ export const tautologicalMock: OracleRule = {
           if (isDisabled(test.modifier)) continue;
           const range = test.body ? { start: test.body.start, end: test.body.end } : undefined;
           for (const a of test.assertions) {
-            if (seen.has(a.node) || a.negated || !COMPARES.has(a.matcher) || !a.subject) continue;
+            if (seen.has(a.node) || a.negated || !COMPARES.has(a.canonical) || !a.subject) continue;
             const expected = children(a.node, 'arguments')[0];
             if (!expected) continue;
             const subject = unwrap(a.subject);
@@ -302,7 +302,7 @@ export const tautologicalMock: OracleRule = {
             }
             // Same syntax is the same value only when it is written out the same way every time,
             // and `toBe` compares objects by identity, so only primitives and names qualify there.
-            const byValue = a.matcher !== 'toBe';
+            const byValue = a.canonical !== 'toBe';
             const written = unwrap(expected);
             if (!stable(configured.value, byValue) || !stable(written, byValue)) continue;
             if (canon(configured.value) !== canon(written)) continue;

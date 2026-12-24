@@ -102,12 +102,18 @@
       "kind": "breaking",
       "expected": "oracle/no-assertion",
       "n": 30,
-      "ok": 30,
-      "failures": [],
-      "rate": 1,
+      "ok": 29,
+      "failures": [
+        {
+          "case": "thefixer3x-vortexcore-bc900a1fa22f",
+          "test": "LoginForm > handles authentication error gracefully",
+          "got": []
+        }
+      ],
+      "rate": 0.9666666666666667,
       "interval": {
-        "low": 0.8864829086095221,
-        "high": 1
+        "low": 0.8332924860304112,
+        "high": 0.9940915620051425
       }
     },
     "swallow-async": {
@@ -153,8 +159,8 @@
       "ok": 29,
       "failures": [
         {
-          "case": "learn-ukrainian-learn-ukrainian-github-io-902e29730ad0",
-          "test": "daily practice deck (K3 chunk 1) > again moves a completed lemma back to pending due; success moves it back to done",
+          "case": "actions-marketplace-validations-github-gh-aw-fir-5dd5ca233047",
+          "test": "createProviderServer routing enforcement > observes a routed request without rejecting it",
           "got": []
         }
       ],
