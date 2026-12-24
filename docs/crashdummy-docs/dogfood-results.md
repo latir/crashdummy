@@ -323,6 +323,7 @@ Built bin, `--format json`, CD-44 branch before and after (`13c43a0` and this br
 - **Findings no longer reported (12): recall, not precision.** Four section duplicates kept in the three older skill folders (`commit-release.sh`, `commit-next-cycle.sh`, `fetch-versions.md`, `select-package.md` in `packmind-onboard/packmind-versions/0.16.0/`) are now in five copies. With two more copies of every sentence their words are more likely to pass the 16-sentence posting cap (spec §7, Scale), which is how the candidate index misses a pair; the check only loses recall this way, never precision. Their verdicts stay in `verdicts.json`.
 - **No false positive**, so no fix. The `.claude/agents` and `.cursor/agents` files were read by hand: every one has a `name` and a `description`.
 - **Speed** (median of 5, same session): packmind 1,131 → 1,458 ms (it audits 193 more files), trigger.dev 618 → 603 ms, cadt 127 → 124 ms.
+- **Review round 1** (Copilot skills require a `description`; OpenCode flat `skills/<id>.md` files, grouping folders and hidden entries; a blank `description` read as missing by the dead-token measure too): the `--format json` report is byte-identical before and after on all 15 repos, so the numbers above and `verdicts.json` stand. None of them has a Markdown file directly in `.opencode/skills/`, a `SKILL.md` in a grouping folder, a hidden entry there, or a `.github/skills/*/SKILL.md` without a `description:` line.
 
 ## Outcome check (§11 row 6)
 
