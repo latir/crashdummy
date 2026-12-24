@@ -44,6 +44,15 @@ export function bodyOf(text: string): string {
 }
 
 /**
+ * The frontmatter `description` when a harness can use it: a string that is not blank. One
+ * predicate for discovery and the dead-token measure, so they agree on which text is loaded.
+ */
+export function usableDescription(frontmatter: Frontmatter): string | null {
+  const own = frontmatter.description;
+  return typeof own === 'string' && own.trim() !== '' ? own : null;
+}
+
+/**
  * The first paragraph of the markdown body: its first run of non-blank lines that are not
  * headings. Empty when there is none. Claude Code uses it when a skill has no `description`.
  */

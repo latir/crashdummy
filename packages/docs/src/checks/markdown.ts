@@ -27,7 +27,7 @@ export interface FenceLine extends LineText {
 }
 
 /** The source lines and the same lines with fences and code spans masked (`proseLines`). */
-function linesOf(text: string): { orig: string[]; masked: string[] } {
+function linesOf(text: string): { orig: string[]; masked: readonly string[] } {
   return { orig: text.split(/\r?\n/), masked: proseLines(text) };
 }
 

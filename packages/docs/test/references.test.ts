@@ -9,6 +9,19 @@ import {
 import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
 describe('code is blanked out', () => {
+  test('memoized per text and mode, frozen (CD-44)', () => {
+    const text = 'a `x` b\n```\n@f\n```';
+    const plain = proseLines(text);
+    expect(proseLines(text)).toBe(plain);
+    expect(proseLines(`${text}`.slice(0))).toBe(plain);
+    expect(Object.isFrozen(plain)).toBe(true);
+    const marked = proseLines(text, true);
+    expect(marked).not.toBe(plain);
+    expect(proseLines(text, true)).toBe(marked);
+    expect(plain).toEqual(['a     b', '', '', '']);
+    expect(marked).toEqual(['a \0 \0 b', '', '', '']);
+  });
+
   test('fences and code spans, line numbers kept', () => {
     const text = 'a `@x` b\n```\n@y\n```\n~~~~md\n@z\n~~~~\nafter';
     const lines = proseLines(text);

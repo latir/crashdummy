@@ -1,4 +1,4 @@
-# Dogfood results: crashdummy docs v0 (CD-34, CD-35, CD-41, CD-42)
+# Dogfood results: crashdummy docs v0 (CD-34, CD-35, CD-41, CD-42, CD-44, CD-53)
 
 crashdummy docs v0 was run on this repo and on six open-source repos that keep agent files: AGENTS.md, CLAUDE.md, Claude rules and skills, Cursor rules and Copilot instructions. Every finding got a manual verdict. Every one of the 84 findings was a true positive. The tool takes under 100 ms on a normal repo. It is still too slow on large monorepos.
 
@@ -6,7 +6,11 @@ CD-41 added eight more repos, chosen for formats the first set lacked: nested AG
 
 CD-35 records large-repo timings with a per-phase breakdown in `bench/docs-history.jsonl`, measures three ways to speed them up and keeps the current behaviour. See [Large repos (CD-35)](#large-repos-cd-35).
 
+CD-44 makes the large repos faster with output-identical changes: mastra 2,390 to 1,908 ms, packmind 1,850 to 1,376 ms, twenty 1,465 to 1,440 ms (median wall time, same session); every report of the 15 repos is byte-identical. See [Speed-ups (CD-44)](#speed-ups-cd-44).
+
 CD-42 reports a whole copied agent file once instead of once per section (spec §7). On the same 15 repos the findings drop from 2,266 to 695 (duplicates 2,171 to 600), with every score and token total unchanged. See [Whole copied files (CD-42)](#whole-copied-files-cd-42).
+
+CD-53 discovers four formats CD-41 left out, each from its official doc: Claude Code and Cursor subagents (`.claude/agents/`, `.cursor/agents/`) and Copilot and OpenCode skill folders (`.github/skills/`, `.opencode/skills/`). Three repos gain 197 agent files (packmind 193, trigger.dev 3, cadt 1); packmind's always-loaded total rises from ~9,286 to ~13,123 tokens. The 209 new findings are copies of findings already labelled, all true positives. Nested `.cursor/rules`, `.gitlab/duo/skills`, `.cursor/commands` and nested `.claude/commands` stay out: no doc says they load. See [Agent definitions and skill folders (CD-53)](#agent-definitions-and-skill-folders-cd-53).
 
 CD-36 re-ran the set after discovery started following symlinked skill folders (gap 1 below, now fixed). CD-37 re-ran it after discovery started following Cursor `mdc:` links (gap 2, now fixed). The numbers in the tables are from the CD-37 run, measured on 2026-12-18 at commit `58011869926a` of the CD-37 branch (built bin, the six checkouts below).
 
@@ -131,9 +135,9 @@ Each repo's tracked files were compared with the report's files and load types, 
 
 The rest matched: root and nested AGENTS.md, CLAUDE.md and GEMINI.md, `@AGENTS.md` imports (dragdoll, flashlight), Cursor rules by `alwaysApply`/`globs`/`description`, Copilot instructions by `applyTo`, skills with `disable-model-invocation` (15 of flashlight's 28), and links into `docs/` (dragdoll) and `context/` (livestore) as on demand. Files present but not discovered, left as gaps because no doc the registry cites defines them (each needs a registry decision):
 
-- **Subagents**: `.claude/agents/` (packmind; trigger.dev in the first set) and `.cursor/agents/` (cadt). Their descriptions are likely in context on every session.
-- **Nested Cursor rule folders**: igniter-js keeps 92 rules in six `apps/*/.cursor/rules/` folders, packmind rules in seven nested folders. Cursor's rules page names only `.cursor/rules`, not nested project folders.
-- **Other skill folders**: packmind's `.github/skills/`, `.gitlab/duo/skills/` and `.opencode/skills/`; `.cursor/commands/` (trigger.dev, mastra); nested `packages/.claude/commands/` (packmind), not documented for commands.
+- **Subagents**: `.claude/agents/` (packmind; trigger.dev in the first set) and `.cursor/agents/` (cadt). Their descriptions are likely in context on every session. _Discovered since CD-53._
+- **Nested Cursor rule folders**: igniter-js keeps 92 rules in six `apps/*/.cursor/rules/` folders, packmind rules in seven nested folders. Cursor's rules page names only `.cursor/rules`, not nested project folders. _Still not discovered (CD-53)._
+- **Other skill folders**: packmind's `.github/skills/`, `.gitlab/duo/skills/` and `.opencode/skills/`; `.cursor/commands/` (trigger.dev, mastra); nested `packages/.claude/commands/` (packmind), not documented for commands. _CD-53 discovers `.github/skills/` and `.opencode/skills/`; the rest stay out._
 - Correctly skipped: nested `.github/instructions/` (Copilot reads the root `.github` only), `.claude/settings.json`, hooks and `.cursor/mcp.json` (not agent text).
 
 ### What the provisional entries showed
@@ -255,12 +259,72 @@ Each measured on this machine in one session.
 
 **Keep the current behaviour: none of (a), (b) or (c).** (a) gains nothing on this machine and adds a second code path to keep equal; (b) gives up the only true positives the symbol check has found, and twenty still misses the budget; (c) saves about half a second at the price of writing files, against ADR 0001. Large monorepos stay outside the 300 ms budget (spec §10), measured in `bench/docs-history.jsonl` so a regression shows. No behaviour changes, so there is no ADR.
 
-The breakdown points at cheaper, output-identical work for a later ticket, each to be proven by unchanged fixtures and dogfood output:
+The breakdown points at cheaper, output-identical work for a later ticket, each to be proven by unchanged fixtures and dogfood output (all four done in CD-44, [below](#speed-ups-cd-44)):
 
 - `stale/missing-path` rescans every repo path once per span that is anchored but not found (`foundAsSuffix`): 341 ms on packmind, 223 ms on mastra.
 - The presence search's alternation regex: 705 ms on mastra.
 - Discovery tests every path against every registry pattern: 159 to 207 ms on the large repos.
 - The repo index used by `stale/missing-path` walks the tree a second time instead of reusing the walk.
+
+## Speed-ups (CD-44)
+
+Output-identical changes aimed at the CD-35 breakdown, measured on the same 4-core machine (Intel Xeon at 2.1 GHz, 16 GB, Linux, Node 22.23). `node bench/docs.mjs --phases --runs 5` ran three times on the base build (`origin/main` at `2ff6327`, CD-35 merged) and three times on this branch, interleaved, on the pinned checkouts; each cell is the median of the three rounds of medians of 5, in ms. `missing-symbol` includes its export index and presence search; `Read` is the file reads in the checks. The machine was noisy: twenty's in-process total moved 150 ms between rounds of one build.
+
+| Repo     | Build | Wall      | Startup | git | Walk | Discovery | Read | missing-symbol (presence search) | missing-path | duplicate | missing-script |
+| -------- | ----- | --------- | ------- | --- | ---- | --------- | ---- | -------------------------------- | ------------ | --------- | -------------- |
+| twenty   | base  | 1,465     | 57      | 200 | 144  | 190       | 495  | 235 (0)                          | 37           | 104       | 9              |
+| twenty   | CD-44 | **1,440** | 57      | 184 | 193  | 106       | 523  | 226 (0)                          | 23           | 88        | 7              |
+| mastra   | base  | 2,390     | 67      | 67  | 71   | 152       | 479  | 1,042 (610)                      | 213          | 237       | 70             |
+| mastra   | CD-44 | **1,908** | 76      | 71  | 76   | 122       | 484  | 636 (278)                        | 132          | 237       | 47             |
+| packmind | base  | 1,850     | 63      | 21  | 25   | 168       | 123  | 421 (202)                        | 354          | 550       | 95             |
+| packmind | CD-44 | **1,376** | 53      | 22  | 28   | 131       | 123  | 350 (195)                        | 163          | 418       | 72             |
+
+twenty's walk, git and reads are noise between rounds (the walk does the same work as before); seven interleaved single runs put its in-process total at a median of 1,418 ms (base) and 1,333 ms (CD-44). Its remaining time is fixed cost: `git ls-files` for ignored paths, the walk, and reading 146 MB of sources for the export index. The `--record` lines in [`bench/docs-history.jsonl`](../../bench/docs-history.jsonl) (commit `9ce34aa76e9b`) cover the six large repos.
+
+What changed, in order of gain:
+
+- **Presence search (mastra −330 ms).** One alternation regex over 190 MB, where the last names are found 144 MB in, became a sampled trigram filter (`checks/presence.ts`). Names are ASCII identifiers, so a whole-word occurrence is a whole token and two names never overlap: each can be looked for on its own. A name of 6+ characters is found by testing only the trigrams that end every `m − 2` positions (`m`, the shortest name still sought), since every occurrence covers one of them; shorter names use `indexOf`; every hit passes the regex's word-boundary and comment-line tests. A per-name `indexOf` and a hand-written tokenizer were measured first and were no faster than the regex.
+- **`foundAsSuffix` (packmind and mastra, part of −190 and −80 ms in missing-path).** Each anchored span that did not exist grouped every repo path by directory; a name index built once now looks up only the entries named as the module match asks (exact names, and for an extensionless name the entries whose stem is it). `moduleMatch` holds for a directory listing when it holds for one of its names, so grouping never mattered.
+- **`proseLines` memoized (packmind −100 ms across checks).** Discovery and the checks masked each agent file's fences and code spans about eight times; the result is cached per text and returned frozen.
+- **Sections split once per distinct text (packmind duplicate −130 ms).** packmind's 406 agent files hold 200 distinct texts (mirrored skills and rules); units and sentences are computed once per text, word ids still per file in the same order.
+- **Registry literal prefilter (discovery −30 to −85 ms).** A path without a glob's longest literal run cannot match it, so the regex runs only on paths that contain it.
+- **Shared directory listings (mastra missing-path −30 ms).** The repo index of the stale checks walked the tree again; the walk and the checks now share one listing per directory in a run.
+- **Export index pre-check (mastra ~−35 ms self time).** An exported name is checked by its end characters before any key string is built.
+
+How identity was verified: before any change, the built bin's `json`, `agent` and `pretty` reports (and exit codes) of all 15 dogfood repos were saved; after each commit the same capture was compared with `diff -r`, empty every time. Fixture snapshots, the growth tests and `pnpm test:dogfood` pass unchanged. New tests pin each rewritten matcher to the old one: `presence.test.ts` (the old regex kept as the reference: word boundaries, names inside longer words, `$` and `_`, non-ASCII neighbours, comment lines, CRLF, escapes, shared trigrams, a name only in the last text, 300 random rounds, rebuild count, linear growth), `repo-suffix.test.ts` (`hasSuffix` and `foundAsSuffix` against the full scan, fixed and random trees; the shared lister), `registry.test.ts` (`entryMatches` against the plain regex for every glob) and `references.test.ts` (memoized and frozen).
+
+## Agent definitions and skill folders (CD-53)
+
+CD-53 read the docs for each format the CD-41 discovery check listed as present but not discovered (all read 2026-12-24), and added a registry entry only where a doc says a tool reads the folder and how. The quotes are in [spec §3](spec.md#3-discovery-and-the-harness-registry-cd-28) and in `registry.ts`.
+
+| Format                     | Repos                 | Decision                                                                                                                                                                                                                                            |
+| -------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude/agents/`          | packmind, trigger.dev | `claude-agents` (Claude Code sub-agents page): description always at the root, conditional below, body on-demand; no `name` or no `description`: not a subagent.                                                                                    |
+| `.cursor/agents/`          | cadt                  | `cursor-agents` (Cursor subagents page, now on docs.grok.com): description always, body on-demand; root folder only.                                                                                                                                |
+| `.github/skills/`          | packmind              | `copilot-skills` (GitHub agent skills docs, read from the github/docs source: docs.github.com is not reachable here): description always, files on-demand; root only.                                                                               |
+| `.opencode/skills/`        | packmind              | `opencode-skills` (OpenCode skills docs, read from the opencode repo's docs source: opencode.ai is not reachable here): description always at the root, conditional below; no description, no load.                                                 |
+| Nested `.cursor/rules/`    | igniter-js, packmind  | Left out: Cursor's rules page names `.cursor/rules` only.                                                                                                                                                                                           |
+| `.gitlab/duo/skills/`      | packmind              | Left out: GitLab's Agent Skills page names `skills/<skill-name>/` and `.agents/skills/<skill-name>/` only. (packmind's `.gitlab/duo/chat-rules.md` files are GitLab Duo custom rules, a documented format outside this ticket's list: a follow-up.) |
+| `.cursor/commands/`        | trigger.dev, mastra   | Left out: Cursor's docs name only `~/.cursor/commands/` in the home folder.                                                                                                                                                                         |
+| Nested `.claude/commands/` | packmind              | Left out: Claude Code documents nested `.claude/skills/`, not nested command folders.                                                                                                                                                               |
+
+### What changed on the 15 repos
+
+Built bin, `--format json`, CD-44 branch before and after (`13c43a0` and this branch). The other twelve repos' reports are identical.
+
+| Repo        | Agent files   | Added                                                                                          | Always-loaded    | Conditional       | On demand           | Dead      | Score   | Findings              |
+| ----------- | ------------- | ---------------------------------------------------------------------------------------------- | ---------------- | ----------------- | ------------------- | --------- | ------- | --------------------- |
+| packmind    | 406 → **599** | 3 `.claude/agents`, 89 `.github/skills`, 85 `.opencode/skills`, 16 `packages/.opencode/skills` | ~9,286 → ~13,123 | ~39,053 → ~39,329 | ~417,046 → ~660,547 | 312 → 624 | 97 → 95 | 418 → 615 (+209, −12) |
+| trigger.dev | 41 → **44**   | 3 `.claude/agents`                                                                             | ~4,626 → ~4,690  | ~20,327           | ~29,054 → ~29,639   | 0         | 100     | 5                     |
+| cadt        | 5 → **6**     | 1 `.cursor/agents`                                                                             | ~599 → ~617      | 0                 | ~4,042 → ~4,253     | 0         | 100     | 0                     |
+
+- **Where packmind's +3,837 always-loaded tokens come from:** subagent descriptions 231, Copilot skill descriptions 2,018, OpenCode skill descriptions 1,588 (plus 276 conditional for `packages/.opencode/skills`). Each tool's copy of a skill's description is paid by that tool's sessions, so none of it is dead.
+- **New findings (209), all true positives.** Each is a finding in a `.github/skills` or `.opencode/skills` file that is a byte-identical copy of a `.claude/skills` (192), `packages/.claude/skills` (16) or `.agents/skills` (1) file with the same finding already labelled true positive: 164 whole-copy duplicates and 45 stale paths (for example `packages/amplitude/...`, `.github/workflows/weekly-doc-review.yml`, `../references/create-standard-procedure.md`, all checked missing in the checkout). Each verdict in `verdicts.json` names its twin. The dead tokens double because the stale path in `amplitude-listener-events-adoption`'s description is now in four always-loaded copies, not two.
+- **Findings no longer reported (12): recall, not precision.** Four section duplicates kept in the three older skill folders (`commit-release.sh`, `commit-next-cycle.sh`, `fetch-versions.md`, `select-package.md` in `packmind-onboard/packmind-versions/0.16.0/`) are now in five copies. With two more copies of every sentence their words are more likely to pass the 16-sentence posting cap (spec §7, Scale), which is how the candidate index misses a pair; the check only loses recall this way, never precision. Their verdicts stay in `verdicts.json`.
+- **No false positive**, so no fix. The `.claude/agents` and `.cursor/agents` files were read by hand: every one has a `name` and a `description`.
+- **Speed** (median of 5, same session): packmind 1,131 → 1,458 ms (it audits 193 more files), trigger.dev 618 → 603 ms, cadt 127 → 124 ms.
+- **Review round 1** (Copilot skills require a `description`; OpenCode flat `skills/<id>.md` files, grouping folders and hidden entries; a blank `description` read as missing by the dead-token measure too): the `--format json` report is byte-identical before and after on all 15 repos, so the numbers above and `verdicts.json` stand. None of them has a Markdown file directly in `.opencode/skills/`, a `SKILL.md` in a grouping folder, a hidden entry there, or a `.github/skills/*/SKILL.md` without a `description:` line.
+- **Review round 2** (OpenCode also skips `venv`, `.venv` and `__pycache__`; a `SKILL.md` directly in `.opencode/skills/` makes the source one skill; of two skills in one source with the same path-derived ID only the one whose path sorts last is listed, all from anomalyco/opencode@8d3fd1b's code): the `--format json` report is byte-identical before and after on all 15 repos, so the numbers above and `verdicts.json` stand. No `.opencode/skills/` there holds a `SKILL.md` at its root, one of those folders, or two skills with the same ID.
 
 ## Outcome check (§11 row 6)
 

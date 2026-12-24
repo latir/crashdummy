@@ -6,6 +6,7 @@ import {
   REGISTRY,
   applyEntry,
   entryMatches,
+  globLiteral,
   globToRegExp,
   skillDir,
   type EntryLoad,
@@ -34,12 +35,16 @@ test('the registry has one entry per format from spec §3, with unique ids', () 
     'claude-rules',
     'claude-skills',
     'claude-commands',
+    'claude-agents',
     'gemini-md',
     'copilot',
+    'copilot-skills',
     'copilot-instructions',
     'cursor-legacy',
     'cursor-rules',
     'cursor-skills',
+    'cursor-agents',
+    'opencode-skills',
     'windsurf-legacy',
     'windsurf-rules',
   ]);
@@ -60,10 +65,9 @@ test('every entry names its source doc in the data and in a code comment', () =>
   );
   for (const e of REGISTRY) {
     expect(e.source, e.id).toMatch(/^https:\/\//);
-    const block = source.slice(
-      source.indexOf(`id: '${e.id}'`) - 400,
-      source.indexOf(`id: '${e.id}'`),
-    );
+    // The entry's own comment: from the `{` that opens it to its id, however long its quotes.
+    const at = source.indexOf(`id: '${e.id}'`);
+    const block = source.slice(source.lastIndexOf('  {\n', at), at);
     expect(block, e.id).toContain(`// ${e.source}`);
   }
 });
@@ -77,6 +81,70 @@ describe('globs', () => {
     expect(globToRegExp('.windsurf/rules/*.md').test('.windsurf/rules/x/a.md')).toBe(false);
     expect(globToRegExp('.cursor/rules/**/*.mdc').test('.cursor/rules/a.mdc')).toBe(true);
     expect(globToRegExp('.cursor/rules/**/*.mdc').test('.cursor/rules/x/y/a.mdc')).toBe(true);
+  });
+
+  test('each glob literal is a run every matching path contains (CD-44 prefilter)', () => {
+    expect(globLiteral('**/AGENTS.md')).toBe('AGENTS.md');
+    expect(globLiteral('**/.claude/skills/*/**')).toBe('.claude/skills/');
+    expect(globLiteral('.claude/commands/**/*.md')).toBe('.claude/commands/');
+    expect(globLiteral('.windsurf/rules/*.md')).toBe('.windsurf/rules/');
+    expect(globLiteral('**/.claude/agents/**/*.md')).toBe('.claude/agents/');
+    expect(globLiteral('**/.opencode/skills/**')).toBe('.opencode/skills/');
+    expect(globLiteral('a?b')).toBe('a');
+    expect(globLiteral('**')).toBe('');
+  });
+
+  test('entryMatches with the literal prefilter matches the plain regex on every glob', () => {
+    const segments = [
+      '',
+      'a',
+      '.claude',
+      '.cursor',
+      '.github',
+      '.agents',
+      '.windsurf',
+      '.opencode',
+      'agents',
+      'skills',
+      'rules',
+      'commands',
+      'instructions',
+      'x',
+    ];
+    const names = [
+      'AGENTS.md',
+      'CLAUDE.md',
+      'GEMINI.md',
+      'SKILL.md',
+      'a.md',
+      'a.mdc',
+      'copilot-instructions.md',
+      'b.instructions.md',
+      '.cursorrules',
+      '.windsurfrules',
+      'AGENTS.mdx',
+      'CLAUDE.md.bak',
+    ];
+    const paths: string[] = [];
+    for (const a of segments)
+      for (const b of segments)
+        for (const n of names) paths.push([a, b, n].filter((s) => s !== '').join('/'));
+    paths.push(
+      '.claude/skills/x/y/z.md',
+      '.github/instructions/a/b.instructions.md',
+      'a/.claude/CLAUDE.md',
+      '.claude/agents/x/y/a.md',
+      '.cursor/agents/x/a.md',
+    );
+    let matched = 0;
+    for (const e of REGISTRY) {
+      for (const path of paths) {
+        const plain = e.paths.some((g) => globToRegExp(g).test(path));
+        expect(entryMatches(e, path), `${e.id} ${path}`).toBe(plain);
+        if (plain) matched++;
+      }
+    }
+    expect(matched).toBeGreaterThan(100);
   });
 
   test('paths match the entries from the spec table', () => {

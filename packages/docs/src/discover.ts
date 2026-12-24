@@ -4,7 +4,7 @@
  * expensive across the harnesses that read it (spec §4). Reads only: it never writes.
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync, statSync, type Dirent } from 'node:fs';
 import { isAbsolute, join, posix, relative, sep } from 'node:path';
 import { readFrontmatter, type Frontmatter } from './frontmatter.js';
 import { findImports, markdownLinkTargets } from './references.js';
@@ -40,6 +40,7 @@ export const HARNESS_DIRS: ReadonlySet<string> = new Set([
   '.claude',
   '.cursor',
   '.github',
+  '.opencode',
   '.windsurf',
 ]);
 /** Committed fixture files carry this suffix and are never agent files (ADR 0005). */
@@ -73,7 +74,16 @@ export interface DiscoverOptions {
    * discovery and the checks (one `git ls-files`, one ignore set).
    */
   paths?: readonly string[];
+  /**
+   * Lists a directory (absolute path) with file types, for the walk; the CLI passes a cache it
+   * shares with the checks (CD-44). Default: `readdirSync(dir, { withFileTypes: true })`. The
+   * walk sorts the returned array in place.
+   */
+  readdir?: (dir: string) => Dirent[];
 }
+
+/** `readdirSync` with file types: the default directory lister. */
+export const listDir = (dir: string): Dirent[] => readdirSync(dir, { withFileTypes: true });
 
 /** Paths git reports as ignored under `root`, relative to it. Directories end with `/`. */
 function gitIgnored(root: string, git: GitRunner): ReadonlySet<string> {
@@ -97,6 +107,7 @@ function gitIgnored(root: string, git: GitRunner): ReadonlySet<string> {
  */
 export function walk(root: string, options: DiscoverOptions = {}): string[] {
   const ignored = gitIgnored(root, options.git ?? runGit);
+  const readdir = options.readdir ?? listDir;
   const realRoot = realpathSync(root);
   const files: string[] = [];
   /** Whether git ignores the real root-relative path `real` or a directory above it. */
@@ -116,7 +127,7 @@ export function walk(root: string, options: DiscoverOptions = {}): string[] {
   const holds = (target: string, dir: string) => dir === target || dir.startsWith(`${target}/`);
   /** `rel`: the path walked; `real`: its real path, root-relative (what git sees). */
   const visit = (rel: string, real: string, inHarnessDir: boolean) => {
-    const entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
+    const entries = readdir(rel === '' ? root : join(root, rel));
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
       const path = rel === '' ? entry.name : `${rel}/${entry.name}`;
@@ -238,7 +249,7 @@ export function discover(root: string, options: DiscoverOptions = {}): AgentFile
     for (const entry of REGISTRY) {
       // Claimed before read: an unclaimed file is never read, so it cannot stop the run.
       if (!entryMatches(entry, path) || !entryClaims(entry, path, isFile)) continue;
-      const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path));
+      const hit = applyEntry(entry, path, frontmatter(path), isFile, text(path), files);
       if (!hit) continue;
       merge(path, hit.load, [entry.id], entry.provisional === true || hit.provisional === true);
       if (hit.description !== undefined) {

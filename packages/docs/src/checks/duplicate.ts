@@ -3,7 +3,7 @@ import { toolsOf } from '../registry.js';
 import { moreExpensive, type AgentFile, type CheckFinding as Finding } from '../report.js';
 import type { Check, CheckContext } from './context.js';
 import { deadTokensOf, measuresOf } from './dead.js';
-import { NEG, isDistinctive, sentences, splitUnits } from './sections.js';
+import { NEG, isDistinctive, sentences, splitUnits, type Unit } from './sections.js';
 
 /**
  * `duplicate/section` (spec §7): a section that says the same thing as a section in a different
@@ -245,14 +245,27 @@ export function realFiles(ctx: CheckContext): AgentFile[] {
 export function sectionsOf(ctx: CheckContext): Section[] {
   const vocab = vocabulary();
   const out: Section[] = [];
+  // A text's units and their sentences, once per distinct text: mirrored agent files are
+  // byte-identical copies (half of packmind's 406, CD-44), and splitting is pure.
+  const parsed = new Map<string, { unit: Unit; sents: string[][] }[]>();
+  const unitsOf = (text: string) => {
+    let units = parsed.get(text);
+    if (units === undefined) {
+      units = [];
+      for (const unit of splitUnits(text)) {
+        const sents = sentences(unit.prose);
+        const distinct = new Set(sents.flat());
+        distinct.delete(NEG);
+        if (distinct.size >= MIN_SECTION_WORDS) units.push({ unit, sents });
+      }
+      parsed.set(text, units);
+    }
+    return units;
+  };
   realFiles(ctx).forEach((file, fileIndex) => {
     const text = ctx.read(file.path);
     if (text.includes('\0')) return; // binary: nothing to compare
-    for (const unit of splitUnits(text)) {
-      const sents = sentences(unit.prose);
-      const distinct = new Set(sents.flat());
-      distinct.delete(NEG);
-      if (distinct.size < MIN_SECTION_WORDS) continue;
+    for (const { unit, sents } of unitsOf(text)) {
       const section: Section = {
         id: out.length,
         file,

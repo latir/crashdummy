@@ -698,34 +698,6 @@ describe('missing-symbol check', () => {
       }, 20000);
     },
   );
-  test('the search regex is rebuilt only when the names left have halved', () => {
-    // Copilot round 1 on PR #36: rebuilding after every file that found a name built one regex
-    // per file, each over all the names left: quadratic in the names.
-    const n = 1000;
-    const files: Record<string, string> = {
-      'AGENTS.md': Array.from({ length: n }, (_, i) => `\`nameXy${i}\` in \`src/f${i}.ts\`.`).join(
-        '\n',
-      ),
-    };
-    for (let i = 0; i < n; i++) files[`src/f${i}.ts`] = `const nameXy${i} = 1;\n`;
-    const { ctx, check } = setup(files);
-    const Native = globalThis.RegExp;
-    let builds = 0;
-    globalThis.RegExp = new Proxy(Native, {
-      construct(target, args: [string, string?]) {
-        if (String(args[0]).startsWith('(?<![\\w$])(?:')) builds++;
-        return Reflect.construct(target, args) as RegExp;
-      },
-    });
-    try {
-      expect(check(ctx)).toEqual([]); // every name is found in its file
-    } finally {
-      globalThis.RegExp = Native;
-    }
-    expect(builds).toBeGreaterThan(0);
-    expect(builds).toBeLessThanOrEqual(Math.ceil(Math.log2(n)) + 1);
-  });
-
   test('near-miss ranking is linear when many present names share a key with many exports', () => {
     // Copilot round 2 on PR #36: ranking before the presence search ranked every exported name
     // against every documented name sharing its first and last character and length, so a

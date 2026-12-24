@@ -4,10 +4,10 @@
  * lazily and cached per check context, so a run that finds nothing to look up walks nothing.
  * Reads only.
  */
-import { readdirSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { realPaths } from '../aliases.js';
-import { ALWAYS_SKIP_DIRS, SKIP_SUFFIX, runGit } from '../discover.js';
+import { ALWAYS_SKIP_DIRS, SKIP_SUFFIX, listDir, runGit } from '../discover.js';
 import type { CheckContext } from './context.js';
 
 export interface Repo {
@@ -23,6 +23,15 @@ export interface Repo {
   hasSuffix(path: string): boolean;
   /** Every file and directory under the root (as `hasSuffix` sees them), in walk order. */
   paths(): readonly string[];
+  /** The parent directories ('' for the root) of every entry in `paths` named `name`. */
+  parentsOf(name: string): readonly string[];
+  /**
+   * The parent directories of every entry in `paths` whose name, up to its first `.` after the
+   * first character, is `stem` (`vite.config.ts` and `vite.ts` under `vite`; `.env.local`
+   * under `.env`). For a `stem` with no `.` after its first character, these are exactly the
+   * entries whose name starts with `${stem}.`.
+   */
+  parentsOfStem(stem: string): readonly string[];
   /** Root-relative paths of every `package.json`, sorted. */
   packageJsons(): readonly string[];
   /**
@@ -40,11 +49,11 @@ const cache = new WeakMap<CheckContext, Repo>();
 /** The repo index for one check context, shared by every check in a run. */
 export function repoOf(ctx: CheckContext): Repo {
   let repo = cache.get(ctx);
-  if (!repo) cache.set(ctx, (repo = createRepo(ctx.root)));
+  if (!repo) cache.set(ctx, (repo = createRepo(ctx.root, ctx.readdir ?? listDir)));
   return repo;
 }
 
-function createRepo(root: string): Repo {
+function createRepo(root: string, readdir: (dir: string) => Dirent[]): Repo {
   const real = realPaths(root);
   let all: { paths: string[]; packages: string[] } | null = null;
   const index = () => {
@@ -54,7 +63,7 @@ function createRepo(root: string): Repo {
     const visit = (rel: string) => {
       let entries;
       try {
-        entries = readdirSync(rel === '' ? root : join(root, rel), { withFileTypes: true });
+        entries = readdir(rel === '' ? root : join(root, rel));
       } catch {
         return; // unreadable directory: nothing known inside it
       }
@@ -74,12 +83,35 @@ function createRepo(root: string): Repo {
     all = { paths, packages: packages.sort() };
     return all;
   };
+  /** Entry name → parents, and stem → parents, over `index().paths`; built on first use. */
+  let names: { byName: Map<string, string[]>; byStem: Map<string, string[]> } | null = null;
+  const nameIndex = () => {
+    if (names) return names;
+    const byName = new Map<string, string[]>();
+    const byStem = new Map<string, string[]>();
+    const add = (map: Map<string, string[]>, key: string, parent: string) => {
+      const list = map.get(key);
+      if (list) list.push(parent);
+      else map.set(key, [parent]);
+    };
+    for (const p of index().paths) {
+      const at = p.lastIndexOf('/');
+      const name = p.slice(at + 1);
+      const parent = at === -1 ? '' : p.slice(0, at);
+      add(byName, name, parent);
+      const dot = name.indexOf('.', 1);
+      if (dot !== -1) add(byStem, name.slice(0, dot), parent);
+    }
+    names = { byName, byStem };
+    return names;
+  };
+  const none: readonly string[] = [];
   const listings = new Map<string, readonly string[]>();
   const list = (dir: string): readonly string[] => {
     let names = listings.get(dir);
     if (!names) {
       try {
-        names = readdirSync(dir === '' ? root : join(root, dir));
+        names = readdir(dir === '' ? root : join(root, dir)).map((e) => e.name);
       } catch {
         names = []; // missing or unreadable: nothing known inside it
       }
@@ -101,8 +133,19 @@ function createRepo(root: string): Repo {
   return {
     exists,
     list,
-    hasSuffix: (path) => index().paths.some((p) => p === path || p.endsWith(`/${path}`)),
+    // `p === path || p.endsWith(`/${path}`)` over every path, asked of the paths named like
+    // `path`'s last segment only: such a `p` is `${parent}/${name}` with `parent` equal to
+    // `path`'s directory or ending with `/${directory}` (any parent when `path` has no `/`).
+    hasSuffix: (path) => {
+      const at = path.lastIndexOf('/');
+      const parents = nameIndex().byName.get(path.slice(at + 1)) ?? none;
+      if (at === -1) return parents.length > 0;
+      const dir = path.slice(0, at);
+      return parents.some((q) => q === dir || q.endsWith(`/${dir}`));
+    },
     paths: () => index().paths,
+    parentsOf: (name) => nameIndex().byName.get(name) ?? none,
+    parentsOfStem: (stem) => nameIndex().byStem.get(stem) ?? none,
     packageJsons: () => index().packages,
     ignored: (paths) => {
       if (paths.length === 0) return new Set();
