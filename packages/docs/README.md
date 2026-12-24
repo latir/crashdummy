@@ -216,14 +216,14 @@ In Cursor rules, an `mdc:` link such as `[repo.md](mdc:ai/references/repo.md)` p
 
 Symlinks are followed when their real path stays inside the report root, so a `.claude/skills` folder that links to `skills/` or `.agents/skills/` is counted. A link out of the root, or one that would loop, is not followed. Relative links in a file behind a symlinked folder resolve from its real path. A file reached through several paths (`CLAUDE.md` → `AGENTS.md`) is listed under each path but counted once in the totals.
 
-A file counts only when a tool's docs say it reads it. A `.claude/agents/` file without a `name` or a `description` is not a subagent (Claude Code treats it as documentation or skips it), and an OpenCode skill without a `description` is never listed, so nothing of it is always loaded.
+A file counts only when a tool's docs say it reads it. A `.claude/agents/` file without a `name` or a `description` is not a subagent (Claude Code treats it as documentation or skips it), and an OpenCode or Copilot skill without a `description` is never listed (both docs require one), so nothing of it is always loaded. OpenCode skills are folders with a `SKILL.md`, also inside grouping folders, or Markdown files directly in `.opencode/skills/`; hidden files and folders there are skipped.
 
 Only always-loaded text moves the score. Conditional and on-demand tokens are reported next to it.
 
 ## Limitations
 
 - **Windsurf rules and `.cursorrules` are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`. Cursor's `.cursor/rules` files follow [Cursor's rules docs](https://docs.grok.com/build/agents-window/rules), including the on-demand load of files a rule links with `mdc:`: Cursor does not inline them, the agent reads them when it needs them.
-- **Some agent folders are not read** because no doc says a tool loads them: `.cursor/rules/` folders below the repo root, `.gitlab/duo/skills/`, project `.cursor/commands/`, `.claude/commands/` folders below the root, `.cursor/agents/` subfolders, and OpenCode's flat `skills/<name>.md` files and grouping folders. Tools that read another tool's folder (Cursor and Copilot reading `.claude/skills/` or `.claude/agents/`) are not modelled: the files are counted, under the tool that owns the folder.
+- **Some agent folders are not read** because no doc says a tool loads them: `.cursor/rules/` folders below the repo root, `.gitlab/duo/skills/`, project `.cursor/commands/`, `.claude/commands/` folders below the root, and `.cursor/agents/` subfolders. Tools that read another tool's folder (Cursor and Copilot reading `.claude/skills/` or `.claude/agents/`) are not modelled: the files are counted, under the tool that owns the folder.
 - **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
 - **Large monorepos are slow** (see [Speed](#speed)).
 

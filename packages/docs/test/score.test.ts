@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { deadTokensOf, measure } from '../src/checks/dead.js';
+import { discover } from '../src/discover.js';
 import { run } from '../src/main.js';
 import { buildReport, type AgentFile, type DocsReport } from '../src/report.js';
 import { scoreOf } from '../src/score.js';
@@ -117,6 +118,24 @@ describe('dead tokens from character ranges', () => {
     expect(deadTokensOf(m, [[3, 4]])).toBe(8);
     expect(deadTokensOf(m, [[7, 7]])).toBe(0);
     expect(deadTokensOf(m, [[1, 7]])).toBe(8);
+  });
+
+  // Discovery reads a blank description as missing and loads the first paragraph instead; the
+  // dead-token measure must count those same lines, not the blank `description:` key.
+  test('a skill with a blank description: its first paragraph is the always-loaded text', () => {
+    const skill = '---\nname: rel\ndescription: "   "\n---\n\nRun `scripts/gone.sh`.\n';
+    const dir = mkdtempSync(join(tmpdir(), 'crashdummy-docs-blank-description-'));
+    try {
+      mkdirSync(join(dir, '.claude/skills/rel'), { recursive: true });
+      writeFileSync(join(dir, '.claude/skills/rel/SKILL.md'), skill);
+      const [file] = discover(dir, { git: () => null });
+      expect(file?.descriptionLoad).toBe('always');
+      const m = measure(file!, skill);
+      expect(deadTokensOf(m, [[6, 6]])).toBe(file!.descriptionTokens);
+      expect(deadTokensOf(m, [[3, 3]])).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('a skill imported as always counts its whole file', () => {

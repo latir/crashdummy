@@ -89,7 +89,7 @@ describe('globs', () => {
     expect(globLiteral('.claude/commands/**/*.md')).toBe('.claude/commands/');
     expect(globLiteral('.windsurf/rules/*.md')).toBe('.windsurf/rules/');
     expect(globLiteral('**/.claude/agents/**/*.md')).toBe('.claude/agents/');
-    expect(globLiteral('**/.opencode/skills/*/**')).toBe('.opencode/skills/');
+    expect(globLiteral('**/.opencode/skills/**')).toBe('.opencode/skills/');
     expect(globLiteral('a?b')).toBe('a');
     expect(globLiteral('**')).toBe('');
   });

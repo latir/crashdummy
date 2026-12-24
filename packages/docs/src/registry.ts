@@ -2,7 +2,7 @@
  * The harness registry (spec §3): which paths are agent files and how each harness loads them.
  * It is data: adding a harness is adding an entry to `REGISTRY`, not changing discovery.
  */
-import { firstParagraph, hasKey, type Frontmatter } from './frontmatter.js';
+import { firstParagraph, hasKey, usableDescription, type Frontmatter } from './frontmatter.js';
 import type { LoadType } from './report.js';
 
 /** One frontmatter test of a `frontmatter` load rule. The first case that holds wins. */
@@ -52,6 +52,13 @@ export type LoadRule =
        * first paragraph stands in, as in Claude Code.
        */
       requireDescription?: true;
+      /**
+       * OpenCode's layout: a Markdown file directly in a root is a skill by itself, and a
+       * `SKILL.md` may sit in grouping folders up to `MAX_SKILL_DEPTH` levels below the root (the
+       * outermost folder holding one is the skill). Hidden files and folders and `node_modules`
+       * below the root are skipped. Otherwise a skill is a `<root>/<name>/` folder.
+       */
+      grouped?: true;
     }
   /**
    * A one-file skill (a Claude Code command): the file is on-demand, its description (or first
@@ -182,11 +189,14 @@ export const REGISTRY: readonly RegistryEntry[] = [
     // will decide when to use your skills based on your prompt and the skill's description. When
     // Copilot chooses to use a skill, the SKILL.md file will be injected in the agent's context".
     // Root `.github` only, as for Copilot instructions. Its reads of `.claude/skills` and
-    // `.agents/skills` are not modelled (spec §3).
+    // `.agents/skills` are not modelled (spec §3). Its "Creating and adding a skill"
+    // (data/reusables/copilot/creating-adding-skills.md): "**description** (required): A
+    // description of what the skill does, and when Copilot should use it": no first-paragraph
+    // fallback.
     id: 'copilot-skills',
     tool: 'copilot',
     paths: ['.github/skills/*/**'],
-    load: { kind: 'skill', roots: ['.github/skills'] },
+    load: { kind: 'skill', roots: ['.github/skills'], requireDescription: true },
     source: 'https://docs.github.com/en/copilot/concepts/customizations/agent-skills',
   },
   {
@@ -266,17 +276,27 @@ export const REGISTRY: readonly RegistryEntry[] = [
     source: 'https://docs.grok.com/build/agents-window/subagents',
   },
   {
-    // https://opencode.ai/docs/skills (read 2026-12-24 from its source in the sst/opencode repo,
-    // services/site/src/docs/content/skills.mdx; opencode.ai is not reachable here): "Project |
-    // .opencode/skills"; "For project sources, OpenCode searches from the current directory to
-    // the filesystem root" (nested folders: conditional); "OpenCode lists permitted skills that
-    // have a description ... The list includes only the ID, name, and description, not the full
-    // Markdown body"; "skills without one are not advertised" (no first-paragraph fallback).
-    // Flat `skills/<id>.md` files and grouping folders are not read.
+    // https://opencode.ai/docs/skills (read 2026-12-24 from its source in the anomalyco/opencode
+    // repo, formerly sst/opencode, services/site/src/docs/content/skills.mdx; opencode.ai is not
+    // reachable here): "Project | .opencode/skills"; "For project sources, OpenCode searches from
+    // the current directory to the filesystem root" (nested folders: conditional); "OpenCode
+    // lists permitted skills that have a description ... The list includes only the ID, name,
+    // and description, not the full Markdown body"; "skills without one are not advertised" (no
+    // first-paragraph fallback). Layout: "Markdown files must be at the source root, such as
+    // `skills/review.md`"; "Files named exactly `SKILL.md` can be nested in grouping
+    // directories, such as `skills/git-release/SKILL.md` or `skills/teams/release/SKILL.md`";
+    // "A directory containing `SKILL.md` is one skill. OpenCode does not search inside it for
+    // more skills"; "Hidden files and directories and `node_modules` are skipped"; "Search stops
+    // six directories below the source root".
     id: 'opencode-skills',
     tool: 'opencode',
-    paths: ['**/.opencode/skills/*/**'],
-    load: { kind: 'skill', roots: ['.opencode/skills'], requireDescription: true },
+    paths: ['**/.opencode/skills/**'],
+    load: {
+      kind: 'skill',
+      roots: ['.opencode/skills'],
+      requireDescription: true,
+      grouped: true,
+    },
     source: 'https://opencode.ai/docs/skills',
   },
   {
@@ -437,9 +457,56 @@ export function skillDir(
   return m ? m[1]! : null;
 }
 
+/** How many folders below a root a grouped (OpenCode) skill's `SKILL.md` may sit. */
+export const MAX_SKILL_DEPTH = 6;
+
+const sourceRes = new Map<string, RegExp>();
+
+/** A path split at its innermost root: the root's path and the segments below it, or null. */
+function belowRoot(path: string, roots: readonly string[]): [string, string[]] | null {
+  const key = roots.join('\0');
+  let re = sourceRes.get(key);
+  if (!re) {
+    const alt = roots.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    sourceRes.set(key, (re = new RegExp(`^((?:.*/)?(?:${alt}))/(.+)$`)));
+  }
+  const m = re.exec(path);
+  return m ? [m[1]!, m[2]!.split('/')] : null;
+}
+
+/** Skipped by OpenCode's skill search: hidden files and folders, and `node_modules`. */
+const skippedSegment = (segment: string): boolean =>
+  segment.startsWith('.') || segment === 'node_modules';
+
+/**
+ * The file that defines the skill a path belongs to (its `SKILL.md`, or a grouped root's flat
+ * Markdown file itself), or null when the path is in no skill.
+ */
+function skillMain(
+  rule: Extract<LoadRule, { kind: 'skill' }>,
+  path: string,
+  isFile: (path: string) => boolean,
+): string | null {
+  if (!rule.grouped) {
+    const dir = skillDir(path, rule.roots);
+    return dir !== null && isFile(`${dir}/SKILL.md`) ? `${dir}/SKILL.md` : null;
+  }
+  const split = belowRoot(path, rule.roots);
+  if (!split) return null;
+  const [root, rest] = split;
+  if (rest.length === 1) return !skippedSegment(rest[0]!) && rest[0]!.endsWith('.md') ? path : null;
+  for (let i = 1; i < rest.length && i <= MAX_SKILL_DEPTH; i++) {
+    if (skippedSegment(rest[i - 1]!)) return null;
+    const main = `${root}/${rest.slice(0, i).join('/')}/SKILL.md`;
+    if (isFile(main)) return main;
+  }
+  return null;
+}
+
 /**
  * Whether an entry claims a file it matches, from paths alone, so it is decided before the file
- * is read: a skill entry claims only files in a `.claude/skills/<name>/` folder with a `SKILL.md`.
+ * is read: a skill entry claims only files of a skill (a `.claude/skills/<name>/` folder with a
+ * `SKILL.md`, or for a grouped root the layout `grouped` describes).
  */
 export function entryClaims(
   entry: RegistryEntry,
@@ -447,8 +514,7 @@ export function entryClaims(
   isFile: (path: string) => boolean,
 ): boolean {
   if (entry.load.kind !== 'skill') return true;
-  const dir = skillDir(path, entry.load.roots);
-  return dir !== null && isFile(`${dir}/SKILL.md`);
+  return skillMain(entry.load, path, isFile) !== null;
 }
 
 /**
@@ -482,12 +548,12 @@ export function applyEntry(
       return { load: rule.otherwise };
     }
     case 'skill': {
-      if (!entryClaims(entry, path, isFile)) return null;
-      const dir = skillDir(path, rule.roots)!;
-      if (path !== `${dir}/SKILL.md`) return { load: 'on-demand' };
-      const atRoot = rule.roots.some((r) => dir.startsWith(`${r}/`));
+      const main = skillMain(rule, path, isFile);
+      if (main === null) return null;
+      if (path !== main) return { load: 'on-demand' };
+      const atRoot = rule.roots.some((r) => path.startsWith(`${r}/`));
       const at = atRoot ? 'always' : 'conditional';
-      if (rule.requireDescription && ownDescription(frontmatter) === null) {
+      if (rule.requireDescription && usableDescription(frontmatter) === null) {
         return { load: 'on-demand' };
       }
       return describedSkill(frontmatter, text, at);
@@ -495,7 +561,7 @@ export function applyEntry(
     case 'command':
       return describedSkill(frontmatter, text, 'always');
     case 'agent': {
-      const description = ownDescription(frontmatter);
+      const description = usableDescription(frontmatter);
       if (rule.requireName && (!isAgentName(frontmatter.name) || description === null)) {
         return null;
       }
@@ -504,12 +570,6 @@ export function applyEntry(
       return { load: 'on-demand', descriptionLoad: at, description };
     }
   }
-}
-
-/** The frontmatter `description`, when it is a non-blank string. */
-function ownDescription(frontmatter: Frontmatter): string | null {
-  const own = frontmatter.description;
-  return typeof own === 'string' && own.trim() !== '' ? own : null;
 }
 
 /**
@@ -528,7 +588,7 @@ function describedSkill(
   text: string,
   at: 'always' | 'conditional',
 ): EntryLoad {
-  const description = ownDescription(frontmatter) ?? firstParagraph(text);
+  const description = usableDescription(frontmatter) ?? firstParagraph(text);
   if (isTrue(frontmatter['disable-model-invocation'])) return { load: 'on-demand', description };
   return { load: 'on-demand', descriptionLoad: at, description };
 }

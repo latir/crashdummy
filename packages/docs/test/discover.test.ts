@@ -345,6 +345,68 @@ describe('agent definitions and skill folders (CD-53)', () => {
     expect(files[0]!.descriptionTokens).toBeUndefined();
   });
 
+  // GitHub's "Creating and adding a skill" (github/docs data/reusables/copilot/
+  // creating-adding-skills.md): "**description** (required): A description of what the skill
+  // does, and when Copilot should use it." No first-paragraph fallback, unlike Claude Code.
+  test('Copilot skills: a SKILL.md without a description advertises nothing', () => {
+    const dir = tree({
+      '.github/skills/bare/SKILL.md': '# Bare\n\nNo description here.\n',
+      '.github/skills/blank/SKILL.md': fm('name: blank\ndescription: "   "'),
+    });
+    const files = discover(dir, noGit);
+    expect(files.map((f) => [f.path, f.load, f.descriptionLoad ?? null])).toEqual([
+      ['.github/skills/bare/SKILL.md', 'on-demand', null],
+      ['.github/skills/blank/SKILL.md', 'on-demand', null],
+    ]);
+    expect(files.every((f) => f.descriptionTokens === undefined)).toBe(true);
+  });
+
+  // OpenCode's skills page: "Each source can contain either form" (`skills/review.md` and
+  // `skills/git-release/SKILL.md`); "Markdown files must be at the source root"; "Files named
+  // exactly `SKILL.md` can be nested in grouping directories, such as ...
+  // `skills/teams/release/SKILL.md`"; "A directory containing `SKILL.md` is one skill";
+  // "Search stops six directories below the source root".
+  test('OpenCode skills: flat Markdown files at the source root and SKILL.md in grouping folders', () => {
+    const dir = tree({
+      '.opencode/skills/review.md': fm('description: Review a change.'),
+      '.opencode/skills/notes.txt': 'not markdown',
+      '.opencode/skills/teams/release/SKILL.md': fm('description: Cut a release.'),
+      '.opencode/skills/teams/release/references/policy.md': '# Policy',
+      // Inside a skill: not searched for more skills.
+      '.opencode/skills/teams/release/inner/SKILL.md': fm('description: Inner.'),
+      '.opencode/skills/teams/loose.md': fm('description: Not at the source root.'),
+      '.opencode/skills/a/b/c/d/e/f/SKILL.md': fm('description: Six deep.'),
+      '.opencode/skills/z/b/c/d/e/f/g/SKILL.md': fm('description: Seven deep.'),
+      'packages/.opencode/skills/lint.md': fm('description: Lint.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/a/b/c/d/e/f/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/review.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/teams/release/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+      ['.opencode/skills/teams/release/inner/SKILL.md', 'on-demand', null, ['opencode-skills']],
+      [
+        '.opencode/skills/teams/release/references/policy.md',
+        'on-demand',
+        null,
+        ['opencode-skills'],
+      ],
+      ['packages/.opencode/skills/lint.md', 'on-demand', 'conditional', ['opencode-skills']],
+    ]);
+  });
+
+  // OpenCode's skills page: "Hidden files and directories and `node_modules` are skipped."
+  test('OpenCode skills: hidden files and folders below .opencode/skills are skipped', () => {
+    const dir = tree({
+      '.opencode/skills/.draft/SKILL.md': fm('description: Draft.'),
+      '.opencode/skills/.wip.md': fm('description: Hidden flat file.'),
+      '.opencode/skills/.group/ship/SKILL.md': fm('description: Hidden group.'),
+      '.opencode/skills/ok/SKILL.md': fm('description: Shown.'),
+    });
+    expect(described(dir)).toEqual([
+      ['.opencode/skills/ok/SKILL.md', 'on-demand', 'always', ['opencode-skills']],
+    ]);
+  });
+
   // Left out: no doc the registry cites says these load (spec §3).
   test('nested .cursor/rules, .gitlab/duo/skills, .cursor/commands and nested commands stay undiscovered', () => {
     const dir = tree({
