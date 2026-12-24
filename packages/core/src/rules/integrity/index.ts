@@ -22,6 +22,7 @@ import {
   pairById,
   pairByName,
   pairByPosition,
+  pairByWords,
   toMatching,
   type Matching,
   type Pool,
@@ -222,6 +223,7 @@ export function checkIntegrity(
     );
   }
   for (const pool of pools) pairByName(pool, options.nameThreshold ?? DEFAULT_NAME_THRESHOLD);
+  for (const pool of pools) pairByWords(pool);
   for (const pool of pools) pairByPosition(pool);
   for (const p of prepared) p.matching = toMatching(p.pool);
 

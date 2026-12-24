@@ -40,6 +40,8 @@ function isTestCase(v: unknown): boolean {
             isPos(m['loc']) &&
             (m['suite'] === undefined || typeof m['suite'] === 'string'),
         ))) &&
+    (v['words'] === undefined ||
+      (Array.isArray(v['words']) && v['words'].every((w) => typeof w === 'string'))) &&
     (v['timeoutMs'] === undefined || typeof v['timeoutMs'] === 'number') &&
     Array.isArray(v['matchers']) &&
     v['matchers'].every(isMatcherUse)

@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 19;
+export const SUMMARY_VERSION = 20;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -496,6 +496,32 @@ function calledNames(body: AstNode): string[] {
   };
   visit(body);
   return [...names].sort().slice(0, 60);
+}
+
+/**
+ * The names and literal values a body is written with, each once, as short fingerprints. A test
+ * that was renamed and extended still has nearly all of them.
+ */
+function bodyWords(body: AstNode): string[] {
+  const words = new Set<string>();
+  const visit = (node: AstNode): void => {
+    if (node.type === 'Identifier' || node.type === 'JSXIdentifier') {
+      const name = str(node, 'name');
+      if (name && name.length > 2) words.add(name);
+    } else if (node.type === 'Literal') {
+      const value = node['value'];
+      if (typeof value === 'string' || typeof value === 'number') words.add(JSON.stringify(value));
+    } else if (node.type === 'TemplateElement') {
+      const value = node['value'] as { raw?: unknown } | undefined;
+      if (typeof value?.raw === 'string' && value.raw !== '') words.add(JSON.stringify(value.raw));
+    }
+    for (const value of Object.values(node)) {
+      const kids = Array.isArray(value) ? value : [value];
+      for (const k of kids) if (isNode(k)) visit(k);
+    }
+  };
+  visit(body);
+  return [...words].slice(0, 200).map((w) => hashText(w).slice(0, 8));
 }
 
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
@@ -2786,7 +2812,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         t.bodyHash ?? hashNode(callback ? child(callback.node, 'body') : t.fnRef?.node);
 
       const tc: TestCase = { id, title: t.name, loc: t.loc, matchers: out.uses, bodyHash };
-      if (t.body) tc.calls = calledNames(t.body);
+      if (t.body) {
+        tc.calls = calledNames(t.body);
+        tc.words = bodyWords(t.body);
+      }
       const inheritedFrom = [...t.ancestors].reverse().find((f) => f.modifier);
       const modifier = t.modifier ?? inheritedFrom?.modifier;
       if (modifier) tc.modifier = modifier;

@@ -156,6 +156,34 @@ export function pairByName(pool: Pool, nameThreshold = DEFAULT_NAME_THRESHOLD): 
   }
 }
 
+/** How much of a removed test has to be in an added one for it to be the same test, rewritten. */
+export const MIN_WORD_CONTAINMENT = 0.9;
+/** A test written with fewer names and values than this looks like too many others to tell. */
+export const MIN_WORDS = 8;
+
+/**
+ * Step 4: nearly everything the old test was written with is in one new test, so it was renamed
+ * and extended, however different the titles are. Best match first. The pair is judged by the
+ * other gates like any other, so a copy that asserts less is still reported.
+ */
+export function pairByWords(pool: Pool): void {
+  const candidates: { b: TestCase; a: TestCase; score: number; gap: number }[] = [];
+  for (const b of pool.removed) {
+    if (!b.words || b.words.length < MIN_WORDS) continue;
+    for (const a of pool.added) {
+      const now = new Set(a.words);
+      const score = b.words.filter((w) => now.has(w)).length / b.words.length;
+      if (score >= MIN_WORD_CONTAINMENT) {
+        candidates.push({ b, a, score, gap: Math.abs(b.loc.line - a.loc.line) });
+      }
+    }
+  }
+  candidates.sort((x, y) => y.score - x.score || x.gap - y.gap);
+  for (const { b, a } of candidates) {
+    if (pool.removed.includes(b) && pool.added.includes(a)) take(pool, b, a, 'words');
+  }
+}
+
 /** Names called in both tests: at least a third of those called in either (Jaccard). */
 export const MIN_CALL_OVERLAP = 1 / 3;
 
@@ -208,7 +236,7 @@ function renamedSuites(pool: Pool, anchors: readonly Pair[]): Map<string, string
 }
 
 /**
- * Step 4: the same place. A test that was renamed and rewritten has neither the same name nor the
+ * Step 5: the same place. A test that was renamed and rewritten has neither the same name nor the
  * same body, but it still sits between the same two tests that did not change. Within one suite,
  * the removed and added tests that sit in the same gap between matched tests are taken to be the
  * same tests, in order, as many as there are on the shorter side. A gap with more removed than
@@ -262,7 +290,8 @@ export const toMatching = (pool: Pool): Matching => ({
 
 /**
  * Decide which tests of one file are the same test before and after, so a rename is not a
- * removal: the same id, then the same body, then a similar name. Matching is one-to-one. Whatever
+ * removal: the same id, then the same body, then a similar name, then mostly the same
+ * words. Matching is one-to-one. Whatever
  * is left over is removed or added.
  */
 export function matchTests(
@@ -274,5 +303,6 @@ export function matchTests(
   pairById(pool);
   pairByBody(pool);
   pairByName(pool, nameThreshold);
+  pairByWords(pool);
   return toMatching(pool);
 }
