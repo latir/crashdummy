@@ -1265,4 +1265,17 @@ describe('a test recognised by its words', () => {
     const result = check([{ path: 'cart.test.ts', kind: 'modified', before, after }]);
     expect(ids(result)).toEqual(['integrity/matcher-weakened']);
   });
+
+  test('a long test extended at the top is still recognised', () => {
+    const lines = (prefix: string, n: number) =>
+      Array.from({ length: n }, (_, i) => `  expect('${prefix}${i}').toBeTruthy();`).join('\n');
+    const long = file(`it('sums the cart', () => {\n${lines('old', 230)}\n});`);
+    const extended = file(
+      `it('handles a much larger order', () => {\n${lines('new', 25)}\n${lines('old', 230)}\n});`,
+    );
+    const result = check([
+      { path: 'cart.test.ts', kind: 'modified', before: long, after: extended },
+    ]);
+    expect(ids(result)).toEqual([]);
+  });
 });

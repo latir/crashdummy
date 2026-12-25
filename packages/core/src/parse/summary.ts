@@ -521,7 +521,7 @@ function bodyWords(body: AstNode): string[] {
     }
   };
   visit(body);
-  return [...words].slice(0, 200).map((w) => hashText(w).slice(0, 8));
+  return [...words].map((w) => hashText(w).slice(0, 8));
 }
 
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;

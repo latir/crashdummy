@@ -61,6 +61,8 @@ async function restoreOne(item, out, io) {
       !(await sourceLicenseProblem(io, dir, parents[0], oldPath, license.text))
     ) {
       before = await showBlob(io, dir, parents[0], oldPath);
+      // without it the item would be measured as a new file, so leave it to be tried again
+      if (change && before === undefined) return 'old version could not be read';
       if (before !== undefined && !usableSource(before, { minLines: 0, maxLines: 4000 }))
         before = undefined;
     }

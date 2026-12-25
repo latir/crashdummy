@@ -108,4 +108,23 @@ describe('restore', () => {
     ]);
     expect(existsSync(join(out, 'files', 'gpl'))).toBe(false);
   });
+
+  test('does not mark a file done when its old version cannot be read', async () => {
+    const r = sourceRepo('widgets', MIT);
+    const oid = execFileSync('git', ['rev-parse', `${r.sha}~1:src/a.test.ts`], {
+      cwd: r.path,
+      encoding: 'utf8',
+    }).trim();
+    rmSync(join(r.path, '.git', 'objects', oid.slice(0, 2), oid.slice(2)), { force: true });
+
+    const out = join(dir, 'restored');
+    const result = await restore(
+      [{ poolId: 'a', repo: 'acme/widgets', sha: r.sha, path: 'src/a.test.ts' }],
+      out,
+      io({ 'acme/widgets': r.path }),
+    );
+
+    expect(result.failed.map((f) => f.why)).toEqual(['old version could not be read']);
+    expect(existsSync(join(out, 'files', 'a', 'after.txt'))).toBe(false);
+  });
 });
