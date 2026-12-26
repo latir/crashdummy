@@ -394,3 +394,109 @@ describe('matchers record where they sit in the lattice', () => {
     });
   });
 });
+
+describe('checks that a test runs without an assertion call', () => {
+  const facts = (source: string) => analyzeTestFile('a.test.ts', source, { resolve: false }).facts;
+
+  test('chai expect obtained through require is the framework expect', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `const { expect } = require('chai');\ntest('x', () => { expect(1).to.equal(1); });`,
+        ),
+      ),
+    ).toEqual({ x: ['chai.equal:4'] });
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `const chai = require('chai');\nconst expect = chai.expect;\ntest('x', () => { expect(1).to.equal(1); });`,
+        ),
+      ),
+    ).toEqual({ x: ['chai.equal:4'] });
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `const { expect: check } = require('chai');\ntest('x', () => { check(1).to.equal(1); });`,
+        ),
+      ),
+    ).toEqual({ x: ['chai.equal:4'] });
+  });
+
+  test('a local expect that only looks like chai stays local', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `const expect = (v) => ({ toBe() {} });\ntest('x', () => { expect(go()).toBe(1); });`,
+        ),
+      ),
+    ).toEqual({ x: [] });
+  });
+
+  test('a handler handed to a call inside an options object is checked in the test', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `test('x', async () => { await new Promise((r) => { stream({ handler: (job) => { expect(job.id).toBe(1); r(); } }); }); });`,
+        ),
+      ),
+    ).toEqual({ x: ['toBe:4'] });
+  });
+
+  test('a handler stored in a variable, or returned by a mock, is not run by the test', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `test('x', () => { const h = { onData(j) { expect(j).toBe(1); } }; go(h); });`,
+        ),
+      ),
+    ).toEqual({ x: [] });
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `test('x', () => { vi.fn().mockReturnValue({ run() { expect(1).toBe(1); } }); });`,
+        ),
+      ),
+    ).toEqual({ x: [] });
+  });
+
+  test('a guarded throw marks the test as checking itself, without adding a matcher', () => {
+    const [t] = facts(
+      `test('x', () => { const r = go(); if (r.total !== 3) throw new Error('bad'); });`,
+    );
+    expect(t!.throws).toBe(true);
+    expect(t!.assertions).toEqual([]);
+  });
+
+  test('a guarded throw through a local helper that only throws counts', () => {
+    const [t] = facts(
+      `const fail = (m) => { throw new Error(m); };\ntest('x', () => { if (go() !== 3) fail('bad'); });`,
+    );
+    expect(t!.throws).toBe(true);
+  });
+
+  test.each([
+    [
+      'a setup guard on the environment',
+      `test('x', () => { if (!process.env.KEY) throw new Error('k'); go(); });`,
+    ],
+    [
+      'a throw in a callback handed to a call',
+      `test('x', () => { retry(() => { if (n < 3) throw new Error('a'); }); });`,
+    ],
+    ['a rethrow in catch', `test('x', () => { try { go(); } catch (e) { if (e) throw e; } });`],
+    [
+      'a guarded throw in a helper the test calls',
+      `function login() { if (!t) throw new Error('t'); }\ntest('x', () => { login(); });`,
+    ],
+    ['an unconditional throw', `test('x', () => { throw new Error('todo'); });`],
+  ])('%s does not count as a check', (_, source) => {
+    expect(facts(source)[0]!.throws).toBeUndefined();
+  });
+});

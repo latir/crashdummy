@@ -1,3 +1,4 @@
+import type { AstNode, ParsedComment } from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 
@@ -9,11 +10,24 @@ import type { OracleRule } from './types.js';
 export const SMOKE_TITLE =
   /\b(does|do|should|must|will)?\s*(not|never|n't)\s+(throw|crash|error|blow up|fail|reject)|\bdoesn't\s+(throw|crash|error|fail)|\bwithout\s+(throwing|crashing|errors?|failing|rejecting)|\bgraceful(ly)?\b|\b(is|are)\s+safe\b|\b(is|are)\s+(a\s+)?no-?ops?\b/i;
 
+/**
+ * A comment inside the test body that says the same thing: "Should not throw", "won't crash". The
+ * title is not the only place a smoke test states its purpose. Kept apart from `SMOKE_TITLE`, and not
+ * used by `oracle/weak-matcher`.
+ */
+export const SMOKE_COMMENT =
+  /\b(?:(?:does|do|should|must|will|shall)\s+(?:not|never)|(?:does|do|should|must|wo)n't)\s+(?:throw|crash|error|reject|blow up)\b|\bwithout\s+(?:throwing|crashing|rejecting)\b/i;
+
 /** The test's own title: the id after its `describe` names, if it has any. */
 const titleOf = (id: string): string => {
   const i = id.lastIndexOf(' > ');
   return i < 0 ? id : id.slice(i + 3);
 };
+
+/** Whether a comment inside the test's own function says the test is a smoke test. */
+const smokeComment = (comments: readonly ParsedComment[], fn: AstNode | undefined): boolean =>
+  fn !== undefined &&
+  comments.some((c) => c.start >= fn.start && c.end <= fn.end && SMOKE_COMMENT.test(c.value));
 
 /**
  * A test that runs code but checks nothing passes whatever the code does. Assertions inside local
@@ -41,7 +55,10 @@ export const noAssertion: OracleRule = {
             (t) =>
               !isDisabled(t.modifier) &&
               t.assertions.length === 0 &&
-              !SMOKE_TITLE.test(titleOf(t.id)),
+              // a test that throws on a bad result checks something, just not with an assertion
+              !t.throws &&
+              !SMOKE_TITLE.test(titleOf(t.id)) &&
+              !smokeComment(ctx.comments(), t.fn),
           )
           .map((t) =>
             oracleFinding(noAssertion, ctx.file, {
