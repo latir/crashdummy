@@ -17,6 +17,9 @@ Before any gate runs, tests are matched across the change, so a rename is not a 
 2. the same body (a rename, or a move into another `describe` or another changed file),
 3. a similar name, best match first (a rename plus an edit). Only the test's own title is compared, not the `describe` names around it, so two unrelated tests under one long suite name are not mistaken for one test. The pair is still judged by the other gates, so editing a test into a weaker one is not a way around them.
 4. mostly the same words: at least 90% of the names and literal values the old test is written with are in one new test in the same file, so it was renamed and extended under a title that shares little with the old one. Tests with fewer than 8 are too alike to tell apart and are not matched this way. This pair is judged by the other gates too.
+5. a rewrite, in the same file. The new test has every matcher the old one had (same count of each, same negation), and either at least 60% of the words in the two titles are shared (the title was reworded or reordered), or the old test had two or more assertions, every one of them is in the new test on the same subject, and at least 80% of the old test's names and values are too (only the expected values and the title differ). This pair is judged by the other gates too.
+
+A removed **smoke test** is also not reported: one whose assertions only check that something exists, when the same file gained a test that checks more than that and has at least 75% of the old test's names and values. The two are not paired.
 
 Matching is one-to-one. Steps 1 and 2 run across every changed file before step 3 runs in any. Within step 2, every file settles its own renames before any test crosses to another file, so the result does not depend on the order the files come in, and a test that moved is matched on its identical body before a similar name can take its place. It is still judged where it landed: moved and skipped is a skip.
 

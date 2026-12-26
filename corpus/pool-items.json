@@ -3578,7 +3578,7 @@
    "testId": "FileScanner > should create instance without errors",
    "title": "should create instance without errors",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5986,7 +5986,7 @@
    "testId": "findChild > should find first match even with multiple matches",
    "title": "should find first match even with multiple matches",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6560,7 +6560,7 @@
    "testId": "scroll-up/down-command > scroll-up-command > it scrolls one page if the cursor remains in the visible range without cursor move with strictEmacsMove = true",
    "title": "it scrolls one page if the cursor remains in the visible range without cursor move with strictEmacsMove = true",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7204,7 +7204,7 @@
    "testId": "usage page > points at the published collector release without typing a version",
    "title": "points at the published collector release without typing a version",
    "side": "before",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
