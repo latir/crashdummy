@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, statSync, type Dirent } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
 import { REPORT_FORMATS, formatReport, type ReportFormat } from './format.js';
@@ -16,6 +16,12 @@ import type { Check, CheckContext } from './checks/context.js';
 import { aliasesOf } from './aliases.js';
 import { buildReport, type CheckFinding } from './report.js';
 import { createTimer, noTimer, type Timer } from './timing.js';
+import { HOOKS_HELP } from './usage/hooks.js';
+import { importHistory } from './usage/import.js';
+import { inventoryOf } from './usage/inventory.js';
+import { dateOf, logPath, readLog, repoOf } from './usage/log.js';
+import { record } from './usage/record.js';
+import { usageOf } from './usage/summary.js';
 
 /** Everything the CLI touches outside itself, so tests can run it without a process. */
 export interface Io {
@@ -29,6 +35,12 @@ export interface Io {
    * sets it from `CRASHDUMMY_DOCS_TIMING=1`. Default off: the report is the same either way.
    */
   timing?: boolean;
+  /** All of standard input, for `record` and `import`. */
+  stdin?: () => string;
+  /** Default: `process.env`. */
+  env?: NodeJS.ProcessEnv;
+  /** Default: the clock. Only usage depends on it. */
+  now?: () => Date;
   stdout(text: string): void;
   stderr(text: string): void;
 }
@@ -40,12 +52,19 @@ It only reports: it never edits or deletes anything.
 
 Usage
   crashdummy-docs [path] [options]
+  crashdummy-docs hooks              print the Claude Code settings that record opens
+  crashdummy-docs record             the hook command: reads one hook event on stdin
+  crashdummy-docs import [path]      add history lines from stdin to the usage log
 
 Options
   --format <pretty|agent|json>     output format (default pretty)
+  --usage                          add what Claude Code was recorded opening here
   --help, --version
 
 Token counts are estimates: characters / 4 (~ in pretty and agent output).
+
+Usage is opt-in and stays on this machine. record and import are the only commands that write,
+and they write only the log in your user cache directory, never in your repository.
 
 Exit codes: 0 report printed, 3 tool error.
 `;
@@ -96,7 +115,44 @@ function runChecks(
     );
 }
 
+function directory(io: Io, root: string): string {
+  const abs = resolve(io.cwd, root);
+  if (!existsSync(abs) || !statSync(abs).isDirectory()) {
+    throw new UsageError(`not a directory: ${root}`);
+  }
+  return abs;
+}
+
+function runImport(args: readonly string[], io: Io): number {
+  if (args.length > 1) throw new UsageError('expected one path. See --help.');
+  const git = io.git ?? runGit;
+  const env = io.env ?? process.env;
+  const repo = repoOf(directory(io, args[0] ?? '.'), git);
+  const result = importHistory(
+    io.stdin?.() ?? '',
+    repo,
+    inventoryOf(repo.top, git),
+    env,
+    dateOf(io.now?.() ?? new Date()),
+  );
+  const { lines, added, known, ignored } = result;
+  io.stdout(
+    `Imported ${added} of ${lines} lines (${known} already recorded, ${ignored} not a tracked doc or skill).\nLog: ${logPath(repo, env)}\n`,
+  );
+  return EXIT.ok;
+}
+
 function dispatch(argv: readonly string[], io: Io): number {
+  // Before parsing: the hook command exits 0 and prints nothing, whatever it is given.
+  if (argv[0] === 'record') {
+    record(io.stdin?.() ?? '', {
+      cwd: io.cwd,
+      env: io.env ?? process.env,
+      git: io.git ?? runGit,
+      now: io.now?.() ?? new Date(),
+    });
+    return EXIT.ok;
+  }
   let parsed;
   try {
     parsed = parseArgs({
@@ -104,6 +160,7 @@ function dispatch(argv: readonly string[], io: Io): number {
       allowPositionals: true,
       options: {
         format: { type: 'string' },
+        usage: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -122,6 +179,12 @@ function dispatch(argv: readonly string[], io: Io): number {
     return EXIT.ok;
   }
 
+  if (positionals[0] === 'hooks') {
+    io.stdout(HOOKS_HELP);
+    return EXIT.ok;
+  }
+  if (positionals[0] === 'import') return runImport(positionals.slice(1), io);
+
   const format = (values.format ?? 'pretty') as ReportFormat;
   if (!REPORT_FORMATS.includes(format)) {
     throw new UsageError(
@@ -133,10 +196,7 @@ function dispatch(argv: readonly string[], io: Io): number {
   }
 
   const root = positionals[0] ?? '.';
-  const abs = resolve(io.cwd, root);
-  if (!existsSync(abs) || !statSync(abs).isDirectory()) {
-    throw new UsageError(`not a directory: ${root}`);
-  }
+  const abs = directory(io, root);
 
   // One walk (one `git ls-files`, the injected runner honoured) for discovery and the checks.
   const timer = io.timing ? createTimer() : noTimer;
@@ -170,9 +230,20 @@ function dispatch(argv: readonly string[], io: Io): number {
     readdir,
   };
   const findings = runChecks(ctx, namedChecks({ paths, timer }), timer);
-  const report = timer.phase('score', () =>
-    buildReport(root, files, findings, ctx.read, aliasesOf(abs, files)),
-  );
+  const aliases = aliasesOf(abs, files);
+  const report = timer.phase('score', () => buildReport(root, files, findings, ctx.read, aliases));
+  if (values.usage) {
+    const repo = repoOf(abs, git);
+    const below = relative(repo.top, realpathSync(abs)).split(sep).join('/');
+    report.usage = usageOf({
+      report,
+      aliases,
+      read: ctx.read,
+      log: readLog(logPath(repo, io.env ?? process.env)),
+      prefix: below === '' ? '' : `${below}/`,
+      now: io.now?.() ?? new Date(),
+    });
+  }
   const out = timer.phase('format', () =>
     formatReport(report, format, { color: io.color === true }),
   );

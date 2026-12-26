@@ -226,7 +226,7 @@ describe('deterministic and stable (spec §11 row 4)', () => {
   // `version` decision is made (spec §2: `version` stays 1 until the first publish).
   test('report shape snapshot', async () => {
     expectTypeOf<keyof DocsReport>().toEqualTypeOf<
-      'version' | 'root' | 'files' | 'findings' | 'score' | 'totals'
+      'version' | 'root' | 'files' | 'findings' | 'score' | 'totals' | 'usage'
     >();
     expectTypeOf<keyof DocsReport['totals']>().toEqualTypeOf<
       'alwaysLoadedTokens' | 'conditionalTokens' | 'onDemandTokens' | 'deadTokens'

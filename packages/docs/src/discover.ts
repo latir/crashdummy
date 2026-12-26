@@ -186,7 +186,7 @@ interface Found {
 }
 
 /** Files whose text can hold references: markdown and the legacy single-file rules. */
-function isMarkdownLike(path: string): boolean {
+export function isMarkdownLike(path: string): boolean {
   return /\.(md|mdc|markdown)$/i.test(path) || /(^|\/)\.(cursorrules|windsurfrules)$/.test(path);
 }
 

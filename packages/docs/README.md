@@ -11,7 +11,7 @@
 
 crashdummy docs audits the files coding agents read: `AGENTS.md`, `CLAUDE.md`, Claude rules, skills and commands, Cursor rules and skills, Windsurf rules, and Copilot instructions. It reports references that no longer exist (paths, `package.json` scripts, code symbols), rules repeated across files, and what each file costs in context. It sums this up as a score out of 100.
 
-It only reports. It never edits or deletes anything.
+It only reports. It never edits or deletes anything in your repository.
 
 ## Why
 
@@ -236,6 +236,26 @@ score = round(100 × (alwaysLoadedTokens − deadTokens) / alwaysLoadedTokens)
 ```
 
 An integer from 0 to 100, or `null` when nothing is always loaded. Dead tokens are the lines of stale findings and of always-loaded duplicate copies that an agent tool already loads earlier, merged per file so overlapping text counts once. Conditional and on-demand tokens are reported next to the score but do not move it. Read the score together with `alwaysLoadedTokens`: the score is a ratio, so it does not show growth.
+
+## Usage: what actually gets opened
+
+Optional, for Claude Code, and it stays on your machine.
+
+```bash
+crashdummy-docs hooks     # prints settings to paste into .claude/settings.local.json
+crashdummy-docs --usage   # the report, plus what was not opened in the last 30 days
+```
+
+The hook records the path of a doc, skill, command or subagent the audit found, the date and `claude-code`. It runs before the file is read, so it is not handed the file's contents, and it never opens your conversation. The log is in your user cache directory; your repository is never changed.
+
+After 14 days of history, `--usage` also shows a second score that counts the descriptions of unused skills, commands and subagents as dead. Your main score does not change. "Not recorded" means not seen on this machine, so do not delete on that alone.
+
+**Past sessions (optional).** A new log is empty. [`scripts/claude-code-history.mjs`](scripts/claude-code-history.mjs), not part of the package, turns this repository's past sessions into log lines. It does read your session files, and prints only Markdown paths in the repository, skill, command and subagent names, and dates. Read it, run it, check the output, then import it:
+
+```bash
+node claude-code-history.mjs . > history.jsonl
+crashdummy-docs import . < history.jsonl
+```
 
 ## Formats
 

@@ -82,6 +82,25 @@ export interface Finding {
  */
 export type CheckFinding = Finding;
 
+/** What Claude Code was recorded opening on this machine (spec §15). Only with `--usage`. */
+export interface UsageSummary {
+  harness: string;
+  /** The first day in this repository's log (UTC), or null when nothing is recorded. */
+  since: string | null;
+  /** Days of history, `since` and today included. */
+  days: number;
+  windowDays: number;
+  minDays: number;
+  /** The score with unused skill, command and subagent descriptions dead; null before `minDays`. */
+  score: number | null;
+  /** Dead tokens the usage adds to `totals.deadTokens`; null with `score`. */
+  unusedTokens: number | null;
+  /** Opened in the window: a skill's folder is one entry, named by its `SKILL.md`. */
+  opened: { file: string; last: string }[];
+  /** Not recorded as opened in the window. */
+  unopened: string[];
+}
+
 export interface DocsReport {
   /** Bumped on a breaking change to this shape, once published. */
   version: 1;
@@ -104,6 +123,8 @@ export interface DocsReport {
     /** Sum of per-file dead tokens (spec §8); never more than `alwaysLoadedTokens`. */
     deadTokens: number;
   };
+  /** Only with `--usage`. */
+  usage?: UsageSummary;
 }
 
 export function emptyReport(root: string): DocsReport {

@@ -1,5 +1,11 @@
 import { capLines, painter, stableJson, type Painter, type ReportFormat } from '@crashdummy/shared';
-import { tokenParts, type DocsReport, type Finding, type LoadType } from './report.js';
+import {
+  tokenParts,
+  type DocsReport,
+  type Finding,
+  type LoadType,
+  type UsageSummary,
+} from './report.js';
 
 export { REPORT_FORMATS, type ReportFormat } from '@crashdummy/shared';
 
@@ -170,6 +176,47 @@ function findingsByFile(
   return out;
 }
 
+const usageScore = (u: UsageSummary) =>
+  u.score === null
+    ? `n/a (needs ${u.minDays} days of history, has ${u.days})`
+    : `${u.score}/100 (${est(u.unusedTokens!)} tokens of unused descriptions)`;
+
+function usageSection(u: UsageSummary | undefined, p: Painter): string[] {
+  if (!u) return [];
+  const history =
+    u.since === null
+      ? 'nothing recorded yet: see `crashdummy-docs hooks`'
+      : `${plural(u.days, 'day')} of history, since ${u.since}`;
+  return [
+    '',
+    p.bold(`Usage: Claude Code on this machine, last ${u.windowDays} days`),
+    `  ${history}`,
+    `  with usage     ${usageScore(u)}`,
+    ...(u.since === null
+      ? []
+      : [
+          ...u.opened.map((o) => `  opened ${o.last}  ${o.file}`),
+          ...u.unopened.map((file) => `  not recorded       ${file}`),
+          p.dim('  Not recorded here does not mean unused: do not delete on this alone.'),
+        ]),
+  ];
+}
+
+/** Most names one agent line lists. */
+const NAMED = 8;
+
+function usageLines(u: UsageSummary | undefined): string[] {
+  if (!u) return [];
+  const head = `Usage (Claude Code, this machine, ${plural(u.days, 'day')} of history): with-usage score ${usageScore(u)}.`;
+  if (u.since === null || u.unopened.length === 0) return [head];
+  const more = u.unopened.length - NAMED;
+  const names = u.unopened.slice(0, NAMED).join(', ') + (more > 0 ? `, and ${more} more` : '');
+  return [
+    head,
+    `Not recorded as opened in ${u.windowDays} days (not a reason to delete on its own): ${names}.`,
+  ];
+}
+
 function formatPretty(report: DocsReport, p: Painter): string {
   const { files, findings, totals } = report;
   const shared = sharedCounts(findings);
@@ -189,6 +236,7 @@ function formatPretty(report: DocsReport, p: Painter): string {
     `  score          ${scoreText(report.score)}`,
     ...inventory(report, p),
     ...(files.length === 0 ? [] : findingsByFile(report, p, shared)),
+    ...usageSection(report.usage, p),
     '',
     ...(shared.size === 0
       ? []
@@ -331,7 +379,7 @@ function formatAgent(report: DocsReport): string {
   }
   const head = `${label}: ${est(totals.alwaysLoadedTokens)} always-loaded tokens, score ${scoreText(report.score)}; ${est(totals.conditionalTokens)} conditional, ${est(totals.onDemandTokens)} on demand, ${est(totals.deadTokens)} dead; ${plural(files.length, 'file')}, ${plural(findings.length, 'finding')}.`;
   return capLines(
-    [head, ...agentFindings(report)],
+    [head, ...usageLines(report.usage), ...agentFindings(report)],
     (hidden) => `…and ${hidden} more: run with --format json for every finding.`,
   ).join('\n');
 }
