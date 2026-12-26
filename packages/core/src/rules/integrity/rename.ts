@@ -216,7 +216,7 @@ function hasAll(have: readonly string[], need: readonly string[]): boolean {
 
 const matcherKind = (m: MatcherUse): string => `${m.negated ? '!' : ''}${m.name}`;
 /** Matchers whose argument says what is checked, not which value is expected. */
-const SELECTING_MATCHERS = new Set(['toHaveProperty', 'toHaveAttribute', 'toHaveStyle']);
+const SELECTING_MATCHERS = /property|attribute|style|key|nth/i;
 
 /**
  * The matcher and what it checks, whatever value it expects. Undefined when what is checked is not
@@ -224,11 +224,17 @@ const SELECTING_MATCHERS = new Set(['toHaveProperty', 'toHaveAttribute', 'toHave
  */
 const checkKind = (m: MatcherUse): string | undefined => {
   if (m.subjectKey === undefined || m.viaHelper) return undefined;
-  const selector = SELECTING_MATCHERS.has(m.name) ? ` ${m.argsKey ?? ''}` : '';
+  const selector = SELECTING_MATCHERS.test(m.name) ? ` ${m.argsKey ?? ''}` : '';
   return `${matcherKind(m)} ${m.subjectKey}${selector}`;
 };
 
+/**
+ * Whether the old test has two different checks or more and the new one has every one of them.
+ * A check written twice is one check: one is too little to tell two tests apart.
+ */
 const checksRepeated = (b: TestCase, a: TestCase): boolean => {
+  const distinct = new Set(b.matchers.map((m) => `${checkKind(m)} ${m.argsKey} ${m.step}`));
+  if (distinct.size < 2) return false;
   const need = b.matchers.map(checkKind);
   const have = a.matchers.map(checkKind).filter((k) => k !== undefined);
   return need.every((k) => k !== undefined) && hasAll(have, need as string[]);
