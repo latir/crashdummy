@@ -1091,7 +1091,7 @@
    "testId": "bare string sources still work (backward compatibility)",
    "title": "bare string sources still work (backward compatibility)",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pd34d1a12f",
@@ -2742,7 +2742,7 @@
    "testId": "updateQuery can add a middleware pipeline to an existing query",
    "title": "updateQuery can add a middleware pipeline to an existing query",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p4ad6cc363",

@@ -330,6 +330,20 @@ function isFilterCall(node: AstNode): boolean {
  * `assert.ok(list.includes(x))`, `assert(result.success)`, `expect(a > b).toBeTruthy()`.
  * A variable counts when every value it holds is one. `depth` bounds the walk through variables.
  */
+/** A constant, a new object or a collection: never the answer to a yes-or-no question. */
+function isNeverYesOrNo(node: AstNode): boolean {
+  let n = unwrap(node);
+  while (n.type === 'AwaitExpression') n = unwrap(child(n, 'argument') ?? n);
+  if (['Literal', 'ArrayExpression', 'ObjectExpression', 'NewExpression'].includes(n.type)) {
+    return true;
+  }
+  if (n.type !== 'CallExpression') return false;
+  const callee = child(n, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  const prop = c?.type === 'MemberExpression' ? child(c, 'property') : c;
+  return /^(filter|map|flatMap|slice|querySelectorAll)$/.test((prop && str(prop, 'name')) ?? '');
+}
+
 export function isBooleanValued(
   node: AstNode | undefined,
   valuesOf: Values = () => undefined,
@@ -375,16 +389,16 @@ export function isBooleanValued(
     }
     case 'Identifier': {
       const name = str(n, 'name') ?? '';
-      // a known value decides, whatever the name says: `const ok = true` is a constant, and
-      // `const rejected = items.filter(f)` is an array
       const values = valuesOf(name);
       if (values !== undefined) {
-        return (
-          values.length === 1 &&
-          isBooleanValued(values[0]!.node, values[0]!.valuesOf, depth + 1, awaited)
-        );
+        if (values.length !== 1) return false;
+        const { node: value, valuesOf: at } = values[0]!;
+        if (isBooleanValued(value, at, depth + 1, awaited)) return true;
+        // a constant or a collection is not a yes or no, whatever it is called: `const ok = true`,
+        // `const rejected = items.filter(f)`
+        if (isNeverYesOrNo(value)) return false;
       }
-      // a value the walk cannot see (a parameter, a `let`): the name is the only evidence
+      // a value the walk cannot judge (a parameter, a `let`, a call): the name is the evidence
       return BOOLEAN_PROP.test(name);
     }
     case 'AwaitExpression':
