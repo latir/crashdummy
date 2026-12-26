@@ -175,6 +175,40 @@ describe('refreshFired', () => {
   });
 });
 
+describe('refreshFired with a pool file missing', () => {
+  it('keeps the fired flag of items whose file is not on disk, and counts them', async () => {
+    const { refreshFired } = await import('./pool-items.mjs');
+    const dir = mkdtempSync(join(tmpdir(), 'pool-'));
+    try {
+      mkdirSync(join(dir, 'files', 'aaa'), { recursive: true });
+      writeFileSync(
+        join(dir, 'files', 'aaa', 'after.txt'),
+        `import { test, expect } from 'vitest';\ntest('flagged', () => { f(); });\n`,
+      );
+      const base = { path: 'x.test.ts', rule: 'oracle/no-assertion' };
+      const stats = {};
+      const out = refreshFired(
+        core,
+        dir,
+        [
+          { ...base, id: 'p1', poolId: 'aaa', testId: 'flagged', fired: false },
+          { ...base, id: 'p2', poolId: 'gone', testId: 'x', fired: true },
+          { ...base, id: 'p3', poolId: 'gone', testId: 'y', fired: false },
+        ],
+        stats,
+      );
+      expect(out.map((i) => [i.id, i.fired])).toEqual([
+        ['p1', true],
+        ['p2', true],
+        ['p3', false],
+      ]);
+      expect(stats.kept).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('usedBatches', () => {
   it('an item without a batch is from the first, so the next free batch is clear', () => {
     expect([...usedBatches([{ id: 'a' }, { id: 'b', batch: 2 }, { id: 'c', batch: 2 }])]).toEqual([

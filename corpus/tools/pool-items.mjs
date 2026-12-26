@@ -223,14 +223,22 @@ export const metaOf = (item, described) => ({
   fired: item.kind === 'finding',
 });
 
-/** The `fired` flag of every item, from the current engine. Needs the local pool. */
-export function refreshFired(core, poolDir, items) {
+/**
+ * The `fired` flag of every item, from the current engine. Needs the local pool. An item whose pool
+ * file is not on disk keeps its flag, and `stats.kept` counts those items.
+ */
+export function refreshFired(core, poolDir, items, stats = {}) {
   const byFile = new Map();
   for (const item of items) byFile.set(item.poolId, [...(byFile.get(item.poolId) ?? []), item]);
   const out = items.map((i) => ({ ...i }));
   const index = new Map(out.map((i) => [i.id, i]));
+  stats.kept = 0;
   for (const [poolId, list] of byFile) {
     const dir = join(poolDir, 'files', poolId);
+    if (!existsSync(join(dir, 'after.txt'))) {
+      stats.kept += list.length;
+      continue;
+    }
     const after = readFileSync(join(dir, 'after.txt'), 'utf8');
     const beforePath = join(dir, 'before.txt');
     const before = existsSync(beforePath) ? readFileSync(beforePath, 'utf8') : undefined;
@@ -248,8 +256,10 @@ async function main(argv) {
     const core = await import(pathToFileURL(join(root, 'packages/core/dist/index.js')).href);
     const file = join(root, 'corpus/pool-items.json');
     const doc = JSON.parse(readFileSync(file, 'utf8'));
-    doc.items = refreshFired(core, join(root, 'corpus/.pool'), doc.items);
+    const stats = {};
+    doc.items = refreshFired(core, join(root, 'corpus/.pool'), doc.items, stats);
     writeFileSync(file, `${JSON.stringify(doc, null, 1)}\n`);
+    console.log(`kept the fired flag of ${stats.kept} items whose pool file is missing`);
     console.log(`${doc.items.filter((i) => i.fired).length} of ${doc.items.length} items fire now`);
     return 0;
   }
