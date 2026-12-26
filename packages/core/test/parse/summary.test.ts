@@ -496,6 +496,10 @@ describe('checks that a test runs without an assertion call', () => {
       `function login() { if (!t) throw new Error('t'); }\ntest('x', () => { login(); });`,
     ],
     ['an unconditional throw', `test('x', () => { throw new Error('todo'); });`],
+    [
+      'a guard that a finally returns past',
+      `test('x', () => { try { if (go() !== 3) throw new Error('bad'); } finally { return; } });`,
+    ],
   ])('%s does not count as a check', (_, source) => {
     expect(facts(source)[0]!.throws).toBeUndefined();
   });
@@ -516,6 +520,14 @@ describe('checks that a test runs without an assertion call', () => {
       `function body() { const r = go(); if (r !== 3) throw new Error('bad'); }\ntest('x', body);`,
     );
     expect(t!.throws).toBe(true);
+  });
+
+  test('a guard in a named test body is not credited to another test that calls it', () => {
+    const f = facts(
+      `function body() { if (go() !== 3) throw new Error('bad'); }\ntest('a', body);\ntest('b', () => { try { body(); } catch {} });`,
+    );
+    expect(f.find((t) => t.id === 'a')!.throws).toBe(true);
+    expect(f.find((t) => t.id === 'b')!.throws).toBeUndefined();
   });
 
   test('a guarded throw whose catch swallows it does not count', () => {
@@ -541,6 +553,13 @@ describe('checks that a test runs without an assertion call', () => {
     ],
   ])('%s does not make a guard call a check', (_, source) => {
     expect(facts(source)[0]!.throws).toBeUndefined();
+  });
+
+  test('a let bound from chai that is reassigned to a local helper gets that helper', () => {
+    const [t] = facts(
+      `let check = require('chai').expect;\ncheck = (v) => { expect(v).toBe(1); };\ntest('x', () => { check(go()); });`,
+    );
+    expect(t!.assertions.length).toBeGreaterThan(0);
   });
 
   test('chai obtained through a let that is later reassigned is not chai', () => {

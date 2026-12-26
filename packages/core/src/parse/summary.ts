@@ -1297,6 +1297,27 @@ const DEFERRING_APIS = new Set([
   'mockImplementationOnce',
 ]);
 
+/** The name a call is made by: `run` for `run()`, `fn` for `vi.fn()`. Undefined for other callees. */
+const calleeName = (call: AstNode): string | undefined => {
+  const callee = child(call, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  return c?.type === 'Identifier'
+    ? str(c, 'name')
+    : c?.type === 'MemberExpression' && c['computed'] !== true
+      ? str(child(c, 'property') ?? c, 'name')
+      : undefined;
+};
+
+/**
+ * Whether a call stores the functions it is given instead of running them: mock factories and
+ * implementations (`vi.fn(() => ...)`, `mockReturnValue(...)`). Rules that read comments inside
+ * functions use it to skip the ones that may never run.
+ */
+export const isDeferringCall = (call: AstNode): boolean => {
+  const name = calleeName(call);
+  return name !== undefined && (DEFERRING_APIS.has(name) || /^(mock|stub)/.test(name));
+};
+
 /** Marks a path head that is a local declaration, so it cannot match a framework name. */
 const LOCAL = '\0local:';
 
@@ -2313,10 +2334,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       });
     }
     // a `let` bound from require('chai') is mutable: once replaced, it is no longer chai
+    // what it is replaced with is installed below, as for any other name
     if (binding.importFrom !== undefined) {
       delete binding.importFrom;
       delete binding.framework;
-      return;
     }
     binding.mock = next.mock;
     if (next.derived) binding.derived = next.derived;
@@ -2449,15 +2470,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       i--;
     const call = ancestors[i];
     if (call?.type !== 'CallExpression' && call?.type !== 'NewExpression') return false;
-    const callee = child(call, 'callee');
-    const c = callee ? unwrap(callee) : undefined;
-    const name =
-      c?.type === 'Identifier'
-        ? str(c, 'name')
-        : c?.type === 'MemberExpression' && c['computed'] !== true
-          ? str(child(c, 'property') ?? c, 'name')
-          : undefined;
-    return name !== undefined && !DEFERRING_APIS.has(name) && !/^(mock|stub)/.test(name);
+    return calleeName(call) !== undefined && !isDeferringCall(call);
   };
 
   /**
@@ -2469,6 +2482,26 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     if (currentTest?.fn && top?.kind === 'test') return currentTest.fn;
     if (top?.kind === 'helper' && top.def && testCallbackFns.has(top.def.node)) return top.def.node;
     return undefined;
+  };
+
+  /** Whether a block leaves its enclosing statement by `return`, `break` or `continue` (not in a nested function). */
+  const leavesBlock = (node: AstNode): boolean => {
+    if (
+      node.type === 'ReturnStatement' ||
+      node.type === 'BreakStatement' ||
+      node.type === 'ContinueStatement'
+    ) {
+      return true;
+    }
+    if (isFunction(node)) return false;
+    for (const key in node) {
+      if (key === 'type' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        if (value.some((item) => isNode(item) && leavesBlock(item))) return true;
+      } else if (isNode(value) && leavesBlock(value)) return true;
+    }
+    return false;
   };
 
   /** Whether an `if` in the test's own body decides this node runs, outside any `catch`. */
@@ -2484,6 +2517,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (a.type === 'TryStatement' && child(a, 'handler') && child(a, 'block') === inner) {
         return false;
       }
+      // a `finally` that returns (or breaks out) discards the throw whatever the try did
+      const finalizer = a.type === 'TryStatement' ? child(a, 'finalizer') : undefined;
+      if (finalizer && leavesBlock(finalizer)) return false;
       if (a === body) return guarded;
       if (isFunction(a)) return false;
       const test = a.type === 'IfStatement' ? child(a, 'test') : undefined;
@@ -2853,11 +2889,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           out.step++;
           continue;
         }
+        // a guard in a named test body is the check of that test only: another test that calls the
+        // body as a helper may swallow what it throws, so the guard is not credited there
         if ('throws' in entry) {
-          out.throws = true;
+          if (inside.size === 0) out.throws = true;
           continue;
         }
-        if ('call' in entry && entry.guarded && helperOf(entry)?.alwaysThrows) out.throws = true;
+        const called = 'call' in entry && entry.guarded ? helperOf(entry) : undefined;
+        if (called?.alwaysThrows && !testCallbackFns.has(called.node)) out.throws = true;
         if (!('ref' in entry) && !('timeout' in entry) && entry.pos >= out.within) out.step++;
         if ('ref' in entry) {
           const pending = entry.pendingCall;
