@@ -13,13 +13,13 @@ import {
 } from './discover.js';
 import { namedChecks } from './checks/index.js';
 import type { Check, CheckContext } from './checks/context.js';
-import { aliasesOf } from './aliases.js';
+import { aliasesOf, realPaths } from './aliases.js';
 import { buildReport, type CheckFinding } from './report.js';
 import { createTimer, noTimer, type Timer } from './timing.js';
 import { HOOKS_HELP } from './usage/hooks.js';
 import { importHistory } from './usage/import.js';
 import { inventoryOf } from './usage/inventory.js';
-import { dateOf, logPath, readLog, repoOf } from './usage/log.js';
+import { dateOf, isInside, logPath, readLog, repoOf } from './usage/log.js';
 import { record } from './usage/record.js';
 import { usageOf } from './usage/summary.js';
 
@@ -239,12 +239,23 @@ function dispatch(argv: readonly string[], io: Io): number {
   if (values.usage) {
     const repo = repoOf(abs, git);
     const below = relative(repo.top, realpathSync(abs)).split(sep).join('/');
+    const real = realPaths(abs);
+    const prefix = below === '' ? '' : `${below}/`;
+    const atRoot = realpathSync(abs);
+    const atTop = realPaths(repo.top);
     report.usage = usageOf({
       report,
       aliases,
+      findings,
+      real,
+      locate(file) {
+        if (file.startsWith(prefix)) return real(file.slice(prefix.length));
+        // Read through a link elsewhere in the repository, into the folder being audited.
+        const path = relative(atRoot, join(repo.top, atTop(file)));
+        return isInside(atRoot, join(atRoot, path)) ? path.split(sep).join('/') : null;
+      },
       read: ctx.read,
       log: readLog(logPath(repo, io.env ?? process.env)),
-      prefix: below === '' ? '' : `${below}/`,
       now: io.now?.() ?? new Date(),
     });
   }

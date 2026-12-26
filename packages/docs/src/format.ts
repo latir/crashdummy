@@ -192,13 +192,11 @@ function usageSection(u: UsageSummary | undefined, p: Painter): string[] {
     p.bold(`Usage: Claude Code on this machine, last ${u.windowDays} days`),
     `  ${history}`,
     `  with usage     ${usageScore(u)}`,
-    ...(u.since === null
+    ...u.opened.map((o) => `  opened ${o.last}  ${o.file}`),
+    ...u.unopened.map((file) => `  not recorded       ${file}`),
+    ...(u.unopened.length === 0
       ? []
-      : [
-          ...u.opened.map((o) => `  opened ${o.last}  ${o.file}`),
-          ...u.unopened.map((file) => `  not recorded       ${file}`),
-          p.dim('  Not recorded here does not mean unused: do not delete on this alone.'),
-        ]),
+      : [p.dim('  Not recorded here does not mean unused: do not delete on this alone.')]),
   ];
 }
 
@@ -208,7 +206,7 @@ const NAMED = 8;
 function usageLines(u: UsageSummary | undefined): string[] {
   if (!u) return [];
   const head = `Usage (Claude Code, this machine, ${plural(u.days, 'day')} of history): with-usage score ${usageScore(u)}.`;
-  if (u.since === null || u.unopened.length === 0) return [head];
+  if (u.unopened.length === 0) return [head];
   const more = u.unopened.length - NAMED;
   const names = u.unopened.slice(0, NAMED).join(', ') + (more > 0 ? `, and ${more} more` : '');
   return [

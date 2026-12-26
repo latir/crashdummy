@@ -290,6 +290,49 @@ describe('import and the usage report', () => {
     expect(usage!.score).toBeLessThan(100);
   });
 
+  test('before anything is recorded, what is not recorded is already listed', async () => {
+    const s = session();
+    expect((await s.run(['--usage'])).out).toContain('not recorded       docs/old.md');
+    expect((await s.run(['--usage', '--format', 'agent'])).out).toContain('docs/old.md');
+  });
+
+  test('stale lines too small to round to a token keep the second score at or below the first', async () => {
+    const s = session();
+    const gone = Array.from({ length: 40 }, (_, i) => `\`a/${i}.md\``).join('\n');
+    writeFileSync(
+      join(s.root, '.claude/skills/stale/SKILL.md'),
+      `---\ndescription: |\n  ${gone.replaceAll('\n', '\n  ')}\n---\n`,
+    );
+    await s.run(['import'], line('2026-03-01', { skill: 'stale' }));
+    const { usage, score } = await report(s);
+    expect(usage!.score).toBeLessThanOrEqual(score!);
+  });
+
+  test('a subfolder report counts an open made through a link above it', async () => {
+    const root = repo();
+    mkdirSync(join(root, 'apps/web/.claude/skills/w'), { recursive: true });
+    writeFileSync(join(root, 'apps/web/.claude/skills/w/SKILL.md'), skill('w'));
+    symlinkSync('apps/web/.claude/skills/w', join(root, '.claude/skills/w'));
+    const s = session(root);
+    const git = (args: readonly string[]) =>
+      args[0] === 'rev-parse' ? `${root}\n${root}/.git\n` : null;
+    let out = '';
+    const io = {
+      cwd: root,
+      git,
+      env: { CRASHDUMMY_DOCS_USAGE_DIR: s.store },
+      now: () => new Date('2026-03-31T12:00:00Z'),
+      stdout: (t: string) => (out += t),
+      stderr: () => {},
+    };
+    mkdirSync(join(root, '.git'));
+    await run(['record'], { ...io, stdin: () => tool(root, 'Skill', { skill: 'w' }) });
+    await run(['apps/web', '--usage', '--format', 'json'], io);
+    expect((JSON.parse(out) as DocsReport).usage!.opened).toEqual([
+      { file: '.claude/skills/w/SKILL.md', last: '2026-03-31' },
+    ]);
+  });
+
   test('pretty and agent say what is not recorded without advising deletion', async () => {
     const s = session();
     await s.run(['import'], line('2026-03-01', { skill: 'ship' }));
@@ -310,7 +353,11 @@ test('hooks prints settings that call record', async () => {
 });
 
 test('the history script prints only names and dates', () => {
-  const root = repo();
+  const real = repo();
+  // Sessions started through a link are filed, and logged, under the link's path.
+  const root = join(temp(), 'link');
+  symlinkSync(real, root);
+  const long = `a${'b'.repeat(100)}`;
   const config = temp();
   const folder = (path: string) => join(config, 'projects', path.replace(/[^a-zA-Z0-9]/g, '-'));
   const at = (cwd: string, type: string, content: unknown) =>
@@ -330,6 +377,7 @@ test('the history script prints only names and dates', () => {
         use('Bash', { command: 'echo CANARY' }),
         use('Skill', { skill: 'ship', args: 'CANARY' }),
         use('Agent', { subagent_type: 'code-reviewer', prompt: 'CANARY' }),
+        use('Agent', { subagent_type: long }),
       ]),
       at(root, 'user', '<command-name>/tidy</command-name><command-args>CANARY</command-args>'),
       at(root, 'user', 'pasted: <command-name>/CANARY</command-name>'),
@@ -349,7 +397,13 @@ test('the history script prints only names and dates', () => {
   expect(r.stdout + r.stderr).not.toContain('CANARY');
   const date = '2026-03-05';
   expect(r.stdout.trim().split('\n').sort()).toEqual(
-    [{ agent: 'code-reviewer' }, { file: 'docs/deploy.md' }, { skill: 'ship' }, { skill: 'tidy' }]
+    [
+      { agent: long },
+      { agent: 'code-reviewer' },
+      { file: 'docs/deploy.md' },
+      { skill: 'ship' },
+      { skill: 'tidy' },
+    ]
       .map((open) => line(date, open))
       .sort(),
   );

@@ -3,7 +3,7 @@
  * machine, and a second score that also counts the descriptions of unused skills, commands and
  * subagents as dead. The main score does not change.
  */
-import type { AgentFile, DocsReport, UsageSummary } from '../report.js';
+import type { AgentFile, CheckFinding, DocsReport, UsageSummary } from '../report.js';
 import { scoreOf, totalDeadTokens } from '../score.js';
 import { HARNESS, dateOf, type Access } from './log.js';
 import { SKILL_FILE, trackable } from './match.js';
@@ -19,8 +19,12 @@ export interface UsageInput {
   aliases: ReadonlyMap<string, readonly string[]>;
   read: (path: string) => string;
   log: readonly Access[];
-  /** The report root below the repository's top, with a trailing slash, or `''`. */
-  prefix: string;
+  /** The checks' findings, with every dead range, those that round to no tokens too. */
+  findings: readonly CheckFinding[];
+  /** A logged path as a real path below the report root, or null when it is not below it. */
+  locate(file: string): string | null;
+  /** A report path's real path, root-relative. */
+  real(path: string): string;
   now: Date;
 }
 
@@ -39,7 +43,8 @@ function units(files: readonly AgentFile[]): Map<string, string[]> {
   return out;
 }
 
-export function usageOf({ report, aliases, read, log, prefix, now }: UsageInput): UsageSummary {
+export function usageOf(input: UsageInput): UsageSummary {
+  const { report, aliases, read, log, findings, locate, real, now } = input;
   const today = dateOf(now);
   const from = dateOf(new Date(now.getTime() - (WINDOW_DAYS - 1) * DAY));
   const past = log.filter((a) => a.harness === HARNESS && a.date <= today);
@@ -48,17 +53,16 @@ export function usageOf({ report, aliases, read, log, prefix, now }: UsageInput)
 
   const last = new Map<string, string>();
   for (const a of past) {
-    if (a.date < from || !a.file.startsWith(prefix)) continue;
-    const path = a.file.slice(prefix.length);
-    for (const alias of aliases.get(path) ?? [path]) {
-      if ((last.get(alias) ?? '') < a.date) last.set(alias, a.date);
-    }
+    if (a.date < from) continue;
+    // By real path: one file under several links, wherever in the repository it was read.
+    const path = locate(a.file);
+    if (path !== null && (last.get(path) ?? '') < a.date) last.set(path, a.date);
   }
 
   const opened: UsageSummary['opened'] = [];
   const unopened: string[] = [];
   for (const [unit, members] of units(trackable(report.files, aliases))) {
-    const dates = members.flatMap((m) => last.get(m) ?? []).sort();
+    const dates = members.flatMap((m) => last.get(real(m)) ?? []).sort();
     if (dates.length > 0) opened.push({ file: unit, last: dates.at(-1)! });
     else unopened.push(unit);
   }
@@ -73,12 +77,7 @@ export function usageOf({ report, aliases, read, log, prefix, now }: UsageInput)
         totalDeadTokens(
           report.files,
           [
-            ...report.findings.map((f) => ({
-              ...f,
-              ...(f.deadTokens && !f.deadLines && f.line !== undefined
-                ? { deadLines: [[f.line, f.endLine ?? f.line]] as const }
-                : {}),
-            })),
+            ...findings,
             ...unopened
               .filter((file) => loaded.has(file))
               .map((file) => ({

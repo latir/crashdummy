@@ -21,11 +21,14 @@ import { createInterface } from 'node:readline';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const repo = realpathSync(resolve(args.find((a) => !a.startsWith('--')) ?? '.'));
+const asGiven = resolve(args.find((a) => !a.startsWith('--')) ?? process.env.PWD ?? '.');
+const repo = realpathSync(asGiven);
+// Sessions started through a link are filed under the link's path.
+const roots = [...new Set([repo, asGiven])];
 const projects = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'projects');
 
 /** Claude Code names a project's folder after its path, other characters replaced by `-`. */
-const encoded = repo.replace(/[^a-zA-Z0-9]/g, '-');
+const encoded = roots.map((root) => root.replace(/[^a-zA-Z0-9]/g, '-'));
 
 function sessionFiles(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -38,19 +41,22 @@ function sessionFiles(dir) {
 // This repository's folder and its subdirectories' folders. A sibling such as `repo-2` shares
 // the prefix, so each line's own directory is checked too.
 const files = (existsSync(projects) ? readdirSync(projects) : [])
-  .filter((name) => name === encoded || name.startsWith(`${encoded}-`))
+  .filter((name) => encoded.some((e) => name === e || name.startsWith(`${e}-`)))
   .flatMap((name) => sessionFiles(join(projects, name)))
   .sort();
 
 /** `path` relative to the repository with forward slashes, or null outside it. */
 function inRepo(path) {
-  const rel = relative(repo, path);
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
-  return rel.split(sep).join('/');
+  for (const root of roots) {
+    const rel = relative(root, path);
+    if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue;
+    return rel.split(sep).join('/');
+  }
+  return null;
 }
 
 /** A skill, command or subagent name: no spaces, so no sentence can pass. */
-const NAME = /^[A-Za-z0-9][\w.:/-]{0,79}$/;
+const NAME = /^[A-Za-z0-9][\w.:/-]{0,255}$/;
 const named = (key, value) =>
   typeof value === 'string' && NAME.test(value) ? [{ [key]: value }] : [];
 
