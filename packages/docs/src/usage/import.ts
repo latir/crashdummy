@@ -45,7 +45,7 @@ export function importHistory(
     const key = JSON.stringify(parsed.ref);
     let file = resolved.get(key);
     if (file === undefined) {
-      resolved.set(key, (file = resolveRef(parsed.ref, files, inventory.read)));
+      resolved.set(key, (file = resolveRef(parsed.ref, files, inventory.read, inventory.real)));
     }
     if (file !== null) accesses.push({ v: 1, file, date: parsed.date, harness: HARNESS });
   }

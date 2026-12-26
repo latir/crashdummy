@@ -69,7 +69,12 @@ export function record(stdin: string, options: RecordOptions): void {
       ref = { file };
     }
     const inventory = inventoryOf(repo.top, options.git);
-    const file = resolveRef(ref, trackable(inventory.files, inventory.aliases), inventory.read);
+    const file = resolveRef(
+      ref,
+      trackable(inventory.files, inventory.aliases),
+      inventory.read,
+      inventory.real,
+    );
     if (file === null) return;
     appendLog(logPath(repo, options.env), [
       { v: 1, file, date: dateOf(options.now), harness: HARNESS },

@@ -31,7 +31,7 @@ export function trackable(
 
 export const SKILL_FILE = /^(?:(.*)\/)?\.claude\/skills\/([^/]+)\/SKILL\.md$/;
 const COMMAND_FILE = /^(?:.*\/)?\.claude\/commands\/(?:.*\/)?([^/]+)\.md$/;
-const AGENT_FILE = /^(?:.*\/)?\.claude\/agents\/(?:.*\/)?([^/]+)\.md$/;
+const AGENT_FILE = /^(?:.*\/)?\.claude\/agents\/.*\.md$/;
 
 /** The one candidate, or null when there is none or the name is ambiguous. */
 const only = (found: readonly AgentFile[]) => (found.length === 1 ? found[0]!.path : null);
@@ -40,16 +40,21 @@ export function resolveRef(
   ref: Ref,
   files: readonly AgentFile[],
   read: (path: string) => string,
+  real: (path: string) => string,
 ): string | null {
   const byPath = new Set(files.map((f) => f.path));
-  if ('file' in ref) return byPath.has(ref.file) ? ref.file : null;
+  if ('file' in ref) {
+    if (byPath.has(ref.file)) return ref.file;
+    // The same file by another path: behind `.claude/skills -> ../skills`, say. The answer is
+    // still a path discovery found.
+    const target = real(ref.file);
+    return files.find((f) => real(f.path) === target)?.path ?? null;
+  }
   const named = (path: string) => readFrontmatter(read(path)).name;
   if ('agent' in ref) {
     const agents = files.filter((f) => AGENT_FILE.test(f.path));
-    const declared = agents.filter((f) => named(f.path) === ref.agent);
-    return declared.length > 0
-      ? only(declared)
-      : only(agents.filter((f) => AGENT_FILE.exec(f.path)![1] === ref.agent));
+    // Claude Code knows a subagent by its declared name, not its file name.
+    return only(agents.filter((f) => named(f.path) === ref.agent));
   }
   // `apps/web:deploy` names a skill below a directory; a plugin's prefix matches no directory.
   const name = ref.skill.replace(/^\//, '');

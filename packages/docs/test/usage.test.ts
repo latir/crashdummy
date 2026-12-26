@@ -8,6 +8,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -164,6 +165,36 @@ describe('record', () => {
     symlinkSync(s.root, link);
     await s.run(['record'], read(link, 'docs/deploy.md'));
     expect(names(s.log())).toEqual(['docs/deploy.md']);
+  });
+
+  test('a skill read through the folder behind a link counts', async () => {
+    const root = repo();
+    mkdirSync(join(root, 'skills'));
+    renameSync(join(root, '.claude/skills/ship'), join(root, 'skills/ship'));
+    rmSync(join(root, '.claude/skills'), { recursive: true });
+    symlinkSync('../skills', join(root, '.claude/skills'));
+    const s = session(root);
+    await s.run(['record'], read(root, 'skills/ship/notes.md'));
+    expect(names(s.log())).toEqual(['.claude/skills/ship/notes.md']);
+  });
+
+  test('a subagent goes by its declared name, not its file name', async () => {
+    const s = session();
+    await s.run(['record'], tool(s.root, 'Agent', { subagent_type: 'reviewer' }));
+    expect(readdirSync(s.store)).toEqual([]);
+  });
+
+  test('stays silent when stdin cannot be read', async () => {
+    let out = '';
+    const code = await run(['record'], {
+      cwd: repo(),
+      stdin: () => {
+        throw new Error('CANARY');
+      },
+      stdout: (t) => (out += t),
+      stderr: (t) => (out += t),
+    });
+    expect([code, out]).toEqual([0, '']);
   });
 
   test('refuses a log inside the repository', async () => {

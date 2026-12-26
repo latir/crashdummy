@@ -145,12 +145,16 @@ function runImport(args: readonly string[], io: Io): number {
 function dispatch(argv: readonly string[], io: Io): number {
   // Before parsing: the hook command exits 0 and prints nothing, whatever it is given.
   if (argv[0] === 'record') {
-    record(io.stdin?.() ?? '', {
-      cwd: io.cwd,
-      env: io.env ?? process.env,
-      git: io.git ?? runGit,
-      now: io.now?.() ?? new Date(),
-    });
+    try {
+      record(io.stdin?.() ?? '', {
+        cwd: io.cwd,
+        env: io.env ?? process.env,
+        git: io.git ?? runGit,
+        now: io.now?.() ?? new Date(),
+      });
+    } catch {
+      // reading stdin failed: still silent, still 0
+    }
     return EXIT.ok;
   }
   let parsed;

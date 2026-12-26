@@ -401,7 +401,7 @@ Row 2 runs as `packages/docs/test/dogfood.test.ts` over checkouts fetched by `pa
 
 Opt-in, local, Claude Code only ([ADR 0007](adr/0007-usage-log.md)). It replaces the ticket's first design (an import adapter in the package).
 
-**Log.** One file per repository in the user's cache directory (`CRASHDUMMY_DOCS_USAGE_DIR` overrides), owner-readable only, refused inside the repository. Git worktrees share it. Lines: `{"v":1,"file":"<path from the repository's top>","date":"YYYY-MM-DD","harness":"claude-code"}`, one per file and day (UTC).
+**Log.** One file per repository in the user's cache directory (`CRASHDUMMY_DOCS_USAGE_DIR` overrides), owner-readable only, refused inside the repository. Git worktrees share it. Lines: `{"v":1,"file":"<path from the repository's top>","date":"YYYY-MM-DD","harness":"claude-code"}`, one per file and day (UTC); hooks that run at the same moment can repeat a line, which changes nothing in the report.
 
 **Trackable files.** On-demand files that a Claude Code entry reads, directly or through a link, and that no alias loads automatically.
 
