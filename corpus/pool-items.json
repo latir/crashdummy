@@ -883,7 +883,7 @@
    "testId": "Backward compat: streams jobs created after the worker starts",
    "title": "Backward compat: streams jobs created after the worker starts",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p9fa0f8f86",
@@ -1416,7 +1416,7 @@
    "testId": "Sidecar poll is accepted and worker still handles jobs",
    "title": "Sidecar poll is accepted and worker still handles jobs",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p395eab8a8",
@@ -1624,7 +1624,7 @@
    "testId": "NativeOverlay BrowserWindow layering > renders a layout-pill-style web NativeOverlay menu above the real Ghostty NSView",
    "title": "renders a layout-pill-style web NativeOverlay menu above the real Ghostty NSView",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p966f82396",
@@ -2300,7 +2300,7 @@
    "testId": "Job Management Operations > obliterateQueue > should handle obliterate on non-existent queue",
    "title": "should handle obliterate on non-existent queue",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p5cf02c201",
@@ -3508,7 +3508,7 @@
    "testId": "analysis generation core utils > extracts import positions for python modules",
    "title": "extracts import positions for python modules",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4026,7 +4026,7 @@
    "testId": "all radio types selected is neutral vs unscoped baseline",
    "title": "all radio types selected is neutral vs unscoped baseline",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6196,7 +6196,7 @@
    "testId": "analysis generation core utils > extracts JavaScript imports in source order",
    "title": "extracts JavaScript imports in source order",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7148,7 +7148,7 @@
    "testId": "maybeCaptureRetryReplayText > does nothing when events is null",
    "title": "does nothing when events is null",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {

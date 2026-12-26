@@ -102,18 +102,28 @@
       "kind": "breaking",
       "expected": "oracle/no-assertion",
       "n": 30,
-      "ok": 29,
+      "ok": 27,
       "failures": [
+        {
+          "case": "learn-ukrainian-learn-ukrainian-github-io-902e29730ad0",
+          "test": "lexicon SRS facade > classify rotates outcome sets while keeping one SRS card key",
+          "got": []
+        },
         {
           "case": "thefixer3x-vortexcore-bc900a1fa22f",
           "test": "LoginForm > handles authentication error gracefully",
           "got": []
+        },
+        {
+          "case": "egeominotti-bunqueue-009b932c328e",
+          "test": "Empty Input Edge Cases > ackBatch with empty array should succeed",
+          "got": []
         }
       ],
-      "rate": 0.9666666666666667,
+      "rate": 0.9,
       "interval": {
-        "low": 0.8332924860304112,
-        "high": 0.9940915620051425
+        "low": 0.7437855868473339,
+        "high": 0.9654007400402839
       }
     },
     "swallow-async": {
