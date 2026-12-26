@@ -41,6 +41,6 @@
   },
   "integrity/test-removed": {
     "default": "off",
-    "reason": "precision 89% is below 90%"
+    "reason": "precision 87% is below 90%"
   }
 }

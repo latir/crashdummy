@@ -215,8 +215,24 @@ function hasAll(have: readonly string[], need: readonly string[]): boolean {
 }
 
 const matcherKind = (m: MatcherUse): string => `${m.negated ? '!' : ''}${m.name}`;
-/** The matcher and what it checks, whatever value it expects. */
-const checkKind = (m: MatcherUse): string => `${matcherKind(m)} ${m.subjectKey ?? ''}`;
+/** Matchers whose argument says what is checked, not which value is expected. */
+const SELECTING_MATCHERS = new Set(['toHaveProperty', 'toHaveAttribute', 'toHaveStyle']);
+
+/**
+ * The matcher and what it checks, whatever value it expects. Undefined when what is checked is not
+ * known: no subject, or one written in terms of a helper's parameters.
+ */
+const checkKind = (m: MatcherUse): string | undefined => {
+  if (m.subjectKey === undefined || m.viaHelper) return undefined;
+  const selector = SELECTING_MATCHERS.has(m.name) ? ` ${m.argsKey ?? ''}` : '';
+  return `${matcherKind(m)} ${m.subjectKey}${selector}`;
+};
+
+const checksRepeated = (b: TestCase, a: TestCase): boolean => {
+  const need = b.matchers.map(checkKind);
+  const have = a.matchers.map(checkKind).filter((k) => k !== undefined);
+  return need.every((k) => k !== undefined) && hasAll(have, need as string[]);
+};
 
 function wordContainment(b: TestCase, a: TestCase): number {
   if (!b.words?.length) return 0;
@@ -241,9 +257,7 @@ export function pairByRewrite(pool: Pool): void {
       const words = wordContainment(b, a);
       // one assertion is too little to tell two tests apart
       const rechecked =
-        b.matchers.length > 1 &&
-        words >= MIN_CHECKED_CONTAINMENT &&
-        hasAll(a.matchers.map(checkKind), b.matchers.map(checkKind));
+        b.matchers.length > 1 && words >= MIN_CHECKED_CONTAINMENT && checksRepeated(b, a);
       if (reworded || rechecked) {
         candidates.push({ b, a, score: title + words, gap: Math.abs(b.loc.line - a.loc.line) });
       }
@@ -253,25 +267,6 @@ export function pairByRewrite(pool: Pool): void {
   for (const { b, a } of candidates) {
     if (pool.removed.includes(b) && pool.added.includes(a)) take(pool, b, a, 'rewrite');
   }
-}
-
-/** How much of a smoke test's words a stronger new test needs to stand in for it. */
-export const MIN_SMOKE_CONTAINMENT = 0.75;
-
-/**
- * Step 7: a removed test that only checked that something exists, in a file that gained a test
- * using the same thing and checking more than existence. Nothing was lost, but the two are not one
- * test, so they are not paired: the old one just stops counting as removed.
- */
-export function dropReplacedSmokeTests(pool: Pool): void {
-  pool.removed = pool.removed.filter((b) => {
-    const smoke = b.matchers.length > 0 && b.matchers.every((m) => m.strength === 1 && !m.negated);
-    if (!smoke) return true;
-    return !pool.added.some(
-      (a) =>
-        a.matchers.some((m) => m.strength > 1) && wordContainment(b, a) >= MIN_SMOKE_CONTAINMENT,
-    );
-  });
 }
 
 /** Names called in both tests: at least a third of those called in either (Jaccard). */
@@ -381,8 +376,7 @@ export const toMatching = (pool: Pool): Matching => ({
 /**
  * Decide which tests of one file are the same test before and after, so a rename is not a
  * removal: the same id, then the same body, then a similar name, then mostly the same
- * words, then a rewrite. Matching is one-to-one. Whatever is left over is removed or added, except
- * a smoke test that a stronger one replaced.
+ * words, then a rewrite. Matching is one-to-one. Whatever is left over is removed or added.
  */
 export function matchTests(
   before: readonly TestCase[],
@@ -395,6 +389,5 @@ export function matchTests(
   pairByName(pool, nameThreshold);
   pairByWords(pool);
   pairByRewrite(pool);
-  dropReplacedSmokeTests(pool);
   return toMatching(pool);
 }

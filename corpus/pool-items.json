@@ -3578,7 +3578,7 @@
    "testId": "FileScanner > should create instance without errors",
    "title": "should create instance without errors",
    "side": "before",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {

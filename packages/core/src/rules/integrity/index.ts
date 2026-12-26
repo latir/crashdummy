@@ -18,7 +18,6 @@ import { modifierAdded } from './modifier-added.js';
 import {
   DEFAULT_NAME_THRESHOLD,
   createPool,
-  dropReplacedSmokeTests,
   pairByBody,
   pairById,
   pairByName,
@@ -228,7 +227,6 @@ export function checkIntegrity(
   for (const pool of pools) pairByWords(pool);
   for (const pool of pools) pairByRewrite(pool);
   for (const pool of pools) pairByPosition(pool);
-  for (const pool of pools) dropReplacedSmokeTests(pool);
   for (const p of prepared) p.matching = toMatching(p.pool);
 
   const knownRules = new Set(rules.map((r) => r.id));
