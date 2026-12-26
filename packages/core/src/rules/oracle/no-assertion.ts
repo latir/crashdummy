@@ -1,4 +1,4 @@
-import type { AstNode, ParsedComment } from '@crashdummy/shared';
+import { isFunction, isNode, type AstNode, type ParsedComment } from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 
@@ -24,10 +24,49 @@ const titleOf = (id: string): string => {
   return i < 0 ? id : id.slice(i + 3);
 };
 
-/** Whether a comment inside the test's own function says the test is a smoke test. */
-const smokeComment = (comments: readonly ParsedComment[], fn: AstNode | undefined): boolean =>
-  fn !== undefined &&
-  comments.some((c) => c.start >= fn.start && c.end <= fn.end && SMOKE_COMMENT.test(c.value));
+/**
+ * The nested functions in a test that do not run with it: any function not handed to a call, such
+ * as `const unused = () => { ... }`. A callback passed to a call (`it.each(...)`, `run(() => ...)`)
+ * may run, so its comments still count.
+ */
+const unrunRanges = (fn: AstNode): Array<readonly [number, number]> => {
+  const out: Array<readonly [number, number]> = [];
+  const visit = (node: AstNode, parent: AstNode | undefined): void => {
+    if (
+      node !== fn &&
+      isFunction(node) &&
+      parent?.type !== 'CallExpression' &&
+      parent?.type !== 'NewExpression'
+    ) {
+      out.push([node.start, node.end]);
+      return;
+    }
+    for (const key in node) {
+      if (key === 'type' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const item of value) if (isNode(item)) visit(item, node);
+      } else if (isNode(value)) {
+        visit(value, node);
+      }
+    }
+  };
+  visit(fn, undefined);
+  return out;
+};
+
+/** Whether a comment inside the test's own function, and outside any function that does not run, says the test is a smoke test. */
+const smokeComment = (comments: readonly ParsedComment[], fn: AstNode | undefined): boolean => {
+  if (fn === undefined) return false;
+  const unrun = unrunRanges(fn);
+  return comments.some(
+    (c) =>
+      c.start >= fn.start &&
+      c.end <= fn.end &&
+      !unrun.some(([s, e]) => c.start >= s && c.end <= e) &&
+      SMOKE_COMMENT.test(c.value),
+  );
+};
 
 /**
  * A test that runs code but checks nothing passes whatever the code does. Assertions inside local
