@@ -26,7 +26,7 @@ import {
   type Visitor,
   type WalkContext,
 } from '@crashdummy/shared';
-import type { AssertionFact, ModuleMock, TestFacts } from './facts.js';
+import type { AssertionFact, ModuleMock, TestFacts, ValueOf } from './facts.js';
 
 export type TestModifier = NonNullable<TestCase['modifier']>;
 
@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 22;
+export const SUMMARY_VERSION = 23;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -419,6 +419,8 @@ interface Assertion {
   typeLevel?: true;
   /** The value being checked, for mock detection. */
   subject: AstNode | undefined;
+  /** The two values an equality compares, when the call packs them into one argument. */
+  operands?: readonly AstNode[];
 }
 
 function argKind(arg: AstNode | undefined, norm: Norm): ArgKind {
@@ -971,15 +973,21 @@ class AssertionFinder {
       else if (names.length === 1) method = names[0];
     }
     if (!method) return undefined;
-    // riteway's `assert({ given, should, actual, expected })` is a deep equality check
-    if (method === 'ok' && rest.length === 0 && args.length === 1) {
+    // riteway's `assert({ given, should, actual, expected })` is a deep equality check. Only when
+    // the name comes from riteway: node's `assert({ actual, expected })` just checks truthiness.
+    const fromRiteway =
+      binding?.importFrom === 'riteway' || (binding?.importFrom?.startsWith('riteway/') ?? false);
+    if (fromRiteway && method === 'ok' && rest.length === 0 && args.length === 1) {
       const object = unwrap(args[0]!);
       const actual = objectProperty(object, 'actual');
       const expected = objectProperty(object, 'expected');
-      if (actual && expected) {
+      const actualValue = actual ? child(actual, 'value') : undefined;
+      const expectedValue = expected ? child(expected, 'value') : undefined;
+      if (actualValue && expectedValue) {
         return {
-          ref: { name: 'assert.deepEqual', arg: argKind(child(expected, 'value'), this.norm) },
-          subject: child(actual, 'value'),
+          ref: { name: 'assert.deepEqual', arg: argKind(expectedValue, this.norm) },
+          subject: actualValue,
+          operands: [actualValue, expectedValue],
         };
       }
     }
@@ -1160,7 +1168,22 @@ interface Binding extends BindingInfo {
    * once the file is finished. Followed when a helper is looked up for good.
    */
   alias?: Binding;
-  values?: AstNode[];
+  /**
+   * What the variable has been written with, in source order. Undefined when the walk cannot say
+   * (a parameter, an import, a write it cannot read), so the name's value is unknown.
+   */
+  values?: ValueWrite[];
+}
+
+/**
+ * One write to a variable. `node` is the value written; without it the write is one the walk
+ * cannot read (`x++`, a destructuring target, a loop head, a write from a deferred function).
+ * `pos` is where it happens, so an assertion sees only the writes before it.
+ */
+interface ValueWrite {
+  pos: number;
+  node?: AstNode;
+  scope: Scope;
 }
 
 class Scope {
@@ -1191,12 +1214,17 @@ class Scope {
   }
 }
 
-/** The value of a plain `key: value` (or shorthand) property of an object literal. */
+/**
+ * The property of an object literal written with a static key: `key: value`, `'key': value`, or
+ * shorthand. A computed key (`[key]: value`) names whatever the variable holds, so it never counts.
+ */
 function objectProperty(object: AstNode, key: string): AstNode | undefined {
   if (object.type !== 'ObjectExpression') return undefined;
-  return children(object, 'properties').find(
-    (p) => p.type === 'Property' && str(child(p, 'key') ?? p, 'name') === key,
-  );
+  return children(object, 'properties').find((p) => {
+    if (p.type !== 'Property' || p['computed'] === true) return false;
+    const k = child(p, 'key');
+    return k !== undefined && (str(k, 'name') ?? staticString(k)) === key;
+  });
 }
 
 function patternNames(pattern: AstNode | undefined, out: string[]): void {
@@ -1306,6 +1334,7 @@ type Entry =
       node: AstNode;
       loc: { line: number; col: number };
       subject: AstNode | undefined;
+      operands?: readonly AstNode[];
       custom: boolean;
       /**
        * Counted by its name for now. If the name turns out to be a helper written in this file,
@@ -1546,15 +1575,42 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   const popScope = (): void => {
     scope = scope.parent ?? root;
   };
-  /** Names written in a way the walk does not follow: what they hold is no longer known. */
-  const forgetValues = (target: AstNode | undefined): void => {
+  /**
+   * Records a write to the names in `target` at `pos`. `value` is given only for a plain `x = v`;
+   * any other write (`x++`, `x += 1`, a destructuring target, a loop head) leaves the name's value
+   * unknown from here on. A write from a deferred function or a skipped test does not change
+   * anything outside it, so it is ignored, as `reassign` does.
+   */
+  const noteWrite = (
+    pos: number,
+    target: AstNode | undefined,
+    value: AstNode | undefined,
+    enclosing: Target | undefined,
+  ): void => {
     const names: string[] = [];
     patternNames(target, names);
     for (const name of names) {
-      const binding = scope.lookup(name);
-      if (binding) delete binding.values;
+      const owner = scope.owner(name);
+      const binding = owner?.names.get(name);
+      if (!owner || !binding || !binding.values) continue;
+      // a skipped test never runs, and a deferred function runs only when called: neither is seen
+      if (currentTestOuter?.within(owner) && currentTestIsOff()) continue;
+      if (enclosing?.def && enclosing.def.outer.within(owner)) continue;
+      binding.values.push(value ? { pos, node: unwrap(value), scope } : { pos, scope });
     }
   };
+  /**
+   * What the names hold when the assertion at `at` runs: the writes before it, each value resolved
+   * in the scope it was written in. Undefined when that is not known, such as a write after the
+   * assertion or one the walk cannot read.
+   */
+  const valuesAt =
+    (from: Scope, at: number) =>
+    (name: string): readonly ValueOf[] | undefined => {
+      const writes = from.lookup(name)?.values;
+      if (!writes || writes.some((w) => w.node === undefined || w.pos >= at)) return undefined;
+      return writes.map((w) => ({ node: w.node!, valuesOf: valuesAt(w.scope, w.pos) }));
+    };
   /** The innermost function being walked that only runs when called. */
   const innermostHelper = (): Target | undefined => {
     for (let i = targets.length - 1; i >= 0; i--)
@@ -1968,6 +2024,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       node,
       loc: ctx.loc(node.start),
       subject: found.subject,
+      ...(found.operands ? { operands: found.operands } : {}),
       custom: found.custom === true,
       ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
       typeLevel: found.typeLevel === true,
@@ -2574,12 +2631,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     'ForStatement:exit': popScope,
     ForInStatement(node) {
       pushScope();
-      forgetValues(child(node, 'left'));
+      noteWrite(node.start, child(node, 'left'), undefined, innermostHelper());
     },
     'ForInStatement:exit': popScope,
     ForOfStatement(node) {
       pushScope();
-      forgetValues(child(node, 'left'));
+      noteWrite(node.start, child(node, 'left'), undefined, innermostHelper());
     },
     'ForOfStatement:exit': popScope,
     CatchClause(node) {
@@ -2611,8 +2668,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       for (const name of names) owner.names.set(name, { ...from });
       // what a plain variable holds, for the rules that read it; a loop head's variable holds no one value
       const inLoopHead = /^For(In|Of)/.test(ctx.ancestors[ctx.ancestors.length - 2]?.type ?? '');
-      if (id?.type === 'Identifier' && names[0] && !inLoopHead)
-        owner.names.get(names[0])!.values = init ? [init] : [];
+      if (id?.type === 'Identifier' && names[0] && !inLoopHead) {
+        const writes: ValueWrite[] = init ? [{ pos: node.start, node: unwrap(init), scope }] : [];
+        owner.names.get(names[0])!.values = writes;
+      }
       if (external) {
         for (const name of names) owner.names.get(name)!.importFrom = external.spec;
         if (external.spec === 'chai') {
@@ -2710,7 +2769,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     UpdateExpression(node) {
       push({ pos: node.start, mutation: true });
-      forgetValues(child(node, 'argument'));
+      noteWrite(node.start, child(node, 'argument'), undefined, innermostHelper());
     },
 
     // fn = vi.fn(), helper = () => ..., obj.check = () => ...
@@ -2718,12 +2777,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       push({ pos: node.start, mutation: true });
       const target = child(node, 'left');
       const value = child(node, 'right');
-      const binding =
-        target && unwrap(target).type === 'Identifier'
-          ? scope.lookup(str(unwrap(target), 'name') ?? '')
-          : undefined;
-      if (binding?.values && node['operator'] === '=' && value) binding.values.push(unwrap(value));
-      else forgetValues(target);
+      const plain = node['operator'] === '=' && target && unwrap(target).type === 'Identifier';
+      noteWrite(node.start, target, plain ? value : undefined, innermostHelper());
       if (node['operator'] !== '=') return;
       const leftRaw = child(node, 'left');
       const rightRaw = child(node, 'right');
@@ -2831,13 +2886,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             strength: use.strength,
             negated: use.negated,
             subject: entry.subject,
+            ...(entry.operands ? { operands: entry.operands } : {}),
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
             viaHelper: inside.size > 0,
             known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
-            valuesOf: (name: string) => entry.scope.lookup(name)?.values,
+            valuesOf: valuesAt(entry.scope, entry.pos),
             settlesLater:
               ASYNC_ASSERTIONS.has(use.name) ||
               use.name.startsWith('wait.') ||

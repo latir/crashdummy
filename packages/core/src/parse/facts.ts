@@ -37,7 +37,19 @@ export interface AssertionFact {
    * browser waits (`page.waitForURL(...)`). Jest's `.resolves` / `.rejects` are read from the code.
    */
   settlesLater: boolean;
-  valuesOf(name: string): readonly AstNode[] | undefined;
+  /**
+   * The values a name holds when this assertion runs, from the writes before it. Undefined when
+   * that is not known. Each value resolves the names inside it where it was written.
+   */
+  valuesOf(name: string): readonly ValueOf[] | undefined;
+  /** The two values an equality compares, when the call packs them into one argument (riteway). */
+  operands?: readonly AstNode[];
+}
+
+/** A value a variable was written with, and a way to read the names inside it. */
+export interface ValueOf {
+  node: AstNode;
+  valuesOf(name: string): readonly ValueOf[] | undefined;
 }
 
 /** One test, with the detail rules need. Same order as `TestSummary.tests`. */

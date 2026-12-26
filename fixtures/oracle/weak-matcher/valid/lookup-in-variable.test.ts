@@ -9,7 +9,7 @@ test('shows the region', () => {
 test('finds the canvas, from either query', () => {
   let el = document.querySelector('canvas.a');
   el = document.querySelector('canvas.b');
-  expect(el).toBeDefined();
+  expect(el).not.toBeNull();
 });
 
 test('finds the row', () => {

@@ -78,15 +78,17 @@ export const tautologicalAssertion: OracleRule = {
             if (seen.has(a.node) || a.custom || a.typeLevel || !a.known) continue;
             const args = children(a.node, 'arguments');
             const isAssert = a.canonical.startsWith('assert.');
-            const subject = isAssert ? args[0] : a.subject;
-            const expected = isAssert ? args[1] : args[0];
+            // riteway packs both values into one object argument: the facts name them
+            const packed = a.operands;
+            const subject = packed ? packed[0] : isAssert ? args[0] : a.subject;
+            const expected = packed ? packed[1] : isAssert ? args[1] : args[0];
             const compares = isAssert
               ? ASSERT_COMPARES.has(a.canonical)
               : COMPARES.has(a.canonical);
 
             // Every value the assertion looks at is written in the test: nothing from the code
             // under test is involved. `expect(200).toBe(getStatus())` still checks `getStatus()`.
-            const operands = isAssert ? args : [subject, ...args];
+            const operands = packed ?? (isAssert ? args : [subject, ...args]);
             let why: string | undefined;
             if (isLiteral(subject) && operands.every((o) => isLiteral(o))) {
               why = 'every value it checks is a literal written in the test';
