@@ -10,7 +10,8 @@ This spec covers v0: Linear CD-28 to CD-34, plus CD-26 as far as CD-31 needs it.
 ## 1. CLI contract
 
 ```
-crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
+crashdummy-docs [path] [--format pretty|agent|json] [--usage] [--help] [--version]
+crashdummy-docs hooks | record | import [path]        (§15)
 ```
 
 - **Names (CD-25).** The command is `crashdummy-docs`; the npm package is `@crashdummy/docs`. The unscoped name `crashdummy-docs` is to be published as a placeholder that later wraps `@crashdummy/docs`. The package is public; Changesets publishes it from the Release workflow once the maintainer merges the Version PR (CD-40, [release.md](release.md)).
@@ -50,6 +51,18 @@ interface Finding {
   removable?: true; // a whole copied file whose every compared section is dead for every tool that loads it (§7)
 }
 
+interface UsageSummary {
+  harness: string;
+  since: string | null; // first day in the log
+  days: number; // days of history
+  windowDays: number; // 30
+  minDays: number; // 14
+  score: number | null; // the second score (§15)
+  unusedTokens: number | null;
+  opened: { file: string; last: string }[];
+  unopened: string[];
+}
+
 interface DocsReport {
   version: 1;
   root: string;
@@ -62,6 +75,7 @@ interface DocsReport {
     onDemandTokens: number; // includes skill bodies
     deadTokens: number; // sum of per-file dead tokens (§8), never more than alwaysLoadedTokens
   };
+  usage?: UsageSummary; // only with --usage (§15)
 }
 ```
 
@@ -335,7 +349,7 @@ Same conventions as crashdummy:
 
 ## 10. Non-functional
 
-- **Never writes.** No file is created, changed or deleted under the report root or anywhere else ([ADR 0001](adr/0001-report-only.md)).
+- **Never writes to your repository.** The audit creates, changes and deletes nothing ([ADR 0001](adr/0001-report-only.md)). Only `record` and `import` write, to the usage log outside it (§15).
 - **No network, no LLM.**
 - **Speed:** under 300 ms on the bench cases (`bench/docs.mjs`: a repo with 10 agent files, and this repo), including Node startup, built bundle.
   - **Measured (CD-34).** About 100 ms on each bench case.
@@ -350,7 +364,7 @@ Same conventions as crashdummy:
 | --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | 1   | Fixtures                 | Each fixture's README `## Expected` block is asserted against the json report: files, load types, findings, score.                                                                                                                                                                                                                    | CI, from each check ticket |
 | 2   | Precision on real repos  | Every finding from dogfood runs has a dogfood verdict in `packages/docs/test/dogfood/verdicts.json` (repo, commit, file, line, rule, verdict). A test re-runs the tool at those commits' recorded findings and fails if any false positive is still reported. Content of external repos is not committed: only findings and verdicts. | CI (CD-34)                 |
-| 3   | Never writes             | Hash every fixture tree before and after a run in every format; they must match. A source test fails if `packages/docs/src` imports a filesystem write API.                                                                                                                                                                           | CI, from CD-28             |
+| 3   | Never writes             | Hash every fixture tree before and after a run in every format; they must match. A source test fails if `packages/docs/src`, outside the usage log module (§15), imports a filesystem write API.                                                                                                                                      | CI, from CD-28             |
 | 4   | Deterministic and stable | Two runs give byte-identical json. A shape snapshot fails on any change to the report type without a `version` decision.                                                                                                                                                                                                              | CI, from CD-29             |
 | 5   | Fast                     | A bench runs the built bin on the bench cases (10 agent files, this repo) against the 300 ms budget, using the crashdummy bench harness (CD-5). Large repos are outside the budget (§10); their phase timings are recorded in `bench/docs-history.jsonl`.                                                                             | CI (CD-34)                 |
 | 6   | Outcome                  | Run on the crashdummy repo, act on the report, run again: always-loaded tokens go down and the score goes up. Recorded in CD-34.                                                                                                                                                                                                      | Once                       |
@@ -382,3 +396,19 @@ Row 2 runs as `packages/docs/test/dogfood.test.ts` over checkouts fetched by `pa
 6. **Skipping `fixtures/`** hides real agent files a project keeps there. Accepted for v0 (recall is not measured); revisit with config.
 7. **Dogfood verdicts depend on external repos** at pinned commits. Only findings and verdicts are committed, never their content, so licences are not an issue; a deleted upstream repo makes its verdicts unverifiable, not wrong.
 8. **The duplication threshold may not fit the fixture.** The `duplicated` fixture rewords every sentence, so exact sentence shingles may stay under 0.8. CD-32 may tune the shingling (for example word n-grams) or the threshold, and records the change in §7; it must not weaken the fixture to pass.
+
+## 15. Usage (CD-23)
+
+Opt-in, local, Claude Code only ([ADR 0007](adr/0007-usage-log.md)). It replaces the ticket's first design (an import adapter in the package).
+
+**Log.** One file per repository in the user's cache directory (`CRASHDUMMY_DOCS_USAGE_DIR` overrides), owner-readable only, refused inside the repository. Git worktrees share it. Lines: `{"v":1,"file":"<path from the repository's top>","date":"YYYY-MM-DD","harness":"claude-code"}`, one per file and day (UTC).
+
+**Trackable files.** On-demand files that a Claude Code entry reads, directly or through a link, and that no alias loads automatically.
+
+**record** reads one hook event on stdin, always exits 0 and prints nothing. It takes `file_path` (Markdown-like only) from `PreToolUse` `Read`, `skill` from `Skill`, `subagent_type` from `Agent`/`Task`, and `command_name` from `UserPromptExpansion`. It logs only when that names one trackable file.
+
+**import** reads lines like the log's from stdin, where `file` may be replaced by `skill` or `agent`, and keeps those that name a trackable file.
+
+**--usage.** A skill's folder is one entry: any file in it opened means used. `opened` and `unopened` look back 30 days. `days` counts from the first line in the log. From 14 days, the second score adds to the dead text the always-loaded descriptions of unopened skills, commands and subagents. The score, findings and totals do not change, and without `--usage` the output is what it was.
+
+**Known gaps.** Reads through a shell are not seen; a file opened to be edited counts as used; a personal skill with a project skill's name counts for the project's; a skill added recently is listed like any other; `@`-mentions may not fire a hook (unverified).
