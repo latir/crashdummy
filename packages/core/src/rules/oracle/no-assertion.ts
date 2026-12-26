@@ -1,4 +1,5 @@
 import { isFunction, isNode, type AstNode, type ParsedComment } from '@crashdummy/shared';
+import { isDeferringCall } from '../../parse/summary.js';
 import { oracleFinding, isDisabled } from './finding.js';
 import type { OracleRule } from './types.js';
 
@@ -26,17 +27,18 @@ const titleOf = (id: string): string => {
 
 /**
  * The nested functions in a test that do not run with it: any function not handed to a call, such
- * as `const unused = () => { ... }`. A callback passed to a call (`it.each(...)`, `run(() => ...)`)
- * may run, so its comments still count.
+ * as `const unused = () => { ... }`, and a callback stored by a mock factory or implementation
+ * (`vi.fn(() => ...)`), which runs only if something calls the mock. A callback passed to any
+ * other call (`it.each(...)`, `run(() => ...)`) may run, so its comments still count.
  */
 const unrunRanges = (fn: AstNode): Array<readonly [number, number]> => {
   const out: Array<readonly [number, number]> = [];
   const visit = (node: AstNode, parent: AstNode | undefined): void => {
+    const stored = parent?.type === 'CallExpression' && isDeferringCall(parent);
     if (
       node !== fn &&
       isFunction(node) &&
-      parent?.type !== 'CallExpression' &&
-      parent?.type !== 'NewExpression'
+      (stored || (parent?.type !== 'CallExpression' && parent?.type !== 'NewExpression'))
     ) {
       out.push([node.start, node.end]);
       return;
