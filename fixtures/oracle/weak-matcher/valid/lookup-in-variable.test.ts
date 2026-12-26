@@ -6,12 +6,6 @@ test('shows the region', () => {
   expect(region).toBeTruthy();
 });
 
-test('finds the canvas, from either query', () => {
-  let el = document.querySelector('canvas.a');
-  el = document.querySelector('canvas.b');
-  expect(el).not.toBeNull();
-});
-
 test('finds the row', () => {
   const rows = [{ id: 1 }];
   const row = rows.find((r) => r.id === 1);

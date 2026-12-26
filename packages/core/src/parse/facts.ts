@@ -37,9 +37,12 @@ export interface AssertionFact {
    * browser waits (`page.waitForURL(...)`). Jest's `.resolves` / `.rejects` are read from the code.
    */
   settlesLater: boolean;
+  /** `.resolves` (or chai's `.eventually`): the check is on the value a promise resolves to. */
+  resolves: boolean;
   /**
-   * The values a name holds when this assertion runs, from the writes before it. Undefined when
-   * that is not known. Each value resolves the names inside it where it was written.
+   * The value a name holds when this assertion runs: only a `const` with an initializer has one,
+   * and only when it is declared before the assertion. Undefined when that is not known. The value
+   * resolves the names inside it where it was declared.
    */
   valuesOf(name: string): readonly ValueOf[] | undefined;
   /** The two values an equality compares, when the call packs them into one argument (riteway). */

@@ -272,7 +272,7 @@
    "testId": "`K5 Gegenprobe: local.properties ${JSON.stringify(text)}`",
    "title": "`K5 Gegenprobe: local.properties ${JSON.stringify(text)}`",
    "side": "after",
-   "fired": false
+   "fired": true
   },
   {
    "id": "p039beaf51",
@@ -1091,7 +1091,7 @@
    "testId": "bare string sources still work (backward compatibility)",
    "title": "bare string sources still work (backward compatibility)",
    "side": "after",
-   "fired": false
+   "fired": true
   },
   {
    "id": "pd34d1a12f",
@@ -2742,7 +2742,7 @@
    "testId": "updateQuery can add a middleware pipeline to an existing query",
    "title": "updateQuery can add a middleware pipeline to an existing query",
    "side": "after",
-   "fired": false
+   "fired": true
   },
   {
    "id": "p4ad6cc363",
@@ -3074,7 +3074,7 @@
    "testId": "Dual Smart Thermostat - Basic Heater Config Flow > Complete basic heater config flow using reusable helpers",
    "title": "Complete basic heater config flow using reusable helpers",
    "side": "after",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {
@@ -3816,7 +3816,7 @@
    "testId": "About Card Module > module exports > should export all functions",
    "title": "should export all functions",
    "side": "after",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {
@@ -4796,7 +4796,7 @@
    "testId": "Dual Smart Thermostat - AC Only Config Flow > Complete AC-only config flow using reusable helpers",
    "title": "Complete AC-only config flow using reusable helpers",
    "side": "after",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {
@@ -6882,7 +6882,7 @@
    "testId": "Status Cards Functions > module exports and initialization > should export statusAPI to globalThis",
    "title": "should export statusAPI to globalThis",
    "side": "after",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {

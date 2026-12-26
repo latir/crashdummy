@@ -1169,21 +1169,17 @@ interface Binding extends BindingInfo {
    */
   alias?: Binding;
   /**
-   * What the variable has been written with, in source order. Undefined when the walk cannot say
-   * (a parameter, an import, a write it cannot read), so the name's value is unknown.
+   * The value a `const` holds: a plain name with an initializer. Every other binding (`let`,
+   * `var`, a parameter, a destructured name) has no known value, so it is undefined.
    */
-  values?: ValueWrite[];
+  value?: ConstValue;
 }
 
-/**
- * One write to a variable. `node` is the value written; without it the write is one the walk
- * cannot read (`x++`, a destructuring target, a loop head, a write from a deferred function).
- * `pos` is where it happens, so an assertion sees only the writes before it.
- */
-interface ValueWrite {
-  pos: number;
-  node?: AstNode;
+/** A `const` binding's initializer, where it is declared, and the position of the declaration. */
+interface ConstValue {
+  node: AstNode;
   scope: Scope;
+  pos: number;
 }
 
 class Scope {
@@ -1215,16 +1211,20 @@ class Scope {
 }
 
 /**
- * The property of an object literal written with a static key: `key: value`, `'key': value`, or
- * shorthand. A computed key (`[key]: value`) names whatever the variable holds, so it never counts.
+ * The value an object literal gives `key`: the last property written with that static key, as
+ * `key: value`, `'key': value` or shorthand. A spread or a computed key after it may override it
+ * (`{ actual: 1, ...other }`, `{ [name]: 1 }`), so the value is unknown: undefined.
  */
 function objectProperty(object: AstNode, key: string): AstNode | undefined {
   if (object.type !== 'ObjectExpression') return undefined;
-  return children(object, 'properties').find((p) => {
-    if (p.type !== 'Property' || p['computed'] === true) return false;
+  const properties = children(object, 'properties');
+  for (let i = properties.length - 1; i >= 0; i--) {
+    const p = properties[i]!;
+    if (p.type !== 'Property' || p['computed'] === true) return undefined;
     const k = child(p, 'key');
-    return k !== undefined && (str(k, 'name') ?? staticString(k)) === key;
-  });
+    if (k !== undefined && (str(k, 'name') ?? staticString(k)) === key) return p;
+  }
+  return undefined;
 }
 
 function patternNames(pattern: AstNode | undefined, out: string[]): void {
@@ -1597,41 +1597,18 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     scope = scope.parent ?? root;
   };
   /**
-   * Records a write to the names in `target` at `pos`. `value` is given only for a plain `x = v`;
-   * any other write (`x++`, `x += 1`, a destructuring target, a loop head) leaves the name's value
-   * unknown from here on. A write from a deferred function or a skipped test does not change
-   * anything outside it, so it is ignored, as `reassign` does.
-   */
-  const noteWrite = (
-    pos: number,
-    target: AstNode | undefined,
-    value: AstNode | undefined,
-    enclosing: Target | undefined,
-  ): void => {
-    const names: string[] = [];
-    patternNames(target, names);
-    for (const name of names) {
-      const owner = scope.owner(name);
-      const binding = owner?.names.get(name);
-      if (!owner || !binding || !binding.values) continue;
-      // a skipped test never runs, and a deferred function runs only when called: neither is seen
-      if (currentTestOuter?.within(owner) && currentTestIsOff()) continue;
-      if (enclosing?.def && enclosing.def.outer.within(owner)) continue;
-      binding.values.push(value ? { pos, node: unwrap(value), scope } : { pos, scope });
-    }
-  };
-  /**
-   * What the names hold when the assertion at `at` runs: the writes before it, each value resolved
-   * in the scope it was written in. Undefined when that is not known, such as a write after the
-   * assertion or one the walk cannot read.
+   * What a name holds when the assertion at `at` runs. Only a `const` with a plain name and an
+   * initializer has a known value: it is read where it is declared, and only when that comes before
+   * the assertion. Everything else (`let`, `var`, parameters, destructured names) is unknown.
    */
   const valuesAt =
     (from: Scope, at: number) =>
     (name: string): readonly ValueOf[] | undefined => {
-      const writes = from.lookup(name)?.values;
-      if (!writes || writes.some((w) => w.node === undefined || w.pos >= at)) return undefined;
-      return writes.map((w) => ({ node: w.node!, valuesOf: valuesAt(w.scope, w.pos) }));
+      const value = from.lookup(name)?.value;
+      if (!value || value.pos >= at) return undefined;
+      return [{ node: value.node, valuesOf: valuesAt(value.scope, value.pos) }];
     };
+
   /** The innermost function being walked that only runs when called. */
   const innermostHelper = (): Target | undefined => {
     for (let i = targets.length - 1; i >= 0; i--)
@@ -2665,15 +2642,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     'BlockStatement:exit': popScope,
     ForStatement: () => pushScope(),
     'ForStatement:exit': popScope,
-    ForInStatement(node) {
-      pushScope();
-      noteWrite(node.start, child(node, 'left'), undefined, innermostHelper());
-    },
+    ForInStatement: () => pushScope(),
     'ForInStatement:exit': popScope,
-    ForOfStatement(node) {
-      pushScope();
-      noteWrite(node.start, child(node, 'left'), undefined, innermostHelper());
-    },
+    ForOfStatement: () => pushScope(),
     'ForOfStatement:exit': popScope,
     CatchClause(node) {
       pushScope();
@@ -2702,11 +2673,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const from = bindingFrom(initRaw);
       const external = moduleOf(initRaw);
       for (const name of names) owner.names.set(name, { ...from });
-      // what a plain variable holds, for the rules that read it; a loop head's variable holds no one value
-      const inLoopHead = /^For(In|Of)/.test(ctx.ancestors[ctx.ancestors.length - 2]?.type ?? '');
-      if (id?.type === 'Identifier' && names[0] && !inLoopHead) {
-        const writes: ValueWrite[] = init ? [{ pos: node.start, node: unwrap(init), scope }] : [];
-        owner.names.get(names[0])!.values = writes;
+      // what a const holds, for the rules that read it: a plain name with an initializer
+      if (
+        declaration &&
+        str(declaration, 'kind') === 'const' &&
+        id?.type === 'Identifier' &&
+        init
+      ) {
+        owner.names.get(names[0]!)!.value = { node: init, scope: owner, pos: node.start };
       }
       if (external) {
         for (const name of names) owner.names.get(name)!.importFrom = external.spec;
@@ -2805,16 +2779,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     UpdateExpression(node) {
       push({ pos: node.start, mutation: true });
-      noteWrite(node.start, child(node, 'argument'), undefined, innermostHelper());
     },
 
     // fn = vi.fn(), helper = () => ..., obj.check = () => ...
     AssignmentExpression(node) {
       push({ pos: node.start, mutation: true });
-      const target = child(node, 'left');
-      const value = child(node, 'right');
-      const plain = node['operator'] === '=' && target && unwrap(target).type === 'Identifier';
-      noteWrite(node.start, target, plain ? value : undefined, innermostHelper());
       if (node['operator'] !== '=') return;
       const leftRaw = child(node, 'left');
       const rightRaw = child(node, 'right');
@@ -2933,6 +2902,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             custom: entry.custom,
             typeLevel: entry.typeLevel,
             valuesOf: valuesAt(entry.scope, entry.pos),
+            resolves: entry.ref.modifiers?.includes('resolves') === true,
             settlesLater:
               ASYNC_ASSERTIONS.has(use.name) ||
               use.name.startsWith('wait.') ||
