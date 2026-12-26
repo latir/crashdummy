@@ -1464,7 +1464,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   /** Helpers an outer name stood for before the running test body rewrote them. */
   const testRestore = new Map<
     Binding,
-    { helper: HelperDef | undefined; methods: Map<string, HelperDef> | undefined }
+    {
+      helper: HelperDef | undefined;
+      methods: Map<string, HelperDef> | undefined;
+      importFrom: string | undefined;
+      framework: Binding['framework'];
+    }
   >();
   let sawVi = false;
   let sawJest = false;
@@ -2205,13 +2210,24 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   ): void => {
     const owner = scope.owner(name);
     const binding = owner?.names.get(name);
-    if (!owner || !binding || binding.importFrom !== undefined) return;
+    if (!owner || !binding) return;
     if (enclosing?.def && enclosing.def.outer.within(owner)) return;
     // a skipped test never runs, so it changes nothing outside itself
     if (currentTestOuter?.within(owner) && currentTestIsOff()) return;
     // a later test is declared before this one runs: it sees the function as written
     if (currentTest && currentTestOuter?.within(owner) && !testRestore.has(binding)) {
-      testRestore.set(binding, { helper: binding.helper, methods: binding.methods });
+      testRestore.set(binding, {
+        helper: binding.helper,
+        methods: binding.methods,
+        importFrom: binding.importFrom,
+        framework: binding.framework,
+      });
+    }
+    // a `let` bound from require('chai') is mutable: once replaced, it is no longer chai
+    if (binding.importFrom !== undefined) {
+      delete binding.importFrom;
+      delete binding.framework;
+      return;
     }
     binding.mock = next.mock;
     if (next.derived) binding.derived = next.derived;
@@ -2222,18 +2238,16 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     else delete binding.methods;
   };
 
+  /** The CommonJS `require`, unless a local binding of that name shadows it. */
+  const isRequireCallee = (callee: AstNode): boolean =>
+    memberPath(callee)?.join('.') === 'require' && scope.lookup('require') === undefined;
+
   /** `require('vitest')` and friends, as the value of a declaration. */
   const fwModuleName = (initRaw: AstNode | undefined): string | undefined => {
     const init = initRaw ? unwrap(initRaw) : undefined;
     if (init?.type !== 'CallExpression') return undefined;
     const callee = child(init, 'callee');
-    if (
-      !callee ||
-      unwrap(callee).type !== 'Identifier' ||
-      str(unwrap(callee), 'name') !== 'require'
-    ) {
-      return undefined;
-    }
+    if (!callee || !isRequireCallee(callee)) return undefined;
     const spec = children(init, 'arguments')[0];
     const name = spec ? staticString(spec) : undefined;
     return name !== undefined && FRAMEWORK_MODULES[name] ? name : undefined;
@@ -2259,7 +2273,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     if (init?.type === 'CallExpression') {
       const callee = child(init, 'callee');
       const arg = children(init, 'arguments')[0];
-      if (callee && memberPath(callee)?.join('.') === 'require' && arg) spec = staticString(arg);
+      if (callee && isRequireCallee(callee) && arg) spec = staticString(arg);
     } else if (init?.type === 'Identifier') {
       const b = scope.lookup(str(init, 'name') ?? '');
       if (b?.importFrom === 'chai' && b.framework?.kind === 'namespace') spec = 'chai';
@@ -2285,7 +2299,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const callee = child(init, 'callee');
     const spec = children(init, 'arguments')[0];
     const moduleName = spec ? staticString(spec) : undefined;
-    if (!callee || memberPath(callee)?.join('.') !== 'require' || moduleName === undefined) {
+    if (!callee || !isRequireCallee(callee) || moduleName === undefined) {
       return undefined;
     }
     if (ASSERT_STRICT_MODULES.has(moduleName)) return { strict: true };
@@ -2357,15 +2371,31 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     return name !== undefined && !DEFERRING_APIS.has(name) && !/^(mock|stub)/.test(name);
   };
 
+  /**
+   * The function whose body is the running test: an inline callback, or a named function that
+   * was passed to the test by reference (`test('x', body)`), which is walked as a deferred helper.
+   */
+  const testBodyOf = (): AstNode | undefined => {
+    const top = targets[targets.length - 1];
+    if (currentTest?.fn && top?.kind === 'test') return currentTest.fn;
+    if (top?.kind === 'helper' && top.def && testCallbackFns.has(top.def.node)) return top.def.node;
+    return undefined;
+  };
+
   /** Whether an `if` in the test's own body decides this node runs, outside any `catch`. */
   const guardedInTest = (ctx: WalkContext, node: AstNode): boolean => {
-    if (!currentTest?.fn || targets[targets.length - 1]?.kind !== 'test') return false;
+    const body = testBodyOf();
+    if (!body) return false;
     let guarded = false;
     let inner = node;
     for (let i = ctx.ancestors.length - 1; i >= 0; i--) {
       const a = ctx.ancestors[i]!;
       if (a.type === 'CatchClause') return false;
-      if (a === currentTest.fn) return guarded;
+      // a throw inside a try with a handler may be swallowed, so it does not reach the test
+      if (a.type === 'TryStatement' && child(a, 'handler') && child(a, 'block') === inner) {
+        return false;
+      }
+      if (a === body) return guarded;
       if (isFunction(a)) return false;
       const test = a.type === 'IfStatement' ? child(a, 'test') : undefined;
       if (test && test !== inner && !/\bprocess\b|import\.meta/.test(sourceText(ctx.source, test)))
@@ -2379,9 +2409,21 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     ThrowStatement(node, ctx) {
       if (guardedInTest(ctx, node)) push({ pos: node.start, throws: true });
       const top = targets[targets.length - 1];
-      const block = ctx.ancestors[ctx.ancestors.length - 1];
-      if (top?.kind === 'helper' && top.def && block && child(top.def.node, 'body') === block)
+      const fn = top?.kind === 'helper' ? top.def?.node : undefined;
+      const body = fn ? child(fn, 'body') : undefined;
+      // a body that is only this throw cannot return normally; a generator's body never runs when
+      // called, and an async one turns the throw into a rejection, so neither counts
+      if (
+        top?.def &&
+        fn &&
+        body &&
+        fn['async'] !== true &&
+        fn['generator'] !== true &&
+        children(body, 'body').length === 1 &&
+        children(body, 'body')[0] === node
+      ) {
         top.def.alwaysThrows = true;
+      }
     },
     ExportNamedDeclaration(node) {
       const src = child(node, 'source');
@@ -2420,6 +2462,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           else delete binding.helper;
           if (original.methods) binding.methods = original.methods;
           else delete binding.methods;
+          if (original.importFrom !== undefined) binding.importFrom = original.importFrom;
+          else delete binding.importFrom;
+          if (original.framework) binding.framework = original.framework;
+          else delete binding.framework;
         }
         testRestore.clear();
         popTarget(node);

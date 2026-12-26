@@ -499,4 +499,58 @@ describe('checks that a test runs without an assertion call', () => {
   ])('%s does not count as a check', (_, source) => {
     expect(facts(source)[0]!.throws).toBeUndefined();
   });
+
+  test('a local require that shadows the CommonJS one is not chai', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `function require(n) { return { expect: () => ({ to: { equal() {} } }) }; }\nconst { expect } = require('chai');\ntest('x', () => { expect(1).to.equal(1); });`,
+        ),
+      ),
+    ).toEqual({ x: [] });
+  });
+
+  test('a guarded throw in a named test body counts', () => {
+    const [t] = facts(
+      `function body() { const r = go(); if (r !== 3) throw new Error('bad'); }\ntest('x', body);`,
+    );
+    expect(t!.throws).toBe(true);
+  });
+
+  test('a guarded throw whose catch swallows it does not count', () => {
+    expect(
+      facts(
+        `test('x', () => { const r = go(); try { if (r !== 3) throw new Error('bad'); } catch {} });`,
+      )[0]!.throws,
+    ).toBeUndefined();
+  });
+
+  test.each([
+    [
+      'a helper that can return normally',
+      `const fail = (m) => { if (!m) return; throw new Error(m); };\ntest('x', () => { if (go() !== 3) fail(''); });`,
+    ],
+    [
+      'a generator helper, whose body never runs when called',
+      `const fail = function* (m) { throw new Error(m); };\ntest('x', () => { if (go() !== 3) fail('bad'); });`,
+    ],
+    [
+      'an async helper, whose throw becomes a rejection',
+      `const fail = async (m) => { throw new Error(m); };\ntest('x', () => { if (go() !== 3) fail('bad'); });`,
+    ],
+  ])('%s does not make a guard call a check', (_, source) => {
+    expect(facts(source)[0]!.throws).toBeUndefined();
+  });
+
+  test('chai obtained through a let that is later reassigned is not chai', () => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `let expect = require('chai').expect;\nexpect = (v) => ({ to: { equal() {} } });\ntest('x', () => { expect(1).to.equal(1); });`,
+        ),
+      ),
+    ).toEqual({ x: [] });
+  });
 });
