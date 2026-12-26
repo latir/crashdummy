@@ -1,4 +1,12 @@
-import { child, staticString, str, unwrap, type AstNode } from '@crashdummy/shared';
+import {
+  child,
+  children,
+  isFunction,
+  staticString,
+  str,
+  unwrap,
+  type AstNode,
+} from '@crashdummy/shared';
 import { oracleFinding, isDisabled } from './finding.js';
 import { SMOKE_TITLE } from './no-assertion.js';
 import type { OracleRule } from './types.js';
@@ -11,7 +19,7 @@ const BOOLEAN_CALL =
   /^(includes|some|every|startsWith|endsWith|test|has|hasOwn|hasOwnProperty|isArray|isInteger|isFinite|isNaN|isSafeInteger|ok|equals|matches|contains)$|^(is|has|can|should|was)[A-Z]|^(called|calledOnce|calledTwice|calledThrice)(With|WithExactly|WithMatch)?$|^(neverCalledWith|calledBefore|calledAfter|threw|returned|alwaysCalledWith)$|(Visible|InScope)(In|For)?$/;
 /** Properties that hold a yes or no: `result.success`, `res.ok`, `item.isActive`. */
 const BOOLEAN_PROP =
-  /^(ok|success|succeeded|passed|valid|enabled|disabled|done|exists|connected|visible|hidden|checked|selected|empty)$|^(is|has|can|should|was)[A-Z]/;
+  /^(ok|success|succeeded|passed|valid|allowed|denied|blocked|rejected|accepted|approved|granted|expired|completed|failed|found|matched|enabled|disabled|done|exists|connected|visible|hidden|checked|selected|empty)$|^(is|has|can|should|was)[A-Z]/;
 
 /** The query calls that look up one specific thing: `getByText`, `queryAllByRole`, `locator`, ... */
 const QUERY_NAME =
@@ -45,12 +53,51 @@ export function isPresenceQuery(node: AstNode | undefined): boolean {
 }
 
 /**
+ * Queries that come back empty when the thing is missing: `queryByRole`, `querySelector`,
+ * `closest`, `getElementById`, and `.find(fn)` or `.match(/re/)`. `getBy*` throws instead, so a
+ * value from it is already proof. Unlike `QUERY_NAME`, `querySelectorAll` and `locator` always
+ * return an object, so they are not here.
+ */
+const NULLABLE_QUERY = /^((get|find)(All)?By\w+|queryBy\w+|querySelector|getElementById|closest)$/;
+
+/** True when the value is such a lookup, possibly awaited. */
+function isNullableLookup(node: AstNode): boolean {
+  let n = unwrap(node);
+  if (n.type === 'AwaitExpression') n = unwrap(child(n, 'argument')!);
+  if (n.type !== 'CallExpression') return false;
+  const c = unwrap(child(n, 'callee')!);
+  if (c.type === 'Identifier') return NULLABLE_QUERY.test(str(c, 'name') ?? '');
+  if (c.type !== 'MemberExpression' || c['computed'] === true) return false;
+  const name = str(child(c, 'property') ?? c, 'name') ?? '';
+  const a = children(n, 'arguments')[0];
+  const arg = a ? unwrap(a) : undefined;
+  if (NULLABLE_QUERY.test(name)) return true;
+  if (name === 'find') return arg !== undefined && isFunction(arg);
+  if (name === 'match') return arg?.type === 'Literal' && 'regex' in arg;
+  return false;
+}
+
+type Values = (name: string) => readonly AstNode[] | undefined;
+
+/**
+ * A variable checked for existence whose every value is a lookup that can come back empty:
+ * `const region = screen.getByRole('region'); expect(region).toBeTruthy()`. Every value must
+ * qualify: one plain value means the variable may hold something the test never looked up.
+ */
+function isLookupVariable(a: { subject: AstNode | undefined; valuesOf: Values }): boolean {
+  const subject = a.subject ? unwrap(a.subject) : undefined;
+  if (subject?.type !== 'Identifier') return false;
+  const values = a.valuesOf(str(subject, 'name') ?? '');
+  return values !== undefined && values.length > 0 && values.every(isNullableLookup);
+}
+
+/**
  * A title that says existence is the behaviour: "is defined on construction", "includes all
  * expected keys", "carries a brand Icon", "exposes the entries". Checking that the thing exists is
  * then the whole claim, as it is for a smoke test ("renders without error").
  */
 const EXISTENCE_CLAIM =
-  /\b(is|are)\s+(defined|present)\b|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(all|every|each|its|their)\b|\b(carries|carry|includes?|contains?)\s+an?\b|\bexposes?\b/i;
+  /\b(is|are)\s+(defined|present)\b|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(all|every|each|its|their)\b|\b(carries|carry|includes?|contains?)\s+an?\b|\b(exposes?|exports?)\b/i;
 /** `computes the total when a discount exists`: the existence is a condition, not the claim. */
 const CONDITION = /\b(when|if|unless|while|once|after|before|until|whether)\b/i;
 /**
@@ -62,6 +109,13 @@ export const isExistenceTitle = (title: string): boolean => {
   const m = EXISTENCE_CLAIM.exec(title);
   return m !== null && !CONDITION.test(title.slice(0, m.index));
 };
+
+/**
+ * A title that is only the generated smoke title: Angular's `should create`, Nest's
+ * `should be defined`. The whole title must match, so `should create an order` is still checked.
+ */
+const GENERATED_TITLE =
+  /^(?:should\s+)?(?:be\s+)?(?:creates?|created|defined|renders?|mounts?|compiles?)$/i;
 
 /**
  * `expect(lookup(x)).toBeDefined()`, `expect(find(x)).not.toBeNull()`: asking whether a call
@@ -152,12 +206,33 @@ const titleOf = (id: string): string => {
   return (i < 0 ? id : id.slice(i + 3)).replace(/ #\d+$/, '');
 };
 
+const boolLiteral = (n: AstNode): boolean =>
+  n.type === 'Literal' && typeof n['value'] === 'boolean';
+
+/** `items.filter(fn)`: its length is a yes or no, since `filter(fn).length` is `some(fn)`. */
+function isFilterCall(node: AstNode): boolean {
+  const n = unwrap(node);
+  if (n.type !== 'CallExpression') return false;
+  const callee = child(n, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  return (
+    c?.type === 'MemberExpression' &&
+    str(child(c, 'property') ?? c, 'name') === 'filter' &&
+    children(n, 'arguments').length > 0
+  );
+}
+
 /**
  * The value is a yes or no, so asking whether it is truthy is the whole check:
  * `assert.ok(list.includes(x))`, `assert(result.success)`, `expect(a > b).toBeTruthy()`.
+ * A variable counts when every value it holds is one. `depth` bounds the walk through variables.
  */
-export function isBooleanValued(node: AstNode | undefined): boolean {
-  if (!node) return false;
+export function isBooleanValued(
+  node: AstNode | undefined,
+  valuesOf: Values = () => undefined,
+  depth = 0,
+): boolean {
+  if (!node || depth > 3) return false;
   const n = unwrap(node);
   switch (n.type) {
     case 'BinaryExpression':
@@ -166,8 +241,8 @@ export function isBooleanValued(node: AstNode | undefined): boolean {
       return str(n, 'operator') === '!';
     case 'LogicalExpression': {
       const op = str(n, 'operator');
-      const left = isBooleanValued(child(n, 'left'));
-      const right = isBooleanValued(child(n, 'right'));
+      const left = isBooleanValued(child(n, 'left'), valuesOf, depth);
+      const right = isBooleanValued(child(n, 'right'), valuesOf, depth);
       if (op === '&&') return right;
       return op === '||' && left && right;
     }
@@ -176,14 +251,43 @@ export function isBooleanValued(node: AstNode | undefined): boolean {
       const c = callee ? unwrap(callee) : undefined;
       if (!c) return false;
       const prop = c.type === 'MemberExpression' ? child(c, 'property') : c;
+      // `el.isVisible().catch(() => false)` is as much a yes or no as `el.isVisible()`
+      if (c.type === 'MemberExpression' && prop && str(prop, 'name') === 'catch') {
+        const handler = children(n, 'arguments')[0];
+        const fn = handler ? unwrap(handler) : undefined;
+        const body = fn?.type === 'ArrowFunctionExpression' ? child(fn, 'body') : undefined;
+        return (
+          body !== undefined &&
+          boolLiteral(unwrap(body)) &&
+          isBooleanValued(child(c, 'object'), valuesOf, depth)
+        );
+      }
       return BOOLEAN_CALL.test((prop && str(prop, 'name')) ?? '');
     }
-    case 'Identifier':
+    case 'Identifier': {
       // `const ok = ...; assert.ok(ok)`: a name that reads as a yes or no
-      return BOOLEAN_PROP.test(str(n, 'name') ?? '');
+      if (BOOLEAN_PROP.test(str(n, 'name') ?? '')) return true;
+      const values = valuesOf(str(n, 'name') ?? '');
+      // one literal is not enough: `const ok = true; expect(ok).toBeTruthy()` checks nothing
+      return (
+        values !== undefined &&
+        values.length > 0 &&
+        !(values.length === 1 && boolLiteral(values[0]!)) &&
+        values.every((v) => boolLiteral(v) || isBooleanValued(v, valuesOf, depth + 1))
+      );
+    }
+    case 'AwaitExpression':
+      return isBooleanValued(child(n, 'argument'), valuesOf, depth);
     case 'MemberExpression': {
       if (n['computed'] === true) return false;
       const prop = child(n, 'property');
+      if (prop && str(prop, 'name') === 'length') {
+        const object = child(n, 'object');
+        const o = object ? unwrap(object) : undefined;
+        const values =
+          o?.type === 'Identifier' ? valuesOf(str(o, 'name') ?? '') : o ? [o] : undefined;
+        return values !== undefined && values.length > 0 && values.every(isFilterCall);
+      }
       return BOOLEAN_PROP.test((prop && str(prop, 'name')) ?? '');
     }
     default:
@@ -195,7 +299,8 @@ export function isBooleanValued(node: AstNode | undefined): boolean {
  * A value is only checked for existing (`toBeTruthy`, `toBeDefined`, `not.toBeNull`,
  * `expect.anything()`), and nothing in the test checks what any value actually is. One assertion
  * that does, on any value, excuses the test: the existence checks are then guards. So does a
- * truthiness check on a value that is already a yes or no, and a helper the rule cannot see into.
+ * truthiness check on a value that is already a yes or no, a falsiness check that is not an
+ * absence check, a lookup kept in a variable, and a helper the rule cannot see into.
  * One finding per test.
  *
  * Warning severity until precision is measured on the corpus.
@@ -218,18 +323,25 @@ export const weakMatcher: OracleRule = {
         for (const test of ctx.facts()) {
           if (isDisabled(test.modifier)) continue;
           const title = titleOf(test.id);
-          if (SMOKE_TITLE.test(title) || isExistenceTitle(title)) continue;
+          if (SMOKE_TITLE.test(title) || GENERATED_TITLE.test(title) || isExistenceTitle(title)) {
+            continue;
+          }
           // One real check is enough: the existence checks are guards for it.
           const checksAValue = test.assertions.some(
             (a) =>
               a.strength > 1 ||
               a.custom ||
               (a.strength === 1 && isPresenceQuery(a.subject)) ||
-              (TRUTHY.has(a.canonical) && !a.negated && isBooleanValued(a.subject)) ||
+              (TRUTHY.has(a.canonical) && !a.negated && isBooleanValued(a.subject, a.valuesOf)) ||
+              // `toBeFalsy` asks whether a value is missing, so only the negation is a truthiness check
+              (a.canonical === 'toBeFalsy' && !a.negated) ||
+              (a.canonical === 'toBeTruthy' && a.negated) ||
               isLookupResult(a),
           );
           if (checksAValue) continue;
-          const weak = test.assertions.find((a) => a.strength === 1);
+          const weakAssertions = test.assertions.filter((a) => a.strength === 1);
+          if (weakAssertions.length > 0 && weakAssertions.every(isLookupVariable)) continue;
+          const weak = weakAssertions[0];
           if (!weak) continue;
           findings.push(
             oracleFinding(weakMatcher, ctx.file, {
