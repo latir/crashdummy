@@ -124,6 +124,7 @@ interface TestCase {
   timeoutMs?: number;
   matchers: MatcherUse[];       // in order of appearance
   bodyHash: string;             // normalized AST hash, for duplicate detection
+  words?: string[];             // hashed names and literals, to recognise a rewritten test
 }
 
 interface MatcherUse {
@@ -264,7 +265,7 @@ Penalties are per test, with a cap per rule per file. **Gate** means the rule al
 
 Classic smells stay informational because their validity is contested: detectors disagree, and modern runners already report which assertion failed ([Panichella et al. 2022](https://research.tudelft.nl/en/publications/test-smells-20-years-later-detectability-validity-and-reliability/)).
 
-Rename detection runs before `test-removed`, matching on `bodyHash` and then on name similarity, so a renamed test is not counted as removed. Every suppression comment requires a reason. A suppression without one is itself a finding.
+Rename detection runs before `test-removed`, matching on `bodyHash`, then on name similarity, then on shared names and literals, so a renamed test is not counted as removed. Every suppression comment requires a reason. A suppression without one is itself a finding.
 
 ### Tier 1: coverage
 

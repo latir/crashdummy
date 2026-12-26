@@ -75,6 +75,12 @@ export interface TestCase {
    */
   calls?: string[];
   bodyHash: string;
+  /**
+   * Fingerprints of the names and literal values the body is written with. Lets a test that was
+   * renamed and extended be recognised by what is left of it. Absent when the body is not written
+   * inline.
+   */
+  words?: string[];
 }
 
 export interface MatcherUse {

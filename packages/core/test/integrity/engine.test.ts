@@ -1245,3 +1245,37 @@ describe('a test rewritten and renamed in place', () => {
     expect(run(before, after)).toEqual(["test 'rejects bad input' was removed"]);
   });
 });
+
+describe('a test recognised by its words', () => {
+  const file = (body: string) =>
+    `import { expect, it } from 'vitest';\nimport { total } from './cart';\n${body}`;
+  const before = file(`it('sums the cart', () => {
+  const cart = [{ price: 2, quantity: 3 }, { price: 5, quantity: 1 }];
+  expect(total(cart)).toBe(11);
+  expect(total([])).toBe(0);
+});`);
+
+  test('the pair is still judged: a renamed copy with a looser matcher is reported', () => {
+    const after = file(`it('handles a basket of several lines', () => {
+  const cart = [{ price: 2, quantity: 3 }, { price: 5, quantity: 1 }];
+  expect(total(cart)).toBeDefined();
+  expect(total([])).toBe(0);
+  expect(cart[1].price).toBe(11);
+});`);
+    const result = check([{ path: 'cart.test.ts', kind: 'modified', before, after }]);
+    expect(ids(result)).toEqual(['integrity/matcher-weakened']);
+  });
+
+  test('a long test extended at the top is still recognised', () => {
+    const lines = (prefix: string, n: number) =>
+      Array.from({ length: n }, (_, i) => `  expect('${prefix}${i}').toBeTruthy();`).join('\n');
+    const long = file(`it('sums the cart', () => {\n${lines('old', 230)}\n});`);
+    const extended = file(
+      `it('handles a much larger order', () => {\n${lines('new', 25)}\n${lines('old', 230)}\n});`,
+    );
+    const result = check([
+      { path: 'cart.test.ts', kind: 'modified', before: long, after: extended },
+    ]);
+    expect(ids(result)).toEqual([]);
+  });
+});

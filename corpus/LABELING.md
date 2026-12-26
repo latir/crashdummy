@@ -195,8 +195,9 @@ These rules compare **before and after**. Open the **Change** tab and label from
 
 **Look for:** a deleted `it`/`test` block in the diff with no equivalent added.
 
-- `yes`: the test is deleted outright, or its body was emptied.
-- `no`: the test was renamed, moved, merged into a table-driven test that still covers its cases, or covered by an equivalent new test in the same change.
+- `yes`: the test is gone, or its body was emptied, and no test in the new version exercises the same behaviour. This includes a removal that looks intended: the feature was removed or replaced, or the header says the behaviour moved to another package.
+- `no`: the same behaviour is still tested: the test was renamed, moved, split into several tests, merged into a table-driven or broader test, or rewritten in place to try the same scenario (also when the expected result changed with the behaviour). Changed or dropped assertions in such a test are for `assertions-dropped` and `matcher-weakened`, not this rule.
+- Edge: read the whole new file, not only the diff around the old test: the replacement is often elsewhere in it. If the change says the test moved to a test file you cannot see, label `unsure`.
 
 ### `integrity/assertions-dropped`
 

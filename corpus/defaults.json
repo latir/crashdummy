@@ -5,7 +5,7 @@
   },
   "oracle/weak-matcher": {
     "default": "off",
-    "reason": "precision 42% is below 90%"
+    "reason": "precision 43% is below 90%"
   },
   "oracle/interaction-only": {
     "default": "off",
@@ -41,6 +41,6 @@
   },
   "integrity/test-removed": {
     "default": "off",
-    "reason": "precision 62% is below 90%"
+    "reason": "precision 80% is below 90%"
   }
 }

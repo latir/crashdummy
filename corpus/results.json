@@ -305,32 +305,32 @@
     },
     "integrity/test-removed": {
       "fired": 11,
-      "labelled": 4,
-      "truePositives": 0,
-      "precision": 0,
+      "labelled": 6,
+      "truePositives": 5,
+      "precision": 0.8333333333333334,
       "precisionInterval": {
-        "low": 0,
-        "high": 0.48990002040399916
+        "low": 0.43649056343635395,
+        "high": 0.9699474141282697
       },
       "randomSet": {
         "problems": 0,
         "caught": 0,
         "recall": null,
-        "falsePositives": 1,
-        "tests": 4
+        "falsePositives": 0,
+        "tests": 3
       },
       "agreement": {
         "cohen": {
-          "opus-sonnet": 1,
-          "opus-haiku": 0,
-          "sonnet-haiku": 0
+          "opus-sonnet": 0.8988764044943822,
+          "opus-haiku": 0.40425531914893603,
+          "sonnet-haiku": 0.41758241758241754
         },
-        "fleiss": -0.05755395683453252,
-        "items": 49
+        "fleiss": 0.540196645459804,
+        "items": 53
       },
       "groundTruth": {
         "human": 0,
-        "models": 41
+        "models": 43
       }
     }
   },
@@ -351,17 +351,17 @@
       "decoyRate": 0.011363636363636364
     },
     "oracle/weak-matcher": {
-      "findings": 56,
-      "decided": 48,
+      "findings": 55,
+      "decided": 47,
       "truePositives": 19,
       "disputed": 8,
-      "decoys": 104,
-      "decoysDecided": 103,
+      "decoys": 105,
+      "decoysDecided": 104,
       "decoyProblems": 0,
-      "precision": 0.3958333333333333,
+      "precision": 0.40425531914893614,
       "precisionInterval": {
-        "low": 0.2702062649595057,
-        "high": 0.5368984540306487
+        "low": 0.27639828961388174,
+        "high": 0.5465813176368735
       },
       "decoyRate": 0
     },
@@ -381,11 +381,11 @@
       "decoyRate": 0
     },
     "integrity/assertions-dropped": {
-      "findings": 42,
+      "findings": 43,
       "decided": 36,
       "truePositives": 32,
-      "disputed": 6,
-      "decoys": 54,
+      "disputed": 7,
+      "decoys": 53,
       "decoysDecided": 53,
       "decoyProblems": 0,
       "precision": 0.8888888888888888,
@@ -396,17 +396,17 @@
       "decoyRate": 0
     },
     "integrity/test-removed": {
-      "findings": 62,
-      "decided": 49,
-      "truePositives": 33,
-      "disputed": 13,
-      "decoys": 18,
-      "decoysDecided": 16,
+      "findings": 54,
+      "decided": 35,
+      "truePositives": 28,
+      "disputed": 19,
+      "decoys": 26,
+      "decoysDecided": 20,
       "decoyProblems": 0,
-      "precision": 0.673469387755102,
+      "precision": 0.8,
       "precisionInterval": {
-        "low": 0.5337894368740628,
-        "high": 0.7879267867073578
+        "low": 0.6410806339053748,
+        "high": 0.899576805540992
       },
       "decoyRate": 0
     },
@@ -478,9 +478,9 @@
       "precision": 0.45454545454545453
     },
     "oracle/weak-matcher": {
-      "labelled": 55,
+      "labelled": 54,
       "truePositives": 23,
-      "precision": 0.41818181818181815
+      "precision": 0.42592592592592593
     },
     "oracle/interaction-only": {
       "labelled": 1,
@@ -523,9 +523,9 @@
       "precision": null
     },
     "integrity/test-removed": {
-      "labelled": 53,
+      "labelled": 41,
       "truePositives": 33,
-      "precision": 0.6226415094339622
+      "precision": 0.8048780487804879
     }
   }
 }

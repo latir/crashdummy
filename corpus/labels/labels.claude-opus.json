@@ -195,15 +195,15 @@
         "AWS KMS adapter > describes the key without its values, and closes the client": {},
         "AWS KMS adapter > rejects a Sign response whose key id differs, even only in case": {},
         "AWS KMS adapter > rejects an SDK module that does not look like @aws-sdk/client-kms": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "SDK-shape check deleted with no replacement here; may have moved with the loader to another package"
+            "integrity/test-removed": "rejection of a bad AWS SDK module is not tested any more"
           }
         },
         "AWS KMS adapter > refuses keys of other providers": {
-          "unsure": ["integrity/test-removed"],
+          "yes": ["integrity/test-removed"],
           "reason": {
-            "integrity/test-removed": "other-provider refusal deleted; adapter API no longer takes generic keys, check may live elsewhere"
+            "integrity/test-removed": "refusal of keys of other providers is not tested any more"
           }
         }
       }
@@ -588,7 +588,12 @@
         "i18n: .toFixed(2) reds with the reason — it hardcodes the decimal mark": {},
         "i18n: the reviewed allowlist mutes findings by content KEY (copy AND boundary); malformed FAILS CLOSED": {},
         "i18n: a content key stays on its string when a line is inserted above it; a site entry does not": {},
-        "i18n: one key mutes a finding whichever scanner reports it — the regular expressions alone included": {},
+        "i18n: one key mutes a finding whichever scanner reports it — the regular expressions alone included": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "allowlist key muting under the parser-less fallback scan is no longer tested"
+          }
+        },
         "i18n: with the parser ABSENT the regular expressions still judge and the output says the walk did not run; CI fails closed": {},
         "i18n: a content key stays on its string when a line is inserted above it": {
           "yes": ["integrity/assertions-dropped"],
@@ -596,7 +601,8 @@
             "integrity/assertions-dropped": "behaviour changed: the site-entry check (site.code === 1 and output naming Widget.tsx:3) was removed along with the retired site feature"
           }
         },
-        "i18n: a clean tree reports that the syntax-tree walk ran, and nothing else": {}
+        "i18n: a clean tree reports that the syntax-tree walk ran, and nothing else": {},
+        "i18n: site entries — below baseVersion 1.1.0 they still mute and name their replacement key; on a fresh install they are malformed": {}
       }
     },
     "commandershadow9-sicherheitsdienst-tool-adc2482e6625": {
@@ -723,9 +729,19 @@
         "public context > maps a spent allowance to PAYMENT_REQUIRED with the fallback URI": {},
         "public context > maps a pool that cannot pay to POOL_UNFUNDED": {},
         "public context > answers the empty blob with no proof": {},
-        "public context > admits a window of a raw blob by its chunk-group span": {},
+        "public context > admits a window of a raw blob by its chunk-group span": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "raw blob window admitted by chunk-group span has no equivalent"
+          }
+        },
         "loopback context > sends the token and host and verifies a blob": {},
-        "loopback context > refuses content without the token, before any request": {},
+        "loopback context > refuses content without the token, before any request": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "loopback refusal of content without a token is no longer tested"
+          }
+        },
         "loopback context > maps a wrong token to UNAUTHORIZED and an uncovered host to PAYMENT_REQUIRED": {},
         "site context > opens a loopback gateway named by URL, for its delegate API": {},
         "site context > opens the gateway a token names, and the site without a gateway URL": {}
@@ -1950,7 +1966,12 @@
         "SettingsPage Time Tracking Section > renders the labels and templates panels": {},
         "SettingsPage Features Section > toggles features and shows cross-border setup when enabled": {},
         "SettingsPage Account Section > renders connect account and sign in buttons when not authenticated": {},
-        "SettingsPage Account Section > calls signinRedirect when Connect Account is clicked": {}
+        "SettingsPage Account Section > calls signinRedirect when Connect Account is clicked": {
+          "yes": ["integrity/test-removed"],
+          "reason": {
+            "integrity/test-removed": "Connect Account click test deleted; new test only asserts the button is absent"
+          }
+        }
       }
     },
     "tjorim-worktime-4efbd56fc18f": {
