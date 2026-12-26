@@ -33,9 +33,6 @@ export const SKILL_FILE = /^(?:(.*)\/)?\.claude\/skills\/([^/]+)\/SKILL\.md$/;
 const COMMAND_FILE = /^(?:.*\/)?\.claude\/commands\/(?:.*\/)?([^/]+)\.md$/;
 const AGENT_FILE = /^(?:.*\/)?\.claude\/agents\/.*\.md$/;
 
-/** The one candidate, or null when there is none or the name is ambiguous. */
-const only = (found: readonly AgentFile[]) => (found.length === 1 ? found[0]!.path : null);
-
 export function resolveRef(
   ref: Ref,
   files: readonly AgentFile[],
@@ -43,6 +40,9 @@ export function resolveRef(
   real: (path: string) => string,
 ): string | null {
   const byPath = new Set(files.map((f) => f.path));
+  /** The one file among the candidates (links to it included), or null: none, or ambiguous. */
+  const only = (found: readonly AgentFile[]) =>
+    new Set(found.map((f) => real(f.path))).size === 1 ? found[0]!.path : null;
   if ('file' in ref) {
     if (byPath.has(ref.file)) return ref.file;
     // The same file by another path: behind `.claude/skills -> ../skills`, say. The answer is
@@ -70,5 +70,10 @@ export function resolveRef(
   if (colon !== -1) return null;
   const commands = files.filter((f) => COMMAND_FILE.exec(f.path)?.[1] === name);
   if (commands.length > 0) return only(commands);
-  return only(files.filter((f) => SKILL_FILE.test(f.path) && named(f.path) === name));
+  const skills = files.filter((f) => SKILL_FILE.test(f.path));
+  const declared = skills.filter((f) => named(f.path) === name);
+  // A skill below the root is called by its folder's name when no other has it.
+  return only(
+    declared.length > 0 ? declared : skills.filter((f) => SKILL_FILE.exec(f.path)![2] === name),
+  );
 }

@@ -56,7 +56,7 @@ function inRepo(path) {
 }
 
 /** A skill, command or subagent name: no spaces, so no sentence can pass. */
-const NAME = /^[A-Za-z0-9][\w.:/-]{0,255}$/;
+const NAME = /^\w[\w.:/-]{0,255}$/;
 const named = (key, value) =>
   typeof value === 'string' && NAME.test(value) ? [{ [key]: value }] : [];
 

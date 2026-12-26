@@ -178,6 +178,23 @@ describe('record', () => {
     expect(names(s.log())).toEqual(['.claude/skills/ship/notes.md']);
   });
 
+  test('a linked subagent and a nested skill without a name are found', async () => {
+    const root = repo();
+    symlinkSync('reviewer.md', join(root, '.claude/agents/alias.md'));
+    mkdirSync(join(root, 'apps/api/.claude/skills/seed'), { recursive: true });
+    writeFileSync(
+      join(root, 'apps/api/.claude/skills/seed/SKILL.md'),
+      '---\ndescription: Seeds.\n---\nBody.\n',
+    );
+    const s = session(root);
+    await s.run(['record'], tool(root, 'Agent', { subagent_type: 'code-reviewer' }));
+    await s.run(['record'], tool(root, 'Skill', { skill: 'seed' }));
+    expect(names(s.log())).toEqual([
+      '.claude/agents/alias.md',
+      'apps/api/.claude/skills/seed/SKILL.md',
+    ]);
+  });
+
   test('a subagent goes by its declared name, not its file name', async () => {
     const s = session();
     await s.run(['record'], tool(s.root, 'Agent', { subagent_type: 'reviewer' }));
@@ -357,7 +374,7 @@ test('the history script prints only names and dates', () => {
   // Sessions started through a link are filed, and logged, under the link's path.
   const root = join(temp(), 'link');
   symlinkSync(real, root);
-  const long = `a${'b'.repeat(100)}`;
+  const long = `_a${'b'.repeat(100)}`;
   const config = temp();
   const folder = (path: string) => join(config, 'projects', path.replace(/[^a-zA-Z0-9]/g, '-'));
   const at = (cwd: string, type: string, content: unknown) =>
