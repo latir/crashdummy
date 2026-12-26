@@ -37,6 +37,7 @@ export interface AssertionFact {
    * browser waits (`page.waitForURL(...)`). Jest's `.resolves` / `.rejects` are read from the code.
    */
   settlesLater: boolean;
+  valuesOf(name: string): readonly AstNode[] | undefined;
 }
 
 /** One test, with the detail rules need. Same order as `TestSummary.tests`. */

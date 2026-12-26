@@ -500,3 +500,52 @@ describe('checks that a test runs without an assertion call', () => {
     expect(facts(source)[0]!.throws).toBeUndefined();
   });
 });
+
+describe('riteway object assertion', () => {
+  const m = (source: string) =>
+    summarize('a.test.ts', `import { assert } from 'riteway';\ntest('x', () => { ${source} });`)
+      .tests[0]!.matchers[0];
+
+  test('a bare assert with actual and expected is a deep equality check', () => {
+    expect(m(`assert({ given: 'g', should: 's', actual: go(), expected: 1 });`)).toMatchObject({
+      name: 'assert.deepEqual',
+      strength: 3,
+    });
+  });
+
+  test('an object without expected is still an ok check', () => {
+    expect(m(`assert({ actual: go() });`)).toMatchObject({ name: 'assert.ok' });
+  });
+});
+
+describe('values a variable holds', () => {
+  const valuesAt = (body: string, name: string) => {
+    const [t] = analyzeTestFile(
+      'a.test.ts',
+      `test('x', () => { ${body} expect(${name}).toBeTruthy(); });`,
+      { resolve: false },
+    ).facts;
+    return t!.assertions[0]!.valuesOf(name);
+  };
+
+  test('every assignment with = is kept, in order', () => {
+    expect(valuesAt(`let r = null; r = go(); r = 2;`, 'r')).toHaveLength(3);
+  });
+
+  test('a declaration without an initialiser holds nothing yet', () => {
+    expect(valuesAt(`let r;`, 'r')).toEqual([]);
+  });
+
+  test.each([
+    ['a compound assignment', `let r = 1; r += go();`],
+    ['an update', `let r = 1; r++;`],
+    ['a destructuring assignment', `let r = 1; [r] = go();`],
+    ['a for-of head', `let r = 1; for (r of go()) {}`],
+  ])('%s makes the value unknown', (_, body) => {
+    expect(valuesAt(body, 'r')).toBeUndefined();
+  });
+
+  test('a loop variable holds no one value', () => {
+    expect(valuesAt(`for (const x of go()) {}`, 'x')).toBeUndefined();
+  });
+});

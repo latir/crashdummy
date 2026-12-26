@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 21;
+export const SUMMARY_VERSION = 22;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -971,6 +971,18 @@ class AssertionFinder {
       else if (names.length === 1) method = names[0];
     }
     if (!method) return undefined;
+    // riteway's `assert({ given, should, actual, expected })` is a deep equality check
+    if (method === 'ok' && rest.length === 0 && args.length === 1) {
+      const object = unwrap(args[0]!);
+      const actual = objectProperty(object, 'actual');
+      const expected = objectProperty(object, 'expected');
+      if (actual && expected) {
+        return {
+          ref: { name: 'assert.deepEqual', arg: argKind(child(expected, 'value'), this.norm) },
+          subject: child(actual, 'value'),
+        };
+      }
+    }
     if (strict) method = STRICT_METHODS[method] ?? method;
     const name = `assert.${method}`;
     const argIndex = ASSERT_CALLEE_ARG[name] ?? 0;
@@ -1148,6 +1160,7 @@ interface Binding extends BindingInfo {
    * once the file is finished. Followed when a helper is looked up for good.
    */
   alias?: Binding;
+  values?: AstNode[];
 }
 
 class Scope {
@@ -1176,6 +1189,14 @@ class Scope {
   within(other: Scope): boolean {
     return this === other || (this.parent?.within(other) ?? false);
   }
+}
+
+/** The value of a plain `key: value` (or shorthand) property of an object literal. */
+function objectProperty(object: AstNode, key: string): AstNode | undefined {
+  if (object.type !== 'ObjectExpression') return undefined;
+  return children(object, 'properties').find(
+    (p) => p.type === 'Property' && str(child(p, 'key') ?? p, 'name') === key,
+  );
 }
 
 function patternNames(pattern: AstNode | undefined, out: string[]): void {
@@ -1292,6 +1313,7 @@ type Entry =
        */
       pendingCall?: { name: string; method?: string; scope: Scope };
       typeLevel: boolean;
+      scope: Scope;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | {
@@ -1518,6 +1540,15 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   };
   const popScope = (): void => {
     scope = scope.parent ?? root;
+  };
+  /** Names written in a way the walk does not follow: what they hold is no longer known. */
+  const forgetValues = (target: AstNode | undefined): void => {
+    const names: string[] = [];
+    patternNames(target, names);
+    for (const name of names) {
+      const binding = scope.lookup(name);
+      if (binding) delete binding.values;
+    }
   };
   /** The innermost function being walked that only runs when called. */
   const innermostHelper = (): Target | undefined => {
@@ -1935,6 +1966,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       custom: found.custom === true,
       ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
       typeLevel: found.typeLevel === true,
+      scope,
     });
   };
 
@@ -2494,9 +2526,15 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     'BlockStatement:exit': popScope,
     ForStatement: () => pushScope(),
     'ForStatement:exit': popScope,
-    ForInStatement: () => pushScope(),
+    ForInStatement(node) {
+      pushScope();
+      forgetValues(child(node, 'left'));
+    },
     'ForInStatement:exit': popScope,
-    ForOfStatement: () => pushScope(),
+    ForOfStatement(node) {
+      pushScope();
+      forgetValues(child(node, 'left'));
+    },
     'ForOfStatement:exit': popScope,
     CatchClause(node) {
       pushScope();
@@ -2525,6 +2563,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const from = bindingFrom(initRaw);
       const external = moduleOf(initRaw);
       for (const name of names) owner.names.set(name, { ...from });
+      // what a plain variable holds, for the rules that read it; a loop head's variable holds no one value
+      const inLoopHead = /^For(In|Of)/.test(ctx.ancestors[ctx.ancestors.length - 2]?.type ?? '');
+      if (id?.type === 'Identifier' && names[0] && !inLoopHead)
+        owner.names.get(names[0])!.values = init ? [init] : [];
       if (external) {
         for (const name of names) owner.names.get(name)!.importFrom = external.spec;
         if (external.spec === 'chai') {
@@ -2622,11 +2664,20 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
 
     UpdateExpression(node) {
       push({ pos: node.start, mutation: true });
+      forgetValues(child(node, 'argument'));
     },
 
     // fn = vi.fn(), helper = () => ..., obj.check = () => ...
     AssignmentExpression(node) {
       push({ pos: node.start, mutation: true });
+      const target = child(node, 'left');
+      const value = child(node, 'right');
+      const binding =
+        target && unwrap(target).type === 'Identifier'
+          ? scope.lookup(str(unwrap(target), 'name') ?? '')
+          : undefined;
+      if (binding?.values && node['operator'] === '=' && value) binding.values.push(unwrap(value));
+      else forgetValues(target);
       if (node['operator'] !== '=') return;
       const leftRaw = child(node, 'left');
       const rightRaw = child(node, 'right');
@@ -2740,6 +2791,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
+            valuesOf: (name: string) => entry.scope.lookup(name)?.values,
             settlesLater:
               ASYNC_ASSERTIONS.has(use.name) ||
               use.name.startsWith('wait.') ||
