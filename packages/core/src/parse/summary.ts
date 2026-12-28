@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 21;
+export const SUMMARY_VERSION = 24;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -2225,7 +2225,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    */
   const reassign = (
     name: string,
-    next: Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods'>,
+    next: Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods' | 'importFrom' | 'framework'>,
     /** The deferred function the assignment is written in, if any. */
     enclosing: Target | undefined,
   ): void => {
@@ -2250,6 +2250,8 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       delete binding.importFrom;
       delete binding.framework;
     }
+    if (next.importFrom !== undefined) binding.importFrom = next.importFrom;
+    if (next.framework) binding.framework = next.framework;
     binding.mock = next.mock;
     if (next.derived) binding.derived = next.derived;
     else delete binding.derived;
@@ -2257,6 +2259,25 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     else delete binding.helper;
     if (next.methods) binding.methods = next.methods;
     else delete binding.methods;
+  };
+
+  /** What keeps a new value chai's: another `require` of it, or a name that already is. */
+  const chaiFrom = (value: AstNode): Pick<Binding, 'importFrom' | 'framework'> => {
+    const node = unwrap(value);
+    if (node.type === 'Identifier') {
+      const source = scope.lookup(str(node, 'name') ?? '');
+      return source?.importFrom === 'chai' && source.framework
+        ? { importFrom: 'chai', framework: source.framework }
+        : {};
+    }
+    const external = moduleOf(value);
+    if (external?.spec !== 'chai') return {};
+    if (external.member === undefined) {
+      return { importFrom: 'chai', framework: { kind: 'namespace' } };
+    }
+    return external.member === 'expect'
+      ? { importFrom: 'chai', framework: { kind: 'named', imported: 'expect' } }
+      : {};
   };
 
   /** The CommonJS `require`, unless a local binding of that name shadows it. */
@@ -2395,22 +2416,40 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     return undefined;
   };
 
-  /** Whether a block leaves its enclosing statement by `return`, `break` or `continue` (not in a nested function). */
-  const leavesBlock = (node: AstNode): boolean => {
-    if (
-      node.type === 'ReturnStatement' ||
-      node.type === 'BreakStatement' ||
-      node.type === 'ContinueStatement'
-    ) {
-      return true;
+  /**
+   * Whether a block leaves its enclosing statement by `return`, `break` or `continue` (not in a
+   * nested function). A `break` or `continue` that ends at a loop, `switch` or label inside the
+   * block stays in it.
+   */
+  const leavesBlock = (
+    node: AstNode,
+    inside: { loop: boolean; breakable: boolean; labels: readonly string[] } = {
+      loop: false,
+      breakable: false,
+      labels: [],
+    },
+  ): boolean => {
+    if (node.type === 'ReturnStatement') return true;
+    if (node.type === 'BreakStatement' || node.type === 'ContinueStatement') {
+      const target = child(node, 'label');
+      const label = target ? str(target, 'name') : undefined;
+      if (label !== undefined) return !inside.labels.includes(label);
+      return node.type === 'BreakStatement' ? !inside.breakable : !inside.loop;
     }
     if (isFunction(node)) return false;
+    const loop = /^(For|ForIn|ForOf|While|DoWhile)Statement$/.test(node.type);
+    const label = node.type === 'LabeledStatement' ? str(child(node, 'label')!, 'name') : undefined;
+    const within = {
+      loop: inside.loop || loop,
+      breakable: inside.breakable || loop || node.type === 'SwitchStatement',
+      labels: label === undefined ? inside.labels : [...inside.labels, label],
+    };
     for (const key in node) {
       if (key === 'type' || key === 'start' || key === 'end') continue;
       const value = node[key];
       if (Array.isArray(value)) {
-        if (value.some((item) => isNode(item) && leavesBlock(item))) return true;
-      } else if (isNode(value) && leavesBlock(value)) return true;
+        if (value.some((item) => isNode(item) && leavesBlock(item, within))) return true;
+      } else if (isNode(value) && leavesBlock(value, within)) return true;
     }
     return false;
   };
@@ -2723,7 +2762,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         if (name !== undefined) reassign(name, { mock: false, helper: def }, enclosing);
         return;
       }
-      if (name !== undefined) reassign(name, bindingFrom(rightRaw), enclosing);
+      if (name !== undefined) {
+        reassign(name, { ...bindingFrom(rightRaw), ...chaiFrom(rightRaw) }, enclosing);
+      }
     },
     'AssignmentExpression:exit': popTarget,
   };

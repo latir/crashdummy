@@ -504,6 +504,27 @@ describe('checks that a test runs without an assertion call', () => {
     expect(facts(source)[0]!.throws).toBeUndefined();
   });
 
+  test('a break inside a loop in a finally does not discard the guard', () => {
+    const [t] = facts(
+      `test('x', () => { try { if (go() !== 3) throw new Error('bad'); } finally { for (const x of [1]) { break; } } });`,
+    );
+    expect(t!.throws).toBe(true);
+  });
+
+  test.each([
+    ['another require of it', `check = require('chai').expect;`],
+    ['a name that already is chai', `const { expect: e } = require('chai');\ncheck = e;`],
+  ])('a chai expect replaced with %s is still chai', (_, assignment) => {
+    expect(
+      shape(
+        summarize(
+          'a.test.ts',
+          `let check = require('chai').expect;\n${assignment}\ntest('x', () => { check(go()).to.equal(1); });`,
+        ),
+      ).x,
+    ).toHaveLength(1);
+  });
+
   test('a local require that shadows the CommonJS one is not chai', () => {
     expect(
       shape(
