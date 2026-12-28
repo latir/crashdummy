@@ -53,7 +53,9 @@ function isLibraryCall(callee: AstNode, library: boolean): boolean {
   if (o?.type === 'Identifier') return str(o, 'name') === 'screen';
   if (o?.type !== 'CallExpression') return false;
   const inner = child(o, 'callee');
-  return inner !== undefined && str(unwrap(inner), 'name') === 'within';
+  const from = inner ? str(unwrap(inner), 'name') : undefined;
+  // `render(ui).getByRole(...)`, in a file that renders with Testing Library
+  return from === 'within' || (library && from === 'render');
 }
 
 /**
@@ -94,10 +96,27 @@ export function isPresenceQuery(node: AstNode | undefined, reading: Reading): bo
  * and `findBy*` once awaited, which rejects). A check only proves something when it fails on the
  * miss value the lookup gives back.
  */
-type Miss = 'null' | 'undefined' | 'throws';
+type Miss = 'null' | 'undefined' | 'either' | 'throws';
+
+/** Whether a `?.` anywhere along the chain can cut it short, giving `undefined`. */
+function isOptionalChain(node: AstNode): boolean {
+  let n: AstNode | undefined = node;
+  while (n) {
+    if (n['optional'] === true) return true;
+    n = child(n, 'callee') ?? child(n, 'object') ?? child(n, 'expression');
+  }
+  return false;
+}
 
 /** The miss value of a lookup call, possibly awaited. Undefined when the call is not a lookup. */
 function lookupMiss(node: AstNode, reading: Reading): Miss | undefined {
+  const miss = plainMiss(node, reading);
+  if (miss === undefined || !isOptionalChain(node)) return miss;
+  // cut short it gives `undefined`, next to what the lookup itself gives back
+  return miss === 'null' ? 'either' : 'undefined';
+}
+
+function plainMiss(node: AstNode, reading: Reading): Miss | undefined {
   let n = unwrap(node);
   let awaited = reading.resolves;
   if (n.type === 'AwaitExpression') {
@@ -134,8 +153,13 @@ function lookupMiss(node: AstNode, reading: Reading): Miss | undefined {
  * Whether a matcher fails on the value a lookup gives back when nothing matches. `toBeDefined`
  * passes on `null` and `not.toBeNull` passes on `undefined`, so neither checks the other miss.
  */
-function rejectsMiss(a: { canonical: string; negated: boolean }, miss: Miss): boolean {
+function rejectsMiss(
+  a: { matcher: string; canonical: string; negated: boolean },
+  miss: Miss,
+): boolean {
   if (miss === 'throws') return true;
+  // chai's `.to.exist` fails on `null` and `undefined` alike, unlike Jest's `toBeDefined`
+  if (a.matcher === 'chai.exist' && !a.negated) return true;
   if ((a.canonical === 'toBeTruthy' || a.canonical === 'assert.ok') && !a.negated) return true;
   // `not.toBeFalsy()` passes only a value that is set, as `toBeTruthy()` does
   if (a.canonical === 'toBeFalsy' && a.negated) return true;
@@ -184,6 +208,7 @@ function presenceChecks(a: AssertionLike): boolean {
 
 /** The parts of an assertion that the lookup checks read. */
 interface AssertionLike extends Reading {
+  matcher: string;
   canonical: string;
   negated: boolean;
   subject: AstNode | undefined;
@@ -196,7 +221,8 @@ interface AssertionLike extends Reading {
  * as it is for a smoke test ("renders without error").
  */
 const EXISTENCE_CLAIM =
-  /\b(is|are)\s+(defined|present|exported|available)\b|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(all|every|each|its|their)\b|\b(carries|carry|includes?|contains?)\s+an?\b/i;
+  // `is exported` and `is available` only at the end: `report is exported as CSV` claims a format
+  /\b(is|are)\s+(defined|present)\b|\b(is|are)\s+(exported|available)\W*$|\bexists?\b|\b(has|have|carries|carry|includes?|contains?)\s+(all|every|each|its|their)\b|\b(carries|carry|includes?|contains?)\s+an?\b/i;
 /** `computes the total when a discount exists`: the existence is a condition, not the claim. */
 const CONDITION = /\b(when|if|unless|while|once|after|before|until|whether)\b/i;
 /**
@@ -259,6 +285,8 @@ function isLookupResult(a: AssertionLike): boolean {
   if (method !== undefined && TRANSFORMS.has(method)) return false;
   // an unawaited `findBy*` is a promise, which exists whatever the page holds
   const name = c?.type === 'Identifier' ? str(c, 'name') : method;
+  // Playwright's `page.getByRole` gives a locator even on an empty page
+  if (c && LIBRARY_LOOKUP.test(name ?? '') && !isLibraryCall(c, a.library)) return false;
   if (!awaited && ASYNC_QUERY.test(name ?? '')) return false;
   return !(object && str(unwrap(object), 'name') === 'Promise' && method === 'resolve');
 }
@@ -320,7 +348,10 @@ function isFilterCall(node: AstNode): boolean {
   const c = callee ? unwrap(callee) : undefined;
   return (
     c?.type === 'MemberExpression' &&
-    str(child(c, 'property') ?? c, 'name') === 'filter' &&
+    // `items[filter]` calls whatever the variable names, not `filter`
+    (c['computed'] === true
+      ? staticString(child(c, 'property')!)
+      : str(child(c, 'property') ?? c, 'name')) === 'filter' &&
     children(n, 'arguments').length > 0
   );
 }
@@ -342,6 +373,18 @@ function isNeverYesOrNo(node: AstNode): boolean {
   const c = callee ? unwrap(callee) : undefined;
   const prop = c?.type === 'MemberExpression' ? child(c, 'property') : c;
   return /^(filter|map|flatMap|slice|querySelectorAll)$/.test((prop && str(prop, 'name')) ?? '');
+}
+
+/** `page.locator('x').isVisible()`, with or without a `.catch`, not awaited: still a promise. */
+function isPendingPredicate(node: AstNode): boolean {
+  const n = unwrap(node);
+  if (n.type !== 'CallExpression') return false;
+  const callee = child(n, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  if (c?.type !== 'MemberExpression') return false;
+  const name = str(child(c, 'property') ?? c, 'name') ?? '';
+  if (name === 'catch') return isPendingPredicate(child(c, 'object')!);
+  return ASYNC_PREDICATE.test(name);
 }
 
 export function isBooleanValued(
@@ -384,7 +427,8 @@ export function isBooleanValued(
         );
       }
       // an async predicate is a promise until it is awaited: `page.locator('x').isVisible()`
-      if (ASYNC_PREDICATE.test(name)) return awaited;
+      // only as a method: a bare `isEnabled(config)` is the project's own function
+      if (c.type === 'MemberExpression' && ASYNC_PREDICATE.test(name)) return awaited;
       return BOOLEAN_CALL.test(name);
     }
     case 'Identifier': {
@@ -397,6 +441,8 @@ export function isBooleanValued(
         // a constant or a collection is not a yes or no, whatever it is called: `const ok = true`,
         // `const rejected = items.filter(f)`
         if (isNeverYesOrNo(value)) return false;
+        // a promise kept in a variable is truthy whatever it settles to, whatever it is called
+        if (!awaited && isPendingPredicate(value)) return false;
       }
       // a value the walk cannot judge (a parameter, a `let`, a call): the name is the evidence
       return BOOLEAN_PROP.test(name);
@@ -443,13 +489,13 @@ export const weakMatcher: OracleRule = {
     return {
       finish() {
         const findings = [];
-        const library = ctx.summary().imports.some((spec) => spec.startsWith('@testing-library/'));
         for (const test of ctx.facts()) {
           if (isDisabled(test.modifier)) continue;
           const title = titleOf(test.id);
           if (SMOKE_TITLE.test(title) || GENERATED_TITLE.test(title) || isExistenceTitle(title)) {
             continue;
           }
+          const library = test.testingLibrary === true;
           const assertions = test.assertions.map((a) => ({ ...a, library }));
           // One real check is enough: the existence checks are guards for it.
           const checksAValue = assertions.some(

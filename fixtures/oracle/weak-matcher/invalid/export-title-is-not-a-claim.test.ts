@@ -7,3 +7,8 @@ test('should export users to CSV', () => {
   // expect: oracle/weak-matcher
   expect(csv).toBeTruthy();
 });
+
+test('report is exported as CSV', () => {
+  // expect: oracle/weak-matcher
+  expect(toCsv(users)).toBeTruthy();
+});

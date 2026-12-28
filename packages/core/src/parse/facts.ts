@@ -67,6 +67,8 @@ export interface TestFacts {
   fn?: AstNode;
   assertions: AssertionFact[];
   throws?: boolean;
+  /** The file imports from a `@testing-library/*` package. */
+  testingLibrary?: boolean;
 }
 
 /** A `vi.mock('./x', factory?)` or `jest.mock(...)` that takes effect when the file runs. */

@@ -2446,6 +2446,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           binding.framework = { kind: 'named', imported: 'test' };
         } else if (importedName) binding.framework = { kind: 'named', imported: importedName };
       }
+      // riteway's `assert`, under any name: a call of it is an assertion
+      if ((spec === 'riteway' || spec.startsWith('riteway/')) && importedName === 'assert') {
+        binding.assert = { kind: 'named', imported: 'ok', strict: false };
+      }
       if (isAssert || isStrictAssert) {
         if (s.type === 'ImportSpecifier' && importedName === 'strict') {
           binding.assert = { kind: 'namespace', strict: true };
@@ -2679,6 +2683,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       hoistDeclarations(children(node, 'body'));
     },
     'BlockStatement:exit': popScope,
+    // the cases share one scope, so a `const` in one is not the outer name
+    SwitchStatement(node) {
+      pushScope();
+      hoistDeclarations(children(node, 'cases').flatMap((c) => children(c, 'consequent')));
+    },
+    'SwitchStatement:exit': popScope,
     ForStatement: () => pushScope(),
     'ForStatement:exit': popScope,
     ForInStatement: () => pushScope(),
@@ -3162,6 +3172,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         ...(fn ? { fn } : {}),
         assertions: out.facts,
         ...(out.throws ? { throws: true } : {}),
+        // read off the specifiers as written: resolving imports later drops packages
+        ...(imports.some((spec) => spec.startsWith('@testing-library/'))
+          ? { testingLibrary: true }
+          : {}),
       });
       return tc;
     });
