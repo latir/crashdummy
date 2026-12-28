@@ -396,17 +396,17 @@
       "decoyRate": 0
     },
     "integrity/test-removed": {
-      "findings": 51,
-      "decided": 32,
+      "findings": 52,
+      "decided": 33,
       "truePositives": 28,
       "disputed": 19,
-      "decoys": 29,
-      "decoysDecided": 23,
+      "decoys": 28,
+      "decoysDecided": 22,
       "decoyProblems": 0,
-      "precision": 0.875,
+      "precision": 0.8484848484848485,
       "precisionInterval": {
-        "low": 0.7193135021517204,
-        "high": 0.950299461555257
+        "low": 0.6907978686153953,
+        "high": 0.9334964074203904
       },
       "decoyRate": 0
     },
@@ -523,9 +523,9 @@
       "precision": null
     },
     "integrity/test-removed": {
-      "labelled": 38,
+      "labelled": 39,
       "truePositives": 33,
-      "precision": 0.868421052631579
+      "precision": 0.8461538461538461
     }
   }
 }

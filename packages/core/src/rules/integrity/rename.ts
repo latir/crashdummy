@@ -240,6 +240,10 @@ const checksRepeated = (b: TestCase, a: TestCase): boolean => {
   return need.every((k) => k !== undefined) && hasAll(have, need as string[]);
 };
 
+/** Whether every statement of the old body is in the new one, whatever values it expects. */
+const stepsRepeated = (b: TestCase, a: TestCase): boolean =>
+  b.steps !== undefined && hasAll(a.steps ?? [], b.steps);
+
 function wordContainment(b: TestCase, a: TestCase): number {
   if (!b.words?.length) return 0;
   const now = new Set(a.words);
@@ -263,7 +267,10 @@ export function pairByRewrite(pool: Pool): void {
       const words = wordContainment(b, a);
       // one assertion is too little to tell two tests apart
       const rechecked =
-        b.matchers.length > 1 && words >= MIN_CHECKED_CONTAINMENT && checksRepeated(b, a);
+        b.matchers.length > 1 &&
+        words >= MIN_CHECKED_CONTAINMENT &&
+        checksRepeated(b, a) &&
+        stepsRepeated(b, a);
       if (reworded || rechecked) {
         candidates.push({ b, a, score: title + words, gap: Math.abs(b.loc.line - a.loc.line) });
       }

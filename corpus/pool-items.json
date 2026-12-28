@@ -5986,7 +5986,7 @@
    "testId": "findChild > should find first match even with multiple matches",
    "title": "should find first match even with multiple matches",
    "side": "before",
-   "fired": false,
+   "fired": true,
    "batch": 2
   },
   {
