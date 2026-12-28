@@ -475,5 +475,5 @@ test('weak-matcher knows Testing Library when import resolution drops the packag
     `import '@testing-library/react';\ntest('x', () => { expect(getByRole('b')).toBeTruthy(); });`,
     { resolve: undefined },
   );
-  expect(found).toEqual([]);
+  expect(found.findings).toEqual([]);
 });
