@@ -5,10 +5,10 @@
  * and an error message could quote the input.
  */
 import { realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { isMarkdownLike, type GitRunner } from '../discover.js';
 import { inventoryOf } from './inventory.js';
-import { HARNESS, appendLog, dateOf, isInside, logPath, repoOf } from './log.js';
+import { HARNESS, appendLog, dateOf, isInside, logPath, repoOf, type Repo } from './log.js';
 import { resolveRef, trackable, type Ref } from './match.js';
 
 /** Markdown-like paths, and Markdown-like only: a source file or `.env` is dropped here. */
@@ -49,6 +49,19 @@ function insideRepo(file: string, top: string, cwd: string): string | null {
   return isInside(top, path) ? relative(top, path).split(sep).join('/') : null;
 }
 
+/**
+ * The working tree a read happened in: a git worktree of the project (Claude Code makes them
+ * under `.claude/worktrees/`) has its own top, and its paths are logged from there.
+ */
+function treeOf(file: string, project: Repo, git: GitRunner): string {
+  try {
+    const at = repoOf(dirname(file), git);
+    return at.key === project.key ? at.top : project.top;
+  } catch {
+    return project.top;
+  }
+}
+
 export interface RecordOptions {
   cwd: string;
   env: NodeJS.ProcessEnv;
@@ -63,12 +76,15 @@ export function record(stdin: string, options: RecordOptions): void {
     if (ref === null) return;
     const cwd = typeof input.cwd === 'string' ? input.cwd : options.cwd;
     const repo = repoOf(options.env.CLAUDE_PROJECT_DIR || cwd, options.git);
+    let top = repo.top;
     if ('file' in ref) {
-      const file = insideRepo(ref.file, repo.top, cwd);
+      const path = resolve(cwd, ref.file);
+      top = treeOf(path, repo, options.git);
+      const file = insideRepo(path, top, cwd);
       if (file === null) return;
       ref = { file };
     }
-    const inventory = inventoryOf(repo.top, options.git);
+    const inventory = inventoryOf(top, options.git);
     const file = resolveRef(
       ref,
       trackable(inventory.files, inventory.aliases),

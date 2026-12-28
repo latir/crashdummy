@@ -195,6 +195,26 @@ describe('record', () => {
     ]);
   });
 
+  test('a read in a git worktree of the project counts, in the same log', async () => {
+    const root = repo();
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root });
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-qm', 'x');
+    const tree = join(root, '.claude/worktrees/w');
+    expect(git('worktree', 'add', '-q', tree).status).toBe(0);
+    const s = session(root);
+    await run(['record'], {
+      cwd: root,
+      env: { CRASHDUMMY_DOCS_USAGE_DIR: s.store, CLAUDE_PROJECT_DIR: root },
+      stdin: () => read(tree, 'docs/deploy.md'),
+      stdout: () => {},
+      stderr: () => {},
+    });
+    expect(names(s.log())).toEqual(['docs/deploy.md']);
+  });
+
   test('a subagent goes by its declared name, not its file name', async () => {
     const s = session();
     await s.run(['record'], tool(s.root, 'Agent', { subagent_type: 'reviewer' }));
@@ -390,6 +410,7 @@ test('the history script prints only names and dates', () => {
         { type: 'text', text: 'CANARY' },
         use('Read', { file_path: join(root, 'docs/deploy.md') }),
         use('Read', { file_path: join(root, '.env') }),
+        use('Read', { file_path: join(root, '.claude/worktrees/w/docs/old.md') }),
         use('Read', { file_path: '/elsewhere/CANARY.md' }),
         use('Bash', { command: 'echo CANARY' }),
         use('Skill', { skill: 'ship', args: 'CANARY' }),
@@ -418,6 +439,7 @@ test('the history script prints only names and dates', () => {
       { agent: long },
       { agent: 'code-reviewer' },
       { file: 'docs/deploy.md' },
+      { file: 'docs/old.md' },
       { skill: 'ship' },
       { skill: 'tidy' },
     ]

@@ -50,7 +50,11 @@ function inRepo(path) {
   for (const root of roots) {
     const rel = relative(root, path);
     if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) continue;
-    return rel.split(sep).join('/');
+    // A git worktree Claude Code made: the same file of this repository.
+    return rel
+      .split(sep)
+      .join('/')
+      .replace(/^\.claude\/worktrees\/[^/]+\//, '');
   }
   return null;
 }
