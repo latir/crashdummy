@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 20;
+export const SUMMARY_VERSION = 23;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -522,6 +522,26 @@ function bodyWords(body: AstNode): string[] {
   };
   visit(body);
   return [...words].map((w) => hashText(w).slice(0, 8));
+}
+
+/**
+ * A fingerprint of each statement of a body, with the arguments of its matcher calls left out. Two
+ * tests share a statement's fingerprint when only the values they expect differ, so a changed input
+ * is told apart from a changed expectation.
+ */
+function bodySteps(body: AstNode, matcherCalls: ReadonlySet<AstNode>): string[] {
+  const blank = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(blank);
+    if (typeof v !== 'object' || v === null) return v;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(v)) {
+      out[key] =
+        key === 'arguments' && matcherCalls.has(v as AstNode) ? [] : blank(value as unknown);
+    }
+    return out;
+  };
+  const statements = body.type === 'BlockStatement' ? children(body, 'body') : [body];
+  return statements.map((s) => hashNode(blank(s) as AstNode).slice(0, 16));
 }
 
 const CALL_WITH = /^(toHaveBeen(Nth|Last)?CalledWith|toBeCalledWith|lastCalledWith|nthCalledWith)$/;
@@ -2548,7 +2568,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const isMock = (state: MockState): boolean =>
       state.mock || state.imports.some((spec) => mockedModules.has(spec));
 
+    const matcherCalls = new Set<AstNode>();
     const toUse = (e: Extract<Entry, { ref: MatcherRef }>): MatcherUse => {
+      matcherCalls.add(e.node);
       const resolved = lattice.resolveMatcher(e.ref);
       const use: MatcherUse = {
         name: e.ref.name,
@@ -2815,6 +2837,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       if (t.body) {
         tc.calls = calledNames(t.body);
         tc.words = bodyWords(t.body);
+        tc.steps = bodySteps(t.body, matcherCalls);
       }
       const inheritedFrom = [...t.ancestors].reverse().find((f) => f.modifier);
       const modifier = t.modifier ?? inheritedFrom?.modifier;

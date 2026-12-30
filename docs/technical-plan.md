@@ -265,7 +265,7 @@ Penalties are per test, with a cap per rule per file. **Gate** means the rule al
 
 Classic smells stay informational because their validity is contested: detectors disagree, and modern runners already report which assertion failed ([Panichella et al. 2022](https://research.tudelft.nl/en/publications/test-smells-20-years-later-detectability-validity-and-reliability/)).
 
-Rename detection runs before `test-removed`, matching on `bodyHash`, then on name similarity, then on shared names and literals, so a renamed test is not counted as removed. Every suppression comment requires a reason. A suppression without one is itself a finding.
+Rename detection runs before `test-removed`, matching on `bodyHash`, then on name similarity, then on shared names and literals, then on a rewrite (reworded title, or the same checks), so a renamed test is not counted as removed. Every suppression comment requires a reason. A suppression without one is itself a finding.
 
 ### Tier 1: coverage
 

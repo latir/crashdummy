@@ -81,6 +81,12 @@ export interface TestCase {
    * inline.
    */
   words?: string[];
+  /**
+   * Fingerprints of the body's statements with the values they expect left out. Lets a rewritten
+   * test be told from one that is given a different input. Absent when the body is not written
+   * inline.
+   */
+  steps?: string[];
 }
 
 export interface MatcherUse {
