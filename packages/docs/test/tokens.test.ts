@@ -1,6 +1,7 @@
 // Token range (CD-55, spec §5): a low and a high end that cover the model families checked.
 import { describe, expect, test } from 'vitest';
 import { estimateTokens, highTokens, TOKEN_HIGH_FACTOR } from '../src/tokens.js';
+import { expectLinear, GROWTH_TIMEOUT } from './helpers/growth.js';
 
 describe('token range', () => {
   test('low end: pinned values, so a tokenx change that moves the numbers fails here', () => {
@@ -16,10 +17,10 @@ describe('token range', () => {
     expect(highTokens(1000)).toBe(1350);
   });
 
-  test('linear on long input without spaces', () => {
-    const start = performance.now();
-    estimateTokens('a'.repeat(2_000_000));
-    estimateTokens('字'.repeat(2_000_000));
-    expect(performance.now() - start).toBeLessThan(1000);
+  test.each(['a', '字'])('linear on one long word of %s', { timeout: GROWTH_TIMEOUT }, (char) => {
+    expectLinear((n) => {
+      const text = char.repeat(n);
+      return () => estimateTokens(text);
+    }, 100_000);
   });
 });
