@@ -4,4 +4,4 @@ The score is `round(100 × live / alwaysLoaded)`: stale lines and every always-l
 
 ## Consequences
 
-Usage data (CD-23) will later make "never opened" text dead too; it extends this formula, it does not replace it.
+Usage data (CD-23) makes "never opened" descriptions dead in a second score only, because usage comes from one machine ([ADR 0007](0007-usage-log.md)). This score does not change.

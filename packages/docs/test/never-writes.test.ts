@@ -126,8 +126,18 @@ function sourceFiles(dir: string): string[] {
   );
 }
 
-test('src imports and uses no filesystem write API', () => {
-  const files = sourceFiles(SRC);
+// ADR 0007: the usage log is the one thing the tool writes, from one module.
+const WRITER = join(SRC, 'usage', 'log.ts');
+
+test('only the usage log module writes', () => {
+  expect(writeApiUses(readFileSync(WRITER, 'utf8'))).toEqual([
+    'imports appendFileSync from node:fs',
+    'imports mkdirSync from node:fs',
+  ]);
+});
+
+test('the rest of src imports and uses no filesystem write API', () => {
+  const files = sourceFiles(SRC).filter((f) => f !== WRITER);
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     expect(writeApiUses(readFileSync(file, 'utf8')), relative(SRC, file)).toEqual([]);
