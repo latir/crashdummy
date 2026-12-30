@@ -26,5 +26,5 @@ test('the package is publishable as a public scoped package with provenance', ()
 // so it must never become a runtime dependency.
 test('the tarball ships only dist, and @crashdummy/shared is not a runtime dependency', () => {
   expect(pkg.files).toEqual(['dist']);
-  expect(Object.keys(pkg.dependencies ?? {})).toEqual(['oxc-parser']);
+  expect(Object.keys(pkg.dependencies ?? {})).toEqual(['oxc-parser', 'tokenx']);
 });

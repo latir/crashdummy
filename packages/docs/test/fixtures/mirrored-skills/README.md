@@ -81,7 +81,7 @@ Skills are on demand, so no copy is dead (spec §7): score 100. The always-loade
       "text": "## Prepare"
     }
   ],
-  "totals": { "alwaysLoadedTokens": 120, "conditionalTokens": 0, "onDemandTokens": 888 },
+  "totals": { "alwaysLoadedTokens": 96, "conditionalTokens": 0, "onDemandTokens": 828 },
   "score": 100
 }
 ```

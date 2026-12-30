@@ -30,7 +30,7 @@ interface AgentFile {
   harnesses: string[]; // registry entry ids that matched, sorted
   load: LoadType; // most expensive across harnesses (§4)
   bytes: number;
-  tokens: number; // estimate (§5)
+  tokens: number; // estimate, low end (§5)
   descriptionTokens?: number; // skills only: tokens of the frontmatter description
   descriptionLoad?: 'always' | 'conditional'; // skills only; absent when the description is never loaded
   provisional?: true; // loading rule not yet verified (§3)
@@ -56,6 +56,7 @@ interface DocsReport {
   files: AgentFile[]; // sorted by path
   findings: Finding[]; // sorted by file, line, rule
   score: number | null; // §8
+  tokenHighFactor: number; // low end × this, rounded = high end (§5)
   totals: {
     alwaysLoadedTokens: number; // includes skill descriptions whose descriptionLoad is 'always'
     conditionalTokens: number; // includes conditional skill descriptions
@@ -207,7 +208,11 @@ Each agent file gets one load type: `always`, `conditional` or `on-demand` ([ADR
 ## 5. Inventory and tokens (CD-29)
 
 - `bytes`: the file's size on disk.
-- `tokens`: `ceil(characters / 4)`, from one function so a real tokenizer can be swapped in. Every format labels the number as an estimate (`~` in pretty and agent; the field name and docs in json).
+- `tokens`: an estimate with a low and a high end (CD-55), because model families split the same text differently and the report must not favour one. Both ends come from `packages/docs/src/tokens.ts`.
+  - **Low end:** `tokenx`, a rule-based estimate calibrated on OpenAI's `o200k_base`, pinned to an exact version so the same release always gives the same numbers. It replaced `ceil(characters / 4)`, which was 11% off per file against `o200k_base` on 90 agent files; tokenx was 5% off.
+  - **High end:** `round(low × 1.35)`, for the most token-hungry family checked, current Claude. 1.35 is 1.04 (pre-4.7 Claude over tokenx on the same files, by an unofficial tokenizer) × 1.3 (Anthropic's figure for Claude 4.7 and later). It is not yet checked against Anthropic's `count_tokens` API.
+  - json fields hold the low end, and `tokenHighFactor` gives the factor. pretty and agent print both ends (`~74-100`), or one number when they are equal (`~0`).
+- Dead tokens (§8) and the score use the low end. A constant factor cancels in the score, so the high end gives the same score apart from rounding.
 - Totals as in §2. **`alwaysLoadedTokens` is the headline number** in every format.
 - **Aliases** (CD-36). Paths that resolve to the same real file (a symlinked file or folder) are aliases (`packages/docs/src/aliases.ts`). The totals count each real file once: an alias group counts as one file with the most expensive `load` and `descriptionLoad` of its paths. The inventory lists every path with its own load, so its rows can add up to more than the totals.
 
@@ -324,7 +329,7 @@ A finding's own `deadTokens` uses the same formula on its range alone, with the 
 
 Same conventions as crashdummy:
 
-- **pretty** (default): always-loaded tokens and the score first, then files by load type, then findings. Colour only on a TTY without `NO_COLOR`.
+- **pretty** (default): always-loaded tokens and the score first, then findings. `--verbose` lists the files by load type, with tokens and bytes, before the findings; without it a last line points to the flag. The flag changes no other format. Colour only on a TTY without `NO_COLOR`.
 - **agent:** plain text, at most 25 lines, no colour. Score and always-loaded tokens first, then findings ordered by `deadTokens`, phrased as fixes ("Remove the duplicate Testing section from CLAUDE.md; it repeats .cursor/rules/testing.mdc:6.").
   - A whole copied file (§7) is one line about the file: removable, "Remove the duplicate file .claude/CLAUDE.md (~90 dead tokens); it repeats CLAUDE.md section for section."; otherwise "... repeats ... section for section; keep one copy and symlink or reference it from the other path.", with "(~40 dead tokens in 1 of 2 sections)" when some sections are dead (a symlink makes the paths one file, §7). The file is never advised for deletion unless it is removable. Findings inside a removable whole copy's span are suppressed as for a section; a whole copy that is not removable is not removed, so nothing inside it is suppressed.
   - A dead duplicate copy's line names its section's lines (`docs/agent-rules.md:7-11`). Findings inside that section are **suppressed**: removing the section fixes them, so the removal line counts them instead ("That also fixes 2 findings inside it.") and the 25 lines go to other work. A copy that is not dead is not removed, so nothing inside it is suppressed. Its line says to keep one copy and reference it from the other file, without saying why it is not dead (different tools, or one copy conditional).
@@ -377,7 +382,7 @@ Row 2 runs as `packages/docs/test/dogfood.test.ts` over checkouts fetched by `pa
 1. **Cursor and Windsurf rules were unverified (`.cursor/rules` verified in CD-37).** Their docs moved (cursor.com redirects to a "Grok Build" docs site, docs.windsurf.com to docs.devin.ai) and could not be read. Entries are provisional until CD-34. CD-34 could not reach those docs either; they stay provisional until someone reads them. CD-37 read Cursor's rules page (cursor.com/docs/context/rules, served from docs.grok.com/build/agents-window/rules): `.cursor/rules` and file references from rules (on-demand) are now verified (§3). `.cursorrules` is not on that page and the Windsurf docs are still unread, so `cursor-legacy` and both Windsurf entries stay provisional.
 2. **AGENTS.md means different things to different harnesses.** Claude Code skips AGENTS.md when a CLAUDE.md exists; Copilot uses the nearest one. Most-expensive-wins overstates cost for a team that uses only Claude Code. Accepted: the tool must never understate, and `harnesses` shows the reason.
 3. **Gemini CLI's docs contradict each other** on when nested GEMINI.md files load (just-in-time vs. scanned at start). We treat them as conditional.
-4. **Token estimates are rough.** `chars / 4` is off for code-heavy or non-English text. Every format says it is an estimate.
+4. **Token estimates are rough.** The range (§5) is not a bound: a single file can fall outside it, Gemini and other families are unchecked, and tokenx undercounts some scripts (Arabic, Hebrew, Hindi, Thai) and random strings. Every format says it is an estimate.
 5. **Symbol detection is ambiguous by nature.** A backticked `Config` may be a type, a word, or a symbol in another language. CD-31 keeps a narrow pattern, skips anything ambiguous, and flags a missing name only as a near miss of a repo export or next to a JS/TS file that lacks it (§6); false negatives are accepted.
 6. **Skipping `fixtures/`** hides real agent files a project keeps there. Accepted for v0 (recall is not measured); revisit with config.
 7. **Dogfood verdicts depend on external repos** at pinned commits. Only findings and verdicts are committed, never their content, so licences are not an issue; a deleted upstream repo makes its verdicts unverifiable, not wrong.

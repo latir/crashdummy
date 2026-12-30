@@ -54,16 +54,16 @@ describe('scoreOf (spec §8)', () => {
 });
 
 describe('dead tokens from character ranges', () => {
-  // 4 lines of 10 characters each with their line breaks: 40 characters, 10 tokens.
+  // 4 lines of 10 characters each with their line breaks: 40 characters, set to 10 tokens.
   const text = 'aaaaaaaaa\nbbbbbbbbb\nccccccccc\nddddddddd\n';
 
   test('a line counts with its line break', () => {
-    const m = measure(agentFile('AGENTS.md', text), text);
+    const m = measure(agentFile('AGENTS.md', text, { tokens: 10 }), text);
     expect(deadTokensOf(m, [[2, 2]])).toBe(Math.round((10 * 10) / 40));
   });
 
   test('overlapping ranges count once', () => {
-    const m = measure(agentFile('AGENTS.md', text), text);
+    const m = measure(agentFile('AGENTS.md', text, { tokens: 10 }), text);
     expect(
       deadTokensOf(m, [
         [1, 3],
@@ -75,7 +75,7 @@ describe('dead tokens from character ranges', () => {
   });
 
   test('a fully dead file is all its tokens, never more', () => {
-    const m = measure(agentFile('AGENTS.md', text), text);
+    const m = measure(agentFile('AGENTS.md', text, { tokens: 10 }), text);
     expect(
       deadTokensOf(m, [
         [1, 4],
@@ -86,7 +86,7 @@ describe('dead tokens from character ranges', () => {
 
   test('a file without a trailing line break: the last line still counts whole', () => {
     const t = 'aaa\nbbb';
-    const m = measure(agentFile('AGENTS.md', t), t);
+    const m = measure(agentFile('AGENTS.md', t, { tokens: 2 }), t);
     expect(deadTokensOf(m, [[2, 2]])).toBe(Math.round((2 * 3) / 7));
     expect(deadTokensOf(m, [[1, 2]])).toBe(2);
   });
@@ -152,8 +152,8 @@ describe('dead tokens from character ranges', () => {
 
   test('characters are code points, not UTF-16 units', () => {
     const t = '😀😀😀😀\nabcd\n';
-    const m = measure(agentFile('AGENTS.md', t), t);
-    // 10 code points, 3 tokens; line 1 is 5 of them.
+    const m = measure(agentFile('AGENTS.md', t, { tokens: 3 }), t);
+    // 10 code points, set to 3 tokens; line 1 is 5 of them.
     expect(deadTokensOf(m, [[1, 1]])).toBe(Math.round((3 * 5) / 10));
   });
 });
@@ -222,11 +222,11 @@ describe('buildReport fills the score and dead totals', () => {
   });
 
   test('stale lines merged per file: not the sum of rounded per-finding numbers', () => {
-    // The stale fixture's shape: 74 tokens, dead lines of 32, 38 and 39 of 294 characters.
+    // The stale fixture's shape, set to 74 tokens: dead lines of 32, 38 and 39 of 294 characters.
     const lines = ['a'.repeat(15), '', ...[36, 31, 39, 37, 38, 38, 51].map((n) => 'b'.repeat(n))];
     const text = `${lines.join('\n')}\n`;
     expect([...text].length).toBe(294);
-    const file = agentFile('AGENTS.md', text);
+    const file = agentFile('AGENTS.md', text, { tokens: 74 });
     const findings = [4, 6, 8].map((l) => stale('AGENTS.md', l));
     const r = reportOf({ 'AGENTS.md': text }, [file], findings);
     expect(r.totals.deadTokens).toBe(Math.round((74 * 109) / 294)); // 27

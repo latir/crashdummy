@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { highTokens } from '../src/tokens.js';
 import { run } from '../src/main.js';
 import { emptyReport, type DocsReport } from '../src/report.js';
 import { materialize } from './helpers/fixtures.js';
@@ -96,14 +97,22 @@ describe('a repo with agent files', () => {
 
     const pretty = (await exec([], dir)).out;
     expect(pretty).toContain('8 agent-facing files');
-    expect(pretty).toContain(`always loaded  ~${alwaysLoadedTokens} tokens`);
-    expect(pretty).toContain(`conditional    ~${conditionalTokens} tokens`);
-    expect(pretty).toContain(`on demand      ~${onDemandTokens} tokens`);
+    expect(pretty).toContain(
+      `always loaded  ~${alwaysLoadedTokens}-${highTokens(alwaysLoadedTokens)} tokens`,
+    );
+    expect(pretty).toContain(
+      `conditional    ~${conditionalTokens}-${highTokens(conditionalTokens)} tokens`,
+    );
+    expect(pretty).toContain(
+      `on demand      ~${onDemandTokens}-${highTokens(onDemandTokens)} tokens`,
+    );
     expect(pretty).toContain('dead           ~0 tokens');
 
     const agent = (await exec(['--format', 'agent'], dir)).out;
     expect(agent.trim().split('\n')).toHaveLength(1);
-    expect(agent).toContain(`~${alwaysLoadedTokens} always-loaded tokens`);
-    expect(agent).toContain(`~${conditionalTokens} conditional`);
+    expect(agent).toContain(
+      `~${alwaysLoadedTokens}-${highTokens(alwaysLoadedTokens)} always-loaded tokens`,
+    );
+    expect(agent).toContain(`~${conditionalTokens}-${highTokens(conditionalTokens)} conditional`);
   });
 });

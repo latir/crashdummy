@@ -9,7 +9,7 @@
       ],
       "load": "always",
       "bytes": 234,
-      "tokens": 59
+      "tokens": 73
     },
     {
       "path": "AGENTS.md",
@@ -18,7 +18,7 @@
       ],
       "load": "always",
       "bytes": 172,
-      "tokens": 43
+      "tokens": 44
     },
     {
       "path": "docs/repo.md",
@@ -38,14 +38,15 @@
       "line": 8,
       "message": "mdc:docs/setup.md does not exist relative to the report root.",
       "ref": "mdc:docs/setup.md",
-      "deadTokens": 14
+      "deadTokens": 17
     }
   ],
-  "score": 86,
+  "score": 85,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 102,
+    "alwaysLoadedTokens": 117,
     "conditionalTokens": 0,
     "onDemandTokens": 24,
-    "deadTokens": 14
+    "deadTokens": 17
   }
 }

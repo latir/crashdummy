@@ -31,6 +31,19 @@ describe.each(fixtureNames())('fixture %s', (name) => {
     await expect(out).toMatchFileSnapshot(`__snapshots__/formats/${name}.${format}.txt`);
   });
 
+  test('pretty --verbose output matches its snapshot', async () => {
+    const { code, out } = await exec(['--verbose'], dir);
+    expect(code).toBe(0);
+    await expect(out).toMatchFileSnapshot(`__snapshots__/formats/${name}.verbose.txt`);
+  });
+
+  test('--verbose changes only pretty', async () => {
+    for (const format of ['agent', 'json']) {
+      const plain = await exec(['--format', format], dir);
+      expect(await exec(['--format', format, '--verbose'], dir)).toEqual(plain);
+    }
+  });
+
   test('json is the shared stable serialization of the report', async () => {
     const { out } = await exec(['--format', 'json'], dir);
     expect(out).toBe(`${stableJson(JSON.parse(out))}\n`);
@@ -61,12 +74,19 @@ describe('pretty', () => {
   test('leads with the always-loaded total and the score', async () => {
     const { out } = await exec([], materialize('duplicated-same-tool'));
     expect(out.split('\n')[0]).toBe(
-      'crashdummy-docs: ~157 always-loaded tokens, score 64/100 (2 agent-facing files in .)',
+      'crashdummy-docs: ~140-189 always-loaded tokens, score 66/100 (2 agent-facing files in .)',
     );
   });
 
-  test('then files by load type, then findings grouped by file', async () => {
+  test('no file list by default, but a hint and every finding', async () => {
     const { out } = await exec([], materialize('stale'));
+    expect(out).not.toContain('\nAlways loaded\n');
+    expect(out).toContain('Run with --verbose for tokens per file.');
+    expect(out.match(/dead tokens$/gm)).toHaveLength(3);
+  });
+
+  test('--verbose: then files by load type, then findings grouped by file', async () => {
+    const { out } = await exec(['--verbose'], materialize('stale'));
     const always = out.indexOf('\nAlways loaded\n');
     const onDemand = out.indexOf('\nOn demand\n');
     const findings = out.indexOf('\nFindings\n');
@@ -79,7 +99,7 @@ describe('pretty', () => {
     const lines = block.split('\n').filter((l) => /^ {2}\d/.test(l));
     expect(lines.map((l) => l.trim().split(/\s+/)[0])).toEqual(['4', '6', '8']);
     expect(lines[0]).toContain('stale/missing-script');
-    expect(lines[1]).toMatch(/~10 dead tokens$/);
+    expect(lines[1]).toMatch(/~10-14 dead tokens$/);
   });
 
   // Copilot round 2 on PR #52: a whole copied file's span holds live sections and gaps; only its
@@ -106,9 +126,11 @@ describe('pretty', () => {
   });
 
   test('a skill shows its file bytes once, on its own row, never as a part size', async () => {
-    const { out } = await exec([], materialize('mixed-harness'));
-    expect(out).toMatch(/~14 tokens\s+\.claude\/skills\/release\/SKILL\.md \(description\)\n/);
-    expect(out).toMatch(/~27 tokens\s+\.claude\/skills\/release\/SKILL\.md \(body; file 164 B\)\n/);
+    const { out } = await exec(['--verbose'], materialize('mixed-harness'));
+    expect(out).toMatch(/~13-18 tokens\s+\.claude\/skills\/release\/SKILL\.md \(description\)\n/);
+    expect(out).toMatch(
+      /~31-42 tokens\s+\.claude\/skills\/release\/SKILL\.md \(body; file 164 B\)\n/,
+    );
     expect(out).not.toMatch(/164 B\s+\.claude\/skills\/release\/SKILL\.md \(body/);
   });
 
@@ -125,9 +147,9 @@ describe('pretty', () => {
     );
     const rows = out.split('\n').filter((l) => /^ {2}\d/.test(l));
     expect(
-      rows.filter((r) => r.endsWith('~19 dead tokens (shared with 2 other findings)')),
+      rows.filter((r) => r.endsWith('~19-26 dead tokens (shared with 2 other findings)')),
     ).toHaveLength(3);
-    expect(rows.at(-1)).toMatch(/m\. {2}~7 dead tokens$/);
+    expect(rows.at(-1)).toMatch(/m\. {2}~7-9 dead tokens$/);
     expect(out).toContain(
       'Findings that share lines show the same dead tokens; the dead total counts them once.',
     );
@@ -163,23 +185,23 @@ describe('agent', () => {
   test('first line: the estimate label, always-loaded total and score', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('stale'));
     expect(out.split('\n')[0]).toBe(
-      'crashdummy-docs (token counts are estimates): ~74 always-loaded tokens, score 64/100; ~0 conditional, ~15 on demand, ~27 dead; 2 files, 3 findings.',
+      'crashdummy-docs (token counts are estimates): ~79-107 always-loaded tokens, score 63/100; ~0 conditional, ~13-18 on demand, ~29-39 dead; 2 files, 3 findings.',
     );
   });
 
   test('one line per finding, ordered by dead tokens, phrased as a fix', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('stale'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
-      'Fix or remove `src/loader.ts` at AGENTS.md:6 (~10 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.',
-      'Fix or remove `loadConfig` at AGENTS.md:8 (~10 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?',
-      'Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is not a script in package.json.',
+      'Fix or remove `src/loader.ts` at AGENTS.md:6 (~10-14 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.',
+      'Fix or remove `loadConfig` at AGENTS.md:8 (~10-14 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?',
+      'Fix or remove `pnpm lint` at AGENTS.md:4 (~9-12 dead tokens): pnpm lint: "lint" is not a script in package.json.',
     ]);
   });
 
   test('a dead duplicate: remove the later copy; its pair is one line', async () => {
     const { out } = await exec(['--format', 'agent'], materialize('duplicated-same-tool'));
     expect(out.trimEnd().split('\n').slice(1)).toEqual([
-      'Remove the duplicate "Testing" section from docs/agent-rules.md:7-11 (~56 dead tokens); it repeats CLAUDE.md:5.',
+      'Remove the duplicate "Testing" section from docs/agent-rules.md:7-11 (~48-65 dead tokens); it repeats CLAUDE.md:5.',
     ]);
   });
 
@@ -233,7 +255,7 @@ describe('agent', () => {
       'agent',
     );
     expect(out.split('\n').slice(1)).toEqual([
-      'Remove the duplicate file .claude/CLAUDE.md (~90 dead tokens); it repeats CLAUDE.md section for section. That also fixes 1 finding inside it.',
+      'Remove the duplicate file .claude/CLAUDE.md (~90-122 dead tokens); it repeats CLAUDE.md section for section. That also fixes 1 finding inside it.',
     ]);
   });
 
@@ -257,8 +279,8 @@ describe('agent', () => {
       'agent',
     );
     expect(out.split('\n').slice(1)).toEqual([
-      'CLAUDE.md repeats AGENTS.md section for section (~40 dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.',
-      'Fix or remove `a/b` at CLAUDE.md:8 (~5 dead tokens): m.',
+      'CLAUDE.md repeats AGENTS.md section for section (~40-54 dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.',
+      'Fix or remove `a/b` at CLAUDE.md:8 (~5-7 dead tokens): m.',
     ]);
   });
 
@@ -311,8 +333,8 @@ describe('agent', () => {
       'agent',
     );
     expect(out.split('\n').slice(1)).toEqual([
-      'Remove the duplicate "Testing" section from AGENTS.md:5-9 (~30 dead tokens); it repeats CLAUDE.md:1. That also fixes 2 findings inside it.',
-      'Fix or remove `e/f` at AGENTS.md:12 (~4 dead tokens): m.',
+      'Remove the duplicate "Testing" section from AGENTS.md:5-9 (~30-41 dead tokens); it repeats CLAUDE.md:1. That also fixes 2 findings inside it.',
+      'Fix or remove `e/f` at AGENTS.md:12 (~4-5 dead tokens): m.',
     ]);
   });
 
@@ -328,9 +350,9 @@ describe('agent', () => {
       'agent',
     );
     expect(out.split('\n').slice(1)).toEqual([
-      'Fix or remove `a` at AGENTS.md:3 (~19 dead tokens, shared with 1 other finding): m.',
-      'Fix or remove `b` at AGENTS.md:3 (~19 dead tokens, shared with 1 other finding): m.',
-      'Fix or remove `c` at AGENTS.md:5 (~7 dead tokens): m.',
+      'Fix or remove `a` at AGENTS.md:3 (~19-26 dead tokens, shared with 1 other finding): m.',
+      'Fix or remove `b` at AGENTS.md:3 (~19-26 dead tokens, shared with 1 other finding): m.',
+      'Fix or remove `c` at AGENTS.md:5 (~7-9 dead tokens): m.',
     ]);
   });
 

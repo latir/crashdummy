@@ -9,7 +9,7 @@
       ],
       "load": "always",
       "bytes": 321,
-      "tokens": 81
+      "tokens": 73
     },
     {
       "path": "CLAUDE.md",
@@ -18,7 +18,7 @@
       ],
       "load": "always",
       "bytes": 276,
-      "tokens": 69
+      "tokens": 60
     }
   ],
   "findings": [
@@ -50,8 +50,9 @@
     }
   ],
   "score": 100,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 150,
+    "alwaysLoadedTokens": 133,
     "conditionalTokens": 0,
     "onDemandTokens": 0,
     "deadTokens": 0

@@ -9,8 +9,8 @@
       ],
       "load": "on-demand",
       "bytes": 313,
-      "tokens": 79,
-      "descriptionTokens": 19,
+      "tokens": 84,
+      "descriptionTokens": 14,
       "descriptionLoad": "always"
     },
     {
@@ -38,15 +38,16 @@
       ],
       "load": "on-demand",
       "bytes": 73,
-      "tokens": 19
+      "tokens": 16
     }
   ],
   "findings": [],
   "score": 100,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 47,
+    "alwaysLoadedTokens": 42,
     "conditionalTokens": 0,
-    "onDemandTokens": 109,
+    "onDemandTokens": 116,
     "deadTokens": 0
   }
 }

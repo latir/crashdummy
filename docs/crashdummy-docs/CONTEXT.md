@@ -51,7 +51,7 @@ Read into context only when the agent or user chooses to open it (a skill body, 
 _Avoid_: lazy, optional
 
 **Tokens**:
-An estimate of the context an agent file's text takes up. Always an estimate, never a model's exact count.
+An estimate of the context an agent file's text takes up, as a range across model families. Always an estimate, never a model's exact count.
 
 **Live tokens**:
 Always-loaded tokens that are neither stale nor a dead duplicate copy.

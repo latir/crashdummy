@@ -55,6 +55,9 @@ importers:
       oxc-parser:
         specifier: ^0.159.0
         version: 0.159.0
+      tokenx:
+        specifier: 2.4.0
+        version: 2.4.0
     devDependencies:
       '@crashdummy/shared':
         specifier: workspace:*
@@ -951,6 +954,10 @@ packages:
   tinyps@0.5.2:
     resolution: {integrity: sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw==}
 
+  tokenx@2.4.0:
+    resolution: {integrity: sha512-5Sb4cg+dCGBW4/BukSgVmj0cnygV4xRWtiO2jfKiQLEqgMZ8eINcXop38Zli8/BAKmvuBsrviC06vlkBnY/xuA==}
+    hasBin: true
+
   tsdown@0.23.7:
     resolution: {integrity: sha512-w9nmWyEimfqQ7/HpVeKTldAeBvWGXiaWyNP7xaxSrr0GhKxsngEyTWqk1nOruRqvqRSkdpMMkpV2BcoWfLB4Uw==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
@@ -1807,6 +1814,8 @@ snapshots:
       picomatch: 4.0.7
 
   tinyps@0.5.2: {}
+
+  tokenx@2.4.0: {}
 
   tsdown@0.23.7(typescript@5.9.3):
     dependencies:

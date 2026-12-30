@@ -43,9 +43,11 @@ Usage
 
 Options
   --format <pretty|agent|json>     output format (default pretty)
+  --verbose                        list every file with its tokens (pretty only)
   --help, --version
 
-Token counts are estimates: characters / 4 (~ in pretty and agent output).
+Token counts are estimates (~), shown as a range because AI models split text differently.
+The json format gives the low end; multiply it by tokenHighFactor for the high end.
 
 Exit codes: 0 report printed, 3 tool error.
 `;
@@ -104,6 +106,7 @@ function dispatch(argv: readonly string[], io: Io): number {
       allowPositionals: true,
       options: {
         format: { type: 'string' },
+        verbose: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
       },
@@ -174,7 +177,7 @@ function dispatch(argv: readonly string[], io: Io): number {
     buildReport(root, files, findings, ctx.read, aliasesOf(abs, files)),
   );
   const out = timer.phase('format', () =>
-    formatReport(report, format, { color: io.color === true }),
+    formatReport(report, format, { color: io.color === true, verbose: values.verbose === true }),
   );
   io.stdout(`${out}\n`);
   if (io.timing) {

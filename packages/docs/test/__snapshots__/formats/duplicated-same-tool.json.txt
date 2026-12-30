@@ -9,7 +9,7 @@
       ],
       "load": "always",
       "bytes": 298,
-      "tokens": 75
+      "tokens": 69
     },
     {
       "path": "docs/agent-rules.md",
@@ -18,7 +18,7 @@
       ],
       "load": "always",
       "bytes": 325,
-      "tokens": 82
+      "tokens": 71
     }
   ],
   "findings": [
@@ -46,14 +46,15 @@
         "file": "CLAUDE.md",
         "line": 5
       },
-      "deadTokens": 56
+      "deadTokens": 48
     }
   ],
-  "score": 64,
+  "score": 66,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 157,
+    "alwaysLoadedTokens": 140,
     "conditionalTokens": 0,
     "onDemandTokens": 0,
-    "deadTokens": 56
+    "deadTokens": 48
   }
 }

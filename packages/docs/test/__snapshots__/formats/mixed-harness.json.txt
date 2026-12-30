@@ -9,8 +9,8 @@
       ],
       "load": "on-demand",
       "bytes": 164,
-      "tokens": 41,
-      "descriptionTokens": 14,
+      "tokens": 44,
+      "descriptionTokens": 13,
       "descriptionLoad": "always"
     },
     {
@@ -20,7 +20,7 @@
       ],
       "load": "on-demand",
       "bytes": 79,
-      "tokens": 20
+      "tokens": 24
     },
     {
       "path": ".cursor/rules/always.mdc",
@@ -29,7 +29,7 @@
       ],
       "load": "always",
       "bytes": 107,
-      "tokens": 27
+      "tokens": 24
     },
     {
       "path": ".cursor/rules/ts-files.mdc",
@@ -38,7 +38,7 @@
       ],
       "load": "conditional",
       "bytes": 105,
-      "tokens": 27
+      "tokens": 28
     },
     {
       "path": ".github/copilot-instructions.md",
@@ -47,7 +47,7 @@
       ],
       "load": "always",
       "bytes": 65,
-      "tokens": 17
+      "tokens": 15
     },
     {
       "path": "AGENTS.md",
@@ -56,7 +56,7 @@
       ],
       "load": "always",
       "bytes": 145,
-      "tokens": 37
+      "tokens": 39
     },
     {
       "path": "CLAUDE.md",
@@ -65,7 +65,7 @@
       ],
       "load": "always",
       "bytes": 76,
-      "tokens": 19
+      "tokens": 16
     },
     {
       "path": "packages/api/AGENTS.md",
@@ -74,15 +74,16 @@
       ],
       "load": "conditional",
       "bytes": 107,
-      "tokens": 27
+      "tokens": 23
     }
   ],
   "findings": [],
   "score": 100,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 114,
-    "conditionalTokens": 54,
-    "onDemandTokens": 47,
+    "alwaysLoadedTokens": 107,
+    "conditionalTokens": 51,
+    "onDemandTokens": 55,
     "deadTokens": 0
   }
 }

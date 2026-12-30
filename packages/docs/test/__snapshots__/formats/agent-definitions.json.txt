@@ -9,8 +9,8 @@
       ],
       "load": "on-demand",
       "bytes": 119,
-      "tokens": 30,
-      "descriptionTokens": 8,
+      "tokens": 26,
+      "descriptionTokens": 6,
       "descriptionLoad": "always"
     },
     {
@@ -20,8 +20,8 @@
       ],
       "load": "on-demand",
       "bytes": 150,
-      "tokens": 38,
-      "descriptionTokens": 12,
+      "tokens": 33,
+      "descriptionTokens": 9,
       "descriptionLoad": "always"
     },
     {
@@ -31,8 +31,8 @@
       ],
       "load": "on-demand",
       "bytes": 109,
-      "tokens": 28,
-      "descriptionTokens": 7,
+      "tokens": 25,
+      "descriptionTokens": 6,
       "descriptionLoad": "always"
     },
     {
@@ -42,8 +42,8 @@
       ],
       "load": "on-demand",
       "bytes": 121,
-      "tokens": 31,
-      "descriptionTokens": 6,
+      "tokens": 30,
+      "descriptionTokens": 5,
       "descriptionLoad": "always"
     },
     {
@@ -62,8 +62,8 @@
       ],
       "load": "on-demand",
       "bytes": 107,
-      "tokens": 27,
-      "descriptionTokens": 6,
+      "tokens": 24,
+      "descriptionTokens": 5,
       "descriptionLoad": "always"
     },
     {
@@ -73,17 +73,18 @@
       ],
       "load": "on-demand",
       "bytes": 102,
-      "tokens": 26,
+      "tokens": 27,
       "descriptionTokens": 6,
       "descriptionLoad": "conditional"
     }
   ],
   "findings": [],
   "score": 100,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 39,
+    "alwaysLoadedTokens": 31,
     "conditionalTokens": 6,
-    "onDemandTokens": 150,
+    "onDemandTokens": 143,
     "deadTokens": 0
   }
 }

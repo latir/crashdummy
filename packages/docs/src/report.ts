@@ -1,4 +1,5 @@
 import { scoreOf, totalDeadTokens } from './score.js';
+import { TOKEN_HIGH_FACTOR } from './tokens.js';
 
 /**
  * The report every docs check adds to (spec §2, docs/crashdummy-docs/spec.md). Kept in its own
@@ -33,7 +34,7 @@ export interface AgentFile {
   load: LoadType;
   /** Size on disk. */
   bytes: number;
-  /** Estimated tokens of the whole file: `ceil(characters / 4)` (spec §5), never an exact count. */
+  /** Estimated tokens of the whole file: the low end of the range (spec §5), never exact. */
   tokens: number;
   /** Skills only: estimated tokens of the frontmatter description (same estimate). */
   descriptionTokens?: number;
@@ -93,7 +94,12 @@ export interface DocsReport {
   findings: Finding[];
   /** Share of always-loaded tokens that are live, out of 100, or null when nothing is always loaded. */
   score: number | null;
-  /** Token totals by load type. Every token number in the report is an estimate (spec §5). */
+  /**
+   * Every token number in the report is an estimate and the low end of a range; times this
+   * factor, rounded, it is the high end (spec §5).
+   */
+  tokenHighFactor: number;
+  /** Token totals by load type. */
   totals: {
     /** The headline number (spec §5). Includes skill descriptions whose `descriptionLoad` is `always`. */
     alwaysLoadedTokens: number;
@@ -113,6 +119,7 @@ export function emptyReport(root: string): DocsReport {
     files: [],
     findings: [],
     score: null,
+    tokenHighFactor: TOKEN_HIGH_FACTOR,
     totals: { alwaysLoadedTokens: 0, conditionalTokens: 0, onDemandTokens: 0, deadTokens: 0 },
   };
 }

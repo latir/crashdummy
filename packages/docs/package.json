@@ -43,7 +43,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "oxc-parser": "^0.159.0"
+    "oxc-parser": "^0.159.0",
+    "tokenx": "2.4.0"
   },
   "devDependencies": {
     "@crashdummy/shared": "workspace:*"

@@ -134,9 +134,9 @@ test('expected blocks agree with the fixtures they describe', () => {
   const mixed = readExpected('mixed-harness');
   expect(mixed.files.every((f) => f.bytes !== undefined && f.tokens !== undefined)).toBe(true);
   expect(mixed.totals).toEqual({
-    alwaysLoadedTokens: 114,
-    conditionalTokens: 54,
-    onDemandTokens: 47,
+    alwaysLoadedTokens: 107,
+    conditionalTokens: 51,
+    onDemandTokens: 55,
   });
   expect(
     readExpected('mixed-harness')
@@ -156,13 +156,13 @@ test('expected blocks agree with the fixtures they describe', () => {
     ['duplicate/section', 'CLAUDE.md'],
     ['duplicate/section', 'docs/agent-rules.md'],
   ]);
-  expect(sameTool.score).toBe(64);
+  expect(sameTool.score).toBe(66);
   // No provisional scores are left: every block gives the exact number (CD-33).
   for (const name of NAMES) {
     const score = readExpected(name).score;
     expect(score === null || Number.isInteger(score), name).toBe(true);
   }
-  expect(readExpected('stale').score).toBe(64);
+  expect(readExpected('stale').score).toBe(63);
 });
 
 test('linked markdown targets are found, so dropping one from a README fails', () => {
