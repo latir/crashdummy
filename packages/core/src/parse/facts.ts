@@ -37,6 +37,22 @@ export interface AssertionFact {
    * browser waits (`page.waitForURL(...)`). Jest's `.resolves` / `.rejects` are read from the code.
    */
   settlesLater: boolean;
+  /** `.resolves` (or chai's `.eventually`): the check is on the value a promise resolves to. */
+  resolves: boolean;
+  /**
+   * The value a name holds when this assertion runs: only a `const` with an initializer has one,
+   * and only when it is declared before the assertion. Undefined when that is not known. The value
+   * resolves the names inside it where it was declared.
+   */
+  valuesOf(name: string): readonly ValueOf[] | undefined;
+  /** The two values an equality compares, when the call packs them into one argument (riteway). */
+  operands?: readonly AstNode[];
+}
+
+/** A value a variable was written with, and a way to read the names inside it. */
+export interface ValueOf {
+  node: AstNode;
+  valuesOf(name: string): readonly ValueOf[] | undefined;
 }
 
 /** One test, with the detail rules need. Same order as `TestSummary.tests`. */
@@ -51,6 +67,8 @@ export interface TestFacts {
   fn?: AstNode;
   assertions: AssertionFact[];
   throws?: boolean;
+  /** The file imports from a `@testing-library/*` package. */
+  testingLibrary?: boolean;
 }
 
 /** A `vi.mock('./x', factory?)` or `jest.mock(...)` that takes effect when the file runs. */

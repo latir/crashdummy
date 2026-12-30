@@ -26,7 +26,7 @@ import {
   type Visitor,
   type WalkContext,
 } from '@crashdummy/shared';
-import type { AssertionFact, ModuleMock, TestFacts } from './facts.js';
+import type { AssertionFact, ModuleMock, TestFacts, ValueOf } from './facts.js';
 
 export type TestModifier = NonNullable<TestCase['modifier']>;
 
@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 26;
+export const SUMMARY_VERSION = 27;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -419,6 +419,8 @@ interface Assertion {
   typeLevel?: true;
   /** The value being checked, for mock detection. */
   subject: AstNode | undefined;
+  /** The two values an equality compares, when the call packs them into one argument. */
+  operands?: readonly AstNode[];
 }
 
 function argKind(arg: AstNode | undefined, norm: Norm): ArgKind {
@@ -991,6 +993,24 @@ class AssertionFinder {
       else if (names.length === 1) method = names[0];
     }
     if (!method) return undefined;
+    // riteway's `assert({ given, should, actual, expected })` is a deep equality check. Only when
+    // the name comes from riteway: node's `assert({ actual, expected })` just checks truthiness.
+    const fromRiteway =
+      binding?.importFrom === 'riteway' || (binding?.importFrom?.startsWith('riteway/') ?? false);
+    if (fromRiteway && method === 'ok' && rest.length === 0 && args.length === 1) {
+      const object = unwrap(args[0]!);
+      const actual = objectProperty(object, 'actual');
+      const expected = objectProperty(object, 'expected');
+      const actualValue = actual ? child(actual, 'value') : undefined;
+      const expectedValue = expected ? child(expected, 'value') : undefined;
+      if (actualValue && expectedValue) {
+        return {
+          ref: { name: 'assert.deepEqual', arg: argKind(expectedValue, this.norm) },
+          subject: actualValue,
+          operands: [actualValue, expectedValue],
+        };
+      }
+    }
     if (strict) method = STRICT_METHODS[method] ?? method;
     const name = `assert.${method}`;
     const argIndex = ASSERT_CALLEE_ARG[name] ?? 0;
@@ -1168,6 +1188,18 @@ interface Binding extends BindingInfo {
    * once the file is finished. Followed when a helper is looked up for good.
    */
   alias?: Binding;
+  /**
+   * The value a `const` holds: a plain name with an initializer. Every other binding (`let`,
+   * `var`, a parameter, a destructured name) has no known value, so it is undefined.
+   */
+  value?: ConstValue;
+}
+
+/** A `const` binding's initializer, where it is declared, and the position of the declaration. */
+interface ConstValue {
+  node: AstNode;
+  scope: Scope;
+  pos: number;
 }
 
 class Scope {
@@ -1196,6 +1228,23 @@ class Scope {
   within(other: Scope): boolean {
     return this === other || (this.parent?.within(other) ?? false);
   }
+}
+
+/**
+ * The value an object literal gives `key`: the last property written with that static key, as
+ * `key: value`, `'key': value` or shorthand. A spread or a computed key after it may override it
+ * (`{ actual: 1, ...other }`, `{ [name]: 1 }`), so the value is unknown: undefined.
+ */
+function objectProperty(object: AstNode, key: string): AstNode | undefined {
+  if (object.type !== 'ObjectExpression') return undefined;
+  const properties = children(object, 'properties');
+  for (let i = properties.length - 1; i >= 0; i--) {
+    const p = properties[i]!;
+    if (p.type !== 'Property' || p['computed'] === true) return undefined;
+    const k = child(p, 'key');
+    if (k !== undefined && (str(k, 'name') ?? staticString(k)) === key) return p;
+  }
+  return undefined;
 }
 
 function patternNames(pattern: AstNode | undefined, out: string[]): void {
@@ -1326,6 +1375,7 @@ type Entry =
       node: AstNode;
       loc: { line: number; col: number };
       subject: AstNode | undefined;
+      operands?: readonly AstNode[];
       custom: boolean;
       /**
        * Counted by its name for now. If the name turns out to be a helper written in this file,
@@ -1333,6 +1383,7 @@ type Entry =
        */
       pendingCall?: { name: string; method?: string; scope: Scope };
       typeLevel: boolean;
+      scope: Scope;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
   | {
@@ -1565,6 +1616,19 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   const popScope = (): void => {
     scope = scope.parent ?? root;
   };
+  /**
+   * What a name holds when the assertion at `at` runs. Only a `const` with a plain name and an
+   * initializer has a known value: it is read where it is declared, and only when that comes before
+   * the assertion. Everything else (`let`, `var`, parameters, destructured names) is unknown.
+   */
+  const valuesAt =
+    (from: Scope, at: number) =>
+    (name: string): readonly ValueOf[] | undefined => {
+      const value = from.lookup(name)?.value;
+      if (!value || value.pos >= at) return undefined;
+      return [{ node: value.node, valuesOf: valuesAt(value.scope, value.pos) }];
+    };
+
   /** The innermost function being walked that only runs when called. */
   const innermostHelper = (): Target | undefined => {
     for (let i = targets.length - 1; i >= 0; i--)
@@ -1978,9 +2042,11 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       node,
       loc: ctx.loc(node.start),
       subject: found.subject,
+      ...(found.operands ? { operands: found.operands } : {}),
       custom: found.custom === true,
       ...(found.pendingCall ? { pendingCall: { ...found.pendingCall, scope } } : {}),
       typeLevel: found.typeLevel === true,
+      scope,
     });
   };
 
@@ -2400,6 +2466,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           binding.framework = { kind: 'named', imported: 'test' };
         } else if (importedName) binding.framework = { kind: 'named', imported: importedName };
       }
+      // riteway's `assert`, under any name: a call of it is an assertion
+      if ((spec === 'riteway' || spec.startsWith('riteway/')) && importedName === 'assert') {
+        binding.assert = { kind: 'named', imported: 'ok', strict: false };
+      }
       if (isAssert || isStrictAssert) {
         if (s.type === 'ImportSpecifier' && importedName === 'strict') {
           binding.assert = { kind: 'namespace', strict: true };
@@ -2633,6 +2703,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       hoistDeclarations(children(node, 'body'));
     },
     'BlockStatement:exit': popScope,
+    // the cases share one scope, so a `const` in one is not the outer name
+    SwitchStatement(node) {
+      pushScope();
+      hoistDeclarations(children(node, 'cases').flatMap((c) => children(c, 'consequent')));
+    },
+    'SwitchStatement:exit': popScope,
     ForStatement: () => pushScope(),
     'ForStatement:exit': popScope,
     ForInStatement: () => pushScope(),
@@ -2666,6 +2742,15 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const from = bindingFrom(initRaw);
       const external = moduleOf(initRaw);
       for (const name of names) owner.names.set(name, { ...from });
+      // what a const holds, for the rules that read it: a plain name with an initializer
+      if (
+        declaration &&
+        str(declaration, 'kind') === 'const' &&
+        id?.type === 'Identifier' &&
+        init
+      ) {
+        owner.names.get(names[0]!)!.value = { node: init, scope: owner, pos: node.start };
+      }
       if (external) {
         for (const name of names) owner.names.get(name)!.importFrom = external.spec;
         if (external.spec === 'chai') {
@@ -2882,12 +2967,15 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
             strength: use.strength,
             negated: use.negated,
             subject: entry.subject,
+            ...(entry.operands ? { operands: entry.operands } : {}),
             subjectText: entry.subject ? sourceText(source, unwrap(entry.subject)) : undefined,
             subjectIsMock: use.subjectIsMock,
             viaHelper: inside.size > 0,
             known: resolved.known,
             custom: entry.custom,
             typeLevel: entry.typeLevel,
+            valuesOf: valuesAt(entry.scope, entry.pos),
+            resolves: entry.ref.modifiers?.includes('resolves') === true,
             settlesLater:
               ASYNC_ASSERTIONS.has(use.name) ||
               use.name.startsWith('wait.') ||
@@ -3107,6 +3195,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         ...(fn ? { fn } : {}),
         assertions: out.facts,
         ...(out.throws ? { throws: true } : {}),
+        // read off the specifiers as written: resolving imports later drops packages
+        ...(imports.some((spec) => spec.startsWith('@testing-library/'))
+          ? { testingLibrary: true }
+          : {}),
       });
       return tc;
     });

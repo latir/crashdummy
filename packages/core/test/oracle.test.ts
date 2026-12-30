@@ -469,3 +469,11 @@ describe('review round 3', () => {
     ).toEqual([]);
   });
 });
+
+test('weak-matcher knows Testing Library when import resolution drops the package', () => {
+  const found = run(
+    `import '@testing-library/react';\ntest('x', () => { expect(getByRole('b')).toBeTruthy(); });`,
+    { resolve: undefined },
+  );
+  expect(found.findings).toEqual([]);
+});

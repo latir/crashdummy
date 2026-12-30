@@ -1104,7 +1104,7 @@
    "testId": "Table wrapper conditional keyboard focusability > forwards regionLabel as the region's accessible name",
    "title": "forwards regionLabel as the region's accessible name",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "pad0bc84f3",
@@ -1143,7 +1143,7 @@
    "testId": "StatusDeck (slice 461) > queue group renders when pendingJobs > 0",
    "title": "queue group renders when pendingJobs > 0",
    "side": "after",
-   "fired": true
+   "fired": false
   },
   {
    "id": "p857670527",
@@ -3018,7 +3018,7 @@
    "testId": "resolveExtension - tar stdin error handling > resolves when stdin emits EPIPE error before child closes with code 0",
    "title": "resolves when stdin emits EPIPE error before child closes with code 0",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3340,7 +3340,7 @@
    "testId": "Message (React) > Auto Close > should auto close after custom duration",
    "title": "should auto close after custom duration",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3522,7 +3522,7 @@
    "testId": "tool-argument-coercion blocks symbol keys in args",
    "title": "tool-argument-coercion blocks symbol keys in args",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -3550,7 +3550,7 @@
    "testId": "CodeInput > does not emit submit on blur when modelValue is empty",
    "title": "does not emit submit on blur when modelValue is empty",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4054,7 +4054,7 @@
    "testId": "Message (React) > Manual Close > should close when close button is clicked",
    "title": "should close when close button is clicked",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -4516,7 +4516,7 @@
    "testId": "ZetaVisualizer > renders canvas element",
    "title": "renders canvas element",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5006,7 +5006,7 @@
    "testId": "SkeletonLoader > should create",
    "title": "should create",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5384,7 +5384,7 @@
    "testId": "EditClubDialog > Approval mode (with pending club) > should create",
    "title": "should create",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5706,7 +5706,7 @@
    "testId": "resolveGithubAuthToken > falls back to GITHUB_TOKEN when gh returns nothing",
    "title": "falls back to GITHUB_TOKEN when gh returns nothing",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5748,7 +5748,7 @@
    "testId": "Notification (React) > Duration and Auto-close > should not auto-close when duration is 0",
    "title": "should not auto-close when duration is 0",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -5874,7 +5874,7 @@
    "testId": "iterate-one-issue skill — DIFF_CLASS scoping (issue #122) > validator full-suite gate is gated to DIFF_CLASS=code only",
    "title": "validator full-suite gate is gated to DIFF_CLASS=code only",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6238,7 +6238,7 @@
    "testId": "Gracket > winner handling > should add winner class to final team",
    "title": "should add winner class to final team",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -6504,7 +6504,7 @@
    "testId": "Admin User Search > user search shows results when typing",
    "title": "user search shows results when typing",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7050,7 +7050,7 @@
    "testId": "defaultResolveRelease - GITHUB_TOKEN auth and error messages > does not include Authorization header when GITHUB_TOKEN is not set",
    "title": "does not include Authorization header when GITHUB_TOKEN is not set",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7078,7 +7078,7 @@
    "testId": "EditClubDialog > Create mode (no existing club) > should create",
    "title": "should create",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
@@ -7386,7 +7386,7 @@
    "testId": "MultiSelect > rendering > renders with search input when searchable",
    "title": "renders with search input when searchable",
    "side": "after",
-   "fired": true,
+   "fired": false,
    "batch": 2
   },
   {
