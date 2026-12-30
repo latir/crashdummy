@@ -9,7 +9,7 @@
       ],
       "load": "always",
       "bytes": 294,
-      "tokens": 74
+      "tokens": 79
     },
     {
       "path": "docs/architecture.md",
@@ -18,7 +18,7 @@
       ],
       "load": "on-demand",
       "bytes": 60,
-      "tokens": 15
+      "tokens": 13
     }
   ],
   "findings": [
@@ -29,7 +29,7 @@
       "line": 4,
       "message": "pnpm lint: \"lint\" is not a script in package.json.",
       "ref": "pnpm lint",
-      "deadTokens": 8
+      "deadTokens": 9
     },
     {
       "rule": "stale/missing-path",
@@ -50,11 +50,12 @@
       "deadTokens": 10
     }
   ],
-  "score": 64,
+  "score": 63,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 74,
+    "alwaysLoadedTokens": 79,
     "conditionalTokens": 0,
-    "onDemandTokens": 15,
-    "deadTokens": 27
+    "onDemandTokens": 13,
+    "deadTokens": 29
   }
 }

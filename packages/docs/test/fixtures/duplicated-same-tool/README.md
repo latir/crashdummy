@@ -7,9 +7,9 @@ The import makes `docs/agent-rules.md` an always-loaded Claude Code file (spec �
 Two findings, one per file, each at the start of its duplicated section and `related` to the other:
 
 - `CLAUDE.md:5` sorts first, so it is the kept copy: `deadTokens` 0.
-- `docs/agent-rules.md:7` is the dead copy. Its section is lines 7-11, 220 of the file's 325 characters, and the file is ~82 tokens, so `deadTokens` = round(82 × 220 / 325) = 56 (spec §8).
+- `docs/agent-rules.md:7` is the dead copy. Its section is lines 7-11, 220 of the file's 325 characters, and the file is ~71 tokens, so `deadTokens` = round(71 × 220 / 325) = 48 (spec §8).
 
-Score (spec §8): always-loaded tokens are 75 (`CLAUDE.md`) + 82 (`docs/agent-rules.md`) = 157, dead tokens 56, so round(100 × (157 − 56) / 157) = round(64.33) = 64.
+Score (spec §8): always-loaded tokens are 69 (`CLAUDE.md`) + 71 (`docs/agent-rules.md`) = 140, dead tokens 48, so round(100 × (140 − 48) / 140) = round(65.71) = 66.
 
 ## Expected
 
@@ -23,6 +23,6 @@ Score (spec §8): always-loaded tokens are 75 (`CLAUDE.md`) + 82 (`docs/agent-ru
     { "rule": "duplicate/section", "file": "CLAUDE.md", "line": 5, "text": "## Testing" },
     { "rule": "duplicate/section", "file": "docs/agent-rules.md", "line": 7, "text": "## Testing" }
   ],
-  "score": 64
+  "score": 66
 }
 ```

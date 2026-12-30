@@ -1,29 +1,11 @@
-crashdummy-docs: ~120 always-loaded tokens, score 100/100 (7 agent-facing files in .)
+crashdummy-docs: ~96-130 always-loaded tokens, score 100/100 (7 agent-facing files in .)
 
-  always loaded  ~120 tokens
+  always loaded  ~96-130 tokens
   conditional    ~0 tokens
-  on demand      ~888 tokens
+  on demand      ~828-1118 tokens
   dead           ~0 tokens
   findings       9
   score          100/100
-
-Always loaded
-  ~18 tokens     .agents/skills/release/SKILL.md (description)
-  ~13 tokens     .claude/skills/commits/SKILL.md (description)
-  ~18 tokens     .claude/skills/release/SKILL.md (description)
-  ~22 tokens     .claude/skills/review/SKILL.md (description)
-  ~18 tokens     .claude/skills/testing/SKILL.md (description)
-  ~13 tokens     .cursor/skills/commits/SKILL.md (description)
-  ~18 tokens     .cursor/skills/release/SKILL.md (description)
-
-On demand
-  ~150 tokens    .agents/skills/release/SKILL.md (body; file 672 B)
-  ~59 tokens     .claude/skills/commits/SKILL.md (body; file 285 B)
-  ~150 tokens    .claude/skills/release/SKILL.md (body; file 672 B)
-  ~162 tokens    .claude/skills/review/SKILL.md (body; file 734 B)
-  ~154 tokens    .claude/skills/testing/SKILL.md (body; file 687 B)
-  ~59 tokens     .cursor/skills/commits/SKILL.md (body; file 285 B)
-  ~154 tokens    .cursor/skills/release/SKILL.md (body; file 685 B)
 
 Findings
 
@@ -50,4 +32,5 @@ Findings
 .cursor/skills/release/SKILL.md
    9  duplicate/section  This file repeats .agents/skills/release/SKILL.md, section for section (3 sections).
 
-Token counts are estimates (~): characters / 4.
+Token counts are estimates (~): the range covers different AI models.
+Run with --verbose for tokens per file.

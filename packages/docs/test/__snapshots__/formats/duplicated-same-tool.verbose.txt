@@ -1,0 +1,22 @@
+crashdummy-docs: ~140-189 always-loaded tokens, score 66/100 (2 agent-facing files in .)
+
+  always loaded  ~140-189 tokens
+  conditional    ~0 tokens
+  on demand      ~0 tokens
+  dead           ~48-65 tokens
+  findings       2
+  score          66/100
+
+Always loaded
+  ~69-93 tokens  298 B  CLAUDE.md
+  ~71-96 tokens  325 B  docs/agent-rules.md
+
+Findings
+
+CLAUDE.md
+  5  duplicate/section  The "Testing" section repeats docs/agent-rules.md:7.
+
+docs/agent-rules.md
+  7  duplicate/section  The "Testing" section repeats CLAUDE.md:5.  ~48-65 dead tokens
+
+Token counts are estimates (~): the range covers different AI models.

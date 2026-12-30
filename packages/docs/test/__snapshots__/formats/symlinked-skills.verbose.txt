@@ -1,0 +1,21 @@
+crashdummy-docs: ~42-57 always-loaded tokens, score 100/100 (4 agent-facing files in .)
+
+  always loaded  ~42-57 tokens
+  conditional    ~0 tokens
+  on demand      ~116-157 tokens
+  dead           ~0 tokens
+  findings       0
+  score          100/100
+
+Always loaded
+  ~14-19 tokens         .claude/skills/lint/SKILL.md (description)
+  ~28-38 tokens  112 B  CLAUDE.md
+
+On demand
+  ~70-95 tokens         .claude/skills/lint/SKILL.md (body; file 313 B)
+  ~30-41 tokens  117 B  .claude/skills/lint/references/checklist.md
+  ~16-22 tokens   73 B  docs/style.md
+
+No findings.
+
+Token counts are estimates (~): the range covers different AI models.

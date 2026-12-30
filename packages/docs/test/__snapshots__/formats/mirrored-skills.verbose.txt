@@ -1,0 +1,53 @@
+crashdummy-docs: ~96-130 always-loaded tokens, score 100/100 (7 agent-facing files in .)
+
+  always loaded  ~96-130 tokens
+  conditional    ~0 tokens
+  on demand      ~828-1118 tokens
+  dead           ~0 tokens
+  findings       9
+  score          100/100
+
+Always loaded
+  ~16-22 tokens      .agents/skills/release/SKILL.md (description)
+  ~9-12 tokens       .claude/skills/commits/SKILL.md (description)
+  ~16-22 tokens      .claude/skills/release/SKILL.md (description)
+  ~15-20 tokens      .claude/skills/review/SKILL.md (description)
+  ~15-20 tokens      .claude/skills/testing/SKILL.md (description)
+  ~9-12 tokens       .cursor/skills/commits/SKILL.md (description)
+  ~16-22 tokens      .cursor/skills/release/SKILL.md (description)
+
+On demand
+  ~138-186 tokens    .agents/skills/release/SKILL.md (body; file 672 B)
+  ~59-80 tokens      .claude/skills/commits/SKILL.md (body; file 285 B)
+  ~138-186 tokens    .claude/skills/release/SKILL.md (body; file 672 B)
+  ~145-196 tokens    .claude/skills/review/SKILL.md (body; file 734 B)
+  ~147-198 tokens    .claude/skills/testing/SKILL.md (body; file 687 B)
+  ~59-80 tokens      .cursor/skills/commits/SKILL.md (body; file 285 B)
+  ~142-192 tokens    .cursor/skills/release/SKILL.md (body; file 685 B)
+
+Findings
+
+.agents/skills/release/SKILL.md
+   8  duplicate/section  This file repeats .claude/skills/release/SKILL.md, section for section (3 sections).
+
+.claude/skills/commits/SKILL.md
+   6  duplicate/section  The "Commits" section repeats .cursor/skills/commits/SKILL.md:6.
+
+.claude/skills/release/SKILL.md
+   8  duplicate/section  This file repeats .agents/skills/release/SKILL.md, section for section (3 sections).
+
+.claude/skills/review/SKILL.md
+   8  duplicate/section  The "Fixtures" section repeats .claude/skills/testing/SKILL.md:8.
+  13  duplicate/section  The "Running" section repeats .claude/skills/testing/SKILL.md:13.
+
+.claude/skills/testing/SKILL.md
+   8  duplicate/section  The "Fixtures" section repeats .claude/skills/review/SKILL.md:8.
+  13  duplicate/section  The "Running" section repeats .claude/skills/review/SKILL.md:13.
+
+.cursor/skills/commits/SKILL.md
+   6  duplicate/section  The "Commits" section repeats .claude/skills/commits/SKILL.md:6.
+
+.cursor/skills/release/SKILL.md
+   9  duplicate/section  This file repeats .agents/skills/release/SKILL.md, section for section (3 sections).
+
+Token counts are estimates (~): the range covers different AI models.

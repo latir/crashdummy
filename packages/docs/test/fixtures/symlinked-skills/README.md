@@ -15,7 +15,7 @@ Relative references resolve from the file's real path, as the file system does:
 
 No findings: every reference exists. Score 100.
 
-Totals: `CLAUDE.md` (~28) and the skill description (~19) are always loaded, 47 tokens. The skill body (~60), its checklist (~30) and `docs/style.md` (~19) are on demand, 109 tokens.
+Totals: `CLAUDE.md` (~28) and the skill description (~14) are always loaded, 42 tokens. The skill body (~70), its checklist (~30) and `docs/style.md` (~16) are on demand, 116 tokens.
 
 ## Expected
 
@@ -25,16 +25,16 @@ Totals: `CLAUDE.md` (~28) and the skill description (~19) are always loaded, 47 
     {
       "path": ".claude/skills/lint/SKILL.md",
       "load": "on-demand",
-      "tokens": 79,
-      "descriptionTokens": 19,
+      "tokens": 84,
+      "descriptionTokens": 14,
       "descriptionLoad": "always"
     },
     { "path": ".claude/skills/lint/references/checklist.md", "load": "on-demand", "tokens": 30 },
     { "path": "CLAUDE.md", "load": "always", "tokens": 28 },
-    { "path": "docs/style.md", "load": "on-demand", "tokens": 19 }
+    { "path": "docs/style.md", "load": "on-demand", "tokens": 16 }
   ],
   "findings": [],
-  "totals": { "alwaysLoadedTokens": 47, "conditionalTokens": 0, "onDemandTokens": 109 },
+  "totals": { "alwaysLoadedTokens": 42, "conditionalTokens": 0, "onDemandTokens": 116 },
   "score": 100
 }
 ```

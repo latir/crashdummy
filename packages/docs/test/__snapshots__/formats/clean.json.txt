@@ -9,7 +9,7 @@
       ],
       "load": "always",
       "bytes": 95,
-      "tokens": 24
+      "tokens": 21
     },
     {
       "path": "AGENTS.md",
@@ -18,13 +18,14 @@
       ],
       "load": "always",
       "bytes": 125,
-      "tokens": 32
+      "tokens": 33
     }
   ],
   "findings": [],
   "score": 100,
+  "tokenHighFactor": 1.35,
   "totals": {
-    "alwaysLoadedTokens": 56,
+    "alwaysLoadedTokens": 54,
     "conditionalTokens": 0,
     "onDemandTokens": 0,
     "deadTokens": 0

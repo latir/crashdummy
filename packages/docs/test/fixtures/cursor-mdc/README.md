@@ -13,15 +13,15 @@ From the rule's directory, `docs/repo.md` would be `.cursor/rules/docs/repo.md`,
 
 Cursor's docs say a file a rule references is not inlined into the prompt: the agent reads it with its tools when it needs it (spec §3). So a linked file is on demand, as every linked file.
 
-Score: the rule (~59) and `AGENTS.md` (~43) are always loaded, 102 tokens. Line 8 of the rule (55 characters) is stale: 14 dead tokens. Live share 88 / 102, so the score is 86. `docs/repo.md` (~24) is on demand.
+Score: the rule (~73) and `AGENTS.md` (~44) are always loaded, 117 tokens. Line 8 of the rule (55 characters) is stale: 17 dead tokens. Live share 100 / 117, so the score is 85. `docs/repo.md` (~24) is on demand.
 
 ## Expected
 
 ```json
 {
   "files": [
-    { "path": ".cursor/rules/repo.mdc", "load": "always", "tokens": 59 },
-    { "path": "AGENTS.md", "load": "always", "tokens": 43 },
+    { "path": ".cursor/rules/repo.mdc", "load": "always", "tokens": 73 },
+    { "path": "AGENTS.md", "load": "always", "tokens": 44 },
     { "path": "docs/repo.md", "load": "on-demand", "tokens": 24 }
   ],
   "findings": [
@@ -32,7 +32,7 @@ Score: the rule (~59) and `AGENTS.md` (~43) are always loaded, 102 tokens. Line 
       "text": "mdc:docs/setup.md"
     }
   ],
-  "totals": { "alwaysLoadedTokens": 102, "conditionalTokens": 0, "onDemandTokens": 24 },
-  "score": 86
+  "totals": { "alwaysLoadedTokens": 117, "conditionalTokens": 0, "onDemandTokens": 24 },
+  "score": 85
 }
 ```

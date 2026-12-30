@@ -1,11 +1,14 @@
 import { capLines, painter, stableJson, type Painter, type ReportFormat } from '@crashdummy/shared';
 import { tokenParts, type DocsReport, type Finding, type LoadType } from './report.js';
+import { highTokens } from './tokens.js';
 
 export { REPORT_FORMATS, type ReportFormat } from '@crashdummy/shared';
 
 export interface FormatOptions {
   /** ANSI colour in pretty output. The CLI sets it on a TTY without `NO_COLOR` (spec §9). */
   color?: boolean;
+  /** Pretty output lists every agent file with its tokens and bytes (`--verbose`, spec §9). */
+  verbose?: boolean;
 }
 
 /**
@@ -17,8 +20,11 @@ function formatJson(report: DocsReport): string {
   return stableJson(report);
 }
 
-/** A token number, labelled as an estimate (spec §5). */
-const est = (tokens: number) => `~${tokens}`;
+/** A token number as an estimated range across model families (spec §5): `~74-100`, or `~0`. */
+const est = (tokens: number) => {
+  const high = highTokens(tokens);
+  return high === tokens ? `~${tokens}` : `~${tokens}-${high}`;
+};
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const scoreText = (score: number | null) => (score === null ? 'n/a' : `${score}/100`);
 const location = (f: Finding) => (f.line === undefined ? f.file : `${f.file}:${f.line}`);
@@ -170,7 +176,7 @@ function findingsByFile(
   return out;
 }
 
-function formatPretty(report: DocsReport, p: Painter): string {
+function formatPretty(report: DocsReport, p: Painter, verbose: boolean): string {
   const { files, findings, totals } = report;
   const shared = sharedCounts(findings);
   // The always-loaded total and the score are the headline (spec §5, §9): they lead.
@@ -187,7 +193,7 @@ function formatPretty(report: DocsReport, p: Painter): string {
     `  dead           ${est(totals.deadTokens)} tokens`,
     `  findings       ${findings.length}`,
     `  score          ${scoreText(report.score)}`,
-    ...inventory(report, p),
+    ...(verbose ? inventory(report, p) : []),
     ...(files.length === 0 ? [] : findingsByFile(report, p, shared)),
     '',
     ...(shared.size === 0
@@ -197,7 +203,8 @@ function formatPretty(report: DocsReport, p: Painter): string {
             'Findings that share lines show the same dead tokens; the dead total counts them once.',
           ),
         ]),
-    p.dim('Token counts are estimates (~): characters / 4.'),
+    p.dim('Token counts are estimates (~): the range covers different AI models.'),
+    ...(verbose || files.length === 0 ? [] : [p.dim('Run with --verbose for tokens per file.')]),
   ].join('\n');
 }
 
@@ -343,5 +350,5 @@ export function formatReport(
 ): string {
   if (format === 'json') return formatJson(report);
   if (format === 'agent') return formatAgent(report);
-  return formatPretty(report, painter(options.color === true));
+  return formatPretty(report, painter(options.color === true), options.verbose === true);
 }

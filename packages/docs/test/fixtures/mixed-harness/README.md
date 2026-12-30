@@ -19,7 +19,7 @@ The skill counts twice. Its frontmatter `description` is always loaded: it is re
 
 ## Expected
 
-Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, an estimate (spec §5). Totals: always-loaded 114 = `always.mdc` 27 + Copilot 17 + `AGENTS.md` 37 + `CLAUDE.md` 19 + the skill's description 14. Conditional 54 = `ts-files.mdc` 27 + `packages/api/AGENTS.md` 27. On-demand 47 = the skill body (41 − 14 = 27) + `checklist.md` 20.
+Sizes are bytes on disk (LF line endings) and `tokens` is the low-end estimate (spec §5). Totals: always-loaded 107 = `always.mdc` 24 + Copilot 15 + `AGENTS.md` 39 + `CLAUDE.md` 16 + the skill's description 13. Conditional 51 = `ts-files.mdc` 28 + `packages/api/AGENTS.md` 23. On-demand 55 = the skill body (44 − 13 = 31) + `checklist.md` 24.
 
 ```json
 {
@@ -28,20 +28,20 @@ Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, a
       "path": ".claude/skills/release/SKILL.md",
       "load": "on-demand",
       "bytes": 164,
-      "tokens": 41,
-      "descriptionTokens": 14,
+      "tokens": 44,
+      "descriptionTokens": 13,
       "descriptionLoad": "always"
     },
-    { "path": ".claude/skills/release/reference/checklist.md", "load": "on-demand", "bytes": 79, "tokens": 20 },
-    { "path": ".cursor/rules/always.mdc", "load": "always", "bytes": 107, "tokens": 27 },
-    { "path": ".cursor/rules/ts-files.mdc", "load": "conditional", "bytes": 105, "tokens": 27 },
-    { "path": ".github/copilot-instructions.md", "load": "always", "bytes": 65, "tokens": 17 },
-    { "path": "AGENTS.md", "load": "always", "bytes": 145, "tokens": 37 },
-    { "path": "CLAUDE.md", "load": "always", "bytes": 76, "tokens": 19 },
-    { "path": "packages/api/AGENTS.md", "load": "conditional", "bytes": 107, "tokens": 27 }
+    { "path": ".claude/skills/release/reference/checklist.md", "load": "on-demand", "bytes": 79, "tokens": 24 },
+    { "path": ".cursor/rules/always.mdc", "load": "always", "bytes": 107, "tokens": 24 },
+    { "path": ".cursor/rules/ts-files.mdc", "load": "conditional", "bytes": 105, "tokens": 28 },
+    { "path": ".github/copilot-instructions.md", "load": "always", "bytes": 65, "tokens": 15 },
+    { "path": "AGENTS.md", "load": "always", "bytes": 145, "tokens": 39 },
+    { "path": "CLAUDE.md", "load": "always", "bytes": 76, "tokens": 16 },
+    { "path": "packages/api/AGENTS.md", "load": "conditional", "bytes": 107, "tokens": 23 }
   ],
   "findings": [],
-  "totals": { "alwaysLoadedTokens": 114, "conditionalTokens": 54, "onDemandTokens": 47 },
+  "totals": { "alwaysLoadedTokens": 107, "conditionalTokens": 51, "onDemandTokens": 55 },
   "score": 100
 }
 ```

@@ -49,12 +49,13 @@ node packages/docs/dist/cli.js /path/to/your/repo
 ## Quick start
 
 ```
-crashdummy-docs [path] [--format pretty|agent|json] [--help] [--version]
+crashdummy-docs [path] [--format pretty|agent|json] [--verbose] [--help] [--version]
 ```
 
 - `path` defaults to the current directory: the **report root**. Every path in the report is relative to it, with forward slashes.
+- `--verbose` adds every agent file to the `pretty` output, grouped by when it loads, with its tokens and size.
 - Exit code 0 whenever a report prints, with or without findings; 3 on a tool error (unknown flag or format, path is not a directory). There is no failing exit for findings.
-- Token counts are estimates: `ceil(characters / 4)`.
+- Token counts are estimates, shown as a range (`~74-100`) because AI models split the same text differently. See [Token counts](#token-counts).
 
 Here is a real run on the `stale` test fixture ([`test/fixtures/stale`](test/fixtures/stale/README.md)). Its `AGENTS.md`:
 
@@ -73,43 +74,48 @@ See [the architecture notes](docs/architecture.md).
 There is no `lint` script, no `src/loader.ts`, and `loadConfig` was renamed to `parseConfig`. The default `pretty` output:
 
 ```
-crashdummy-docs: ~74 always-loaded tokens, score 64/100 (2 agent-facing files in .)
+crashdummy-docs: ~79-107 always-loaded tokens, score 63/100 (2 agent-facing files in .)
 
-  always loaded  ~74 tokens
+  always loaded  ~79-107 tokens
   conditional    ~0 tokens
-  on demand      ~15 tokens
-  dead           ~27 tokens
+  on demand      ~13-18 tokens
+  dead           ~29-39 tokens
   findings       3
-  score          64/100
-
-Always loaded
-  ~74 tokens  294 B  AGENTS.md
-
-On demand
-  ~15 tokens   60 B  docs/architecture.md
+  score          63/100
 
 Findings
 
 AGENTS.md
-  4  stale/missing-script  pnpm lint: "lint" is not a script in package.json.  ~8 dead tokens
-  6  stale/missing-path    src/loader.ts does not exist relative to AGENTS.md or to the report root.  ~10 dead tokens
-  8  stale/missing-symbol  `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?  ~10 dead tokens
+  4  stale/missing-script  pnpm lint: "lint" is not a script in package.json.  ~9-12 dead tokens
+  6  stale/missing-path    src/loader.ts does not exist relative to AGENTS.md or to the report root.  ~10-14 dead tokens
+  8  stale/missing-symbol  `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?  ~10-14 dead tokens
 
-Token counts are estimates (~): characters / 4.
+Token counts are estimates (~): the range covers different AI models.
+Run with --verbose for tokens per file.
+```
+
+With `--verbose`, the same output also lists every file before the findings:
+
+```
+Always loaded
+  ~79-107 tokens  294 B  AGENTS.md
+
+On demand
+  ~13-18 tokens    60 B  docs/architecture.md
 ```
 
 The same run with `--format agent`, written for a coding agent to act on:
 
 ```
-crashdummy-docs (token counts are estimates): ~74 always-loaded tokens, score 64/100; ~0 conditional, ~15 on demand, ~27 dead; 2 files, 3 findings.
-Fix or remove `src/loader.ts` at AGENTS.md:6 (~10 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.
-Fix or remove `loadConfig` at AGENTS.md:8 (~10 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?
-Fix or remove `pnpm lint` at AGENTS.md:4 (~8 dead tokens): pnpm lint: "lint" is not a script in package.json.
+crashdummy-docs (token counts are estimates): ~79-107 always-loaded tokens, score 63/100; ~0 conditional, ~13-18 on demand, ~29-39 dead; 2 files, 3 findings.
+Fix or remove `src/loader.ts` at AGENTS.md:6 (~10-14 dead tokens): src/loader.ts does not exist relative to AGENTS.md or to the report root.
+Fix or remove `loadConfig` at AGENTS.md:8 (~10-14 dead tokens): `loadConfig` is not in the JS/TS code; did you mean `parseConfig` (exported by `src/index.ts`)?
+Fix or remove `pnpm lint` at AGENTS.md:4 (~9-12 dead tokens): pnpm lint: "lint" is not a script in package.json.
 ```
 
 ## Where to use it
 
-**In a terminal.** Run it in a repo before you edit its agent files, and again after. The `pretty` format lists every agent file by how it is loaded, then the findings.
+**In a terminal.** Run it in a repo before you edit its agent files, and again after. The `pretty` format shows the totals and the findings; add `--verbose` to list every agent file by how it is loaded.
 
 **From a coding agent.** `--format agent` prints at most 25 plain lines, most costly finding first, each phrased as a fix. Tell the agent when to run it, for example in `AGENTS.md` or `CLAUDE.md`:
 
@@ -224,7 +230,7 @@ Only always-loaded text moves the score. Conditional and on-demand tokens are re
 
 - **Windsurf rules and `.cursorrules` are provisional.** Their loading rules are modelled from frontmatter seen in real repos, not confirmed against their docs. Files they match carry `provisional: true`. Cursor's `.cursor/rules` files follow [Cursor's rules docs](https://docs.grok.com/build/agents-window/rules), including the on-demand load of files a rule links with `mdc:`: Cursor does not inline them, the agent reads them when it needs them.
 - **Some agent folders are not read** because no doc says a tool loads them: `.cursor/rules/` folders below the repo root, `.gitlab/duo/skills/`, project `.cursor/commands/`, `.claude/commands/` folders below the root, and `.cursor/agents/` subfolders. Tools that read another tool's folder (Cursor and Copilot reading `.claude/skills/` or `.claude/agents/`) are not modelled: the files are counted, under the tool that owns the folder.
-- **Token counts are estimates:** `ceil(characters / 4)`, not a real tokenizer.
+- **Token counts are estimates,** not a real tokenizer's count. See [Token counts](#token-counts).
 - **Large monorepos are slow** (see [Speed](#speed)).
 
 The full contract is [the spec](../../docs/crashdummy-docs/spec.md).
@@ -237,9 +243,20 @@ score = round(100 × (alwaysLoadedTokens − deadTokens) / alwaysLoadedTokens)
 
 An integer from 0 to 100, or `null` when nothing is always loaded. Dead tokens are the lines of stale findings and of always-loaded duplicate copies that an agent tool already loads earlier, merged per file so overlapping text counts once. Conditional and on-demand tokens are reported next to the score but do not move it. Read the score together with `alwaysLoadedTokens`: the score is a ratio, so it does not show growth.
 
+## Token counts
+
+No single number fits every AI model, so each count is a range.
+
+- **Low end:** the [tokenx](https://github.com/johannschopplich/tokenx) estimate, which is calibrated on the tokenizer of OpenAI's GPT models. It works offline, from rules about words, digits and punctuation.
+- **High end:** the low end × 1.35, for the most token-hungry models checked, current Claude models.
+
+On 90 real agent files (mostly skills), the low end was within 13% of the GPT tokenizer's count for every file, and about 5% off on average. The high end is less certain: it combines a measurement against an unofficial tokenizer for older Claude models with [Anthropic's statement](https://platform.claude.com/docs/en/build-with-claude/token-counting) that Claude 4.7 and later use about 30% more tokens. Gemini and other models have not been checked. Text in some scripts (Arabic, Hebrew, Hindi, Thai) and long random strings such as hashes are undercounted.
+
+The score uses the low end throughout. It is a ratio, so the high end would give the same score, apart from rounding.
+
 ## Formats
 
-- **pretty** (default): the always-loaded total and the score first, then the totals, the files by load type, then the findings grouped by file. Colour only on a terminal without `NO_COLOR`.
+- **pretty** (default): the always-loaded total and the score first, then the totals, then the findings grouped by file. `--verbose` lists the files by load type before the findings. Colour only on a terminal without `NO_COLOR`.
 - **agent:** plain text for a coding agent, at most 25 lines: a summary line, then one line per finding, most dead tokens first, phrased as a fix. Findings inside a duplicate section the agent is told to remove are left out; the removal line says how many it also fixes.
 
 A finding's dead tokens are those of its own lines. Findings that share lines (two references on one line, a stale line inside a dead duplicate section) each show the same tokens, labelled "shared with N other findings": they are not additive. The dead total counts every line once.
@@ -257,6 +274,7 @@ interface DocsReport {
   files: AgentFile[]; // sorted by path
   findings: Finding[]; // sorted by file, line, rule
   score: number | null; // integer 0..100; null when alwaysLoadedTokens is 0
+  tokenHighFactor: number; // every token number is the low end of a range; times this, rounded, is the high end
   totals: {
     alwaysLoadedTokens: number; // paid every session; includes always-loaded skill descriptions
     conditionalTokens: number; // loaded for matching paths; includes conditional skill descriptions
@@ -270,7 +288,7 @@ interface AgentFile {
   harnesses: string[]; // registry entry ids that matched, sorted
   load: 'always' | 'conditional' | 'on-demand'; // the most expensive across harnesses
   bytes: number; // size on disk
-  tokens: number; // estimate of the whole file
+  tokens: number; // low-end estimate of the whole file
   descriptionTokens?: number; // skills only: estimate of the frontmatter description
   descriptionLoad?: 'always' | 'conditional'; // skills only; absent when never loaded
   provisional?: true; // the loading rule that matched is not yet verified
@@ -291,4 +309,4 @@ interface Finding {
 }
 ```
 
-Every token number is an estimate. Sum `totals.deadTokens`, not the findings' `deadTokens`: overlapping findings count once per file only in the total.
+Every token number is an estimate, and the low end of its range: multiply by `tokenHighFactor` and round for the high end. Sum `totals.deadTokens`, not the findings' `deadTokens`: overlapping findings count once per file only in the total.

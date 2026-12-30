@@ -18,7 +18,7 @@ Subagent definitions and the skill folders added in CD-53, plus formats that sta
 
 ## Expected
 
-Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, an estimate (spec §5). Always-loaded 39 = the descriptions of `reviewer.md` 12 + `security.md` 8 + `verifier.md` 7 + the Copilot skill 6 + the `release` skill 6. Conditional 6 = the description of `apps/web/.claude/agents/web.md`. On-demand 150 = each file less its description: 26 + 22 + 21 + 25 + 15 + 21 + 20.
+Sizes are bytes on disk (LF line endings) and `tokens` is the low-end estimate (spec §5). Always-loaded 31 = the descriptions of `reviewer.md` 9 + `security.md` 6 + `verifier.md` 6 + the Copilot skill 5 + the `release` skill 5. Conditional 6 = the description of `apps/web/.claude/agents/web.md`. On-demand 143 = each file less its description: 24 + 20 + 19 + 25 + 15 + 19 + 21.
 
 ```json
 {
@@ -27,32 +27,32 @@ Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, a
       "path": ".claude/agents/review/security.md",
       "load": "on-demand",
       "bytes": 119,
-      "tokens": 30,
-      "descriptionTokens": 8,
+      "tokens": 26,
+      "descriptionTokens": 6,
       "descriptionLoad": "always"
     },
     {
       "path": ".claude/agents/reviewer.md",
       "load": "on-demand",
       "bytes": 150,
-      "tokens": 38,
-      "descriptionTokens": 12,
+      "tokens": 33,
+      "descriptionTokens": 9,
       "descriptionLoad": "always"
     },
     {
       "path": ".cursor/agents/verifier.md",
       "load": "on-demand",
       "bytes": 109,
-      "tokens": 28,
-      "descriptionTokens": 7,
+      "tokens": 25,
+      "descriptionTokens": 6,
       "descriptionLoad": "always"
     },
     {
       "path": ".github/skills/ci/SKILL.md",
       "load": "on-demand",
       "bytes": 121,
-      "tokens": 31,
-      "descriptionTokens": 6,
+      "tokens": 30,
+      "descriptionTokens": 5,
       "descriptionLoad": "always"
     },
     { "path": ".opencode/skills/bare/SKILL.md", "load": "on-demand", "bytes": 58, "tokens": 15 },
@@ -60,21 +60,21 @@ Sizes are bytes on disk (LF line endings) and `tokens = ceil(characters / 4)`, a
       "path": ".opencode/skills/release/SKILL.md",
       "load": "on-demand",
       "bytes": 107,
-      "tokens": 27,
-      "descriptionTokens": 6,
+      "tokens": 24,
+      "descriptionTokens": 5,
       "descriptionLoad": "always"
     },
     {
       "path": "apps/web/.claude/agents/web.md",
       "load": "on-demand",
       "bytes": 102,
-      "tokens": 26,
+      "tokens": 27,
       "descriptionTokens": 6,
       "descriptionLoad": "conditional"
     }
   ],
   "findings": [],
-  "totals": { "alwaysLoadedTokens": 39, "conditionalTokens": 6, "onDemandTokens": 150 },
+  "totals": { "alwaysLoadedTokens": 31, "conditionalTokens": 6, "onDemandTokens": 143 },
   "score": 100
 }
 ```

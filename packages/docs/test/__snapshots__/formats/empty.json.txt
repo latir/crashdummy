@@ -4,6 +4,7 @@
   "files": [],
   "findings": [],
   "score": null,
+  "tokenHighFactor": 1.35,
   "totals": {
     "alwaysLoadedTokens": 0,
     "conditionalTokens": 0,

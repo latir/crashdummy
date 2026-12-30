@@ -23,7 +23,7 @@ import { createChecks } from '../src/checks/index.js';
 import { NEG, normalize, sentences, splitUnits, stem } from '../src/checks/sections.js';
 import { run } from '../src/main.js';
 import type { AgentFile, DocsReport, LoadType } from '../src/report.js';
-import { estimateTokens } from '../src/tokens.js';
+import { estimateTokens, highTokens } from '../src/tokens.js';
 import { fixtureNames, materialize, readExpected } from './helpers/fixtures.js';
 import { GROWTH_TIMEOUT, expectLinear } from './helpers/growth.js';
 
@@ -152,7 +152,7 @@ describe('fixtures', () => {
     const text = readFileSync(join(dir, 'docs/agent-rules.md'), 'utf8');
     const section = text.split('\n').slice(6, 11).join('\n') + '\n';
     const dead = Math.round((estimateTokens(text) * [...section].length) / [...text].length);
-    expect(dead).toBe(56);
+    expect(dead).toBe(48);
     expect(findings).toEqual([
       {
         rule: RULE,
@@ -661,7 +661,7 @@ describe('duplicate/section check', () => {
     const lines = await agentLines(dir);
     expect(lines.join('\n')).not.toMatch(/Remove the duplicate file/);
     expect(lines).toContain(
-      `CLAUDE.md repeats AGENTS.md section for section (~${claude.deadTokens} dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.`,
+      `CLAUDE.md repeats AGENTS.md section for section (~${claude.deadTokens}-${highTokens(claude.deadTokens!)} dead tokens in 1 of 2 sections); keep one copy and symlink or reference it from the other path.`,
     );
   });
 
@@ -689,7 +689,7 @@ describe('duplicate/section check', () => {
     expect(r.findings.find((f) => f.file === 'CLAUDE.md')!.removable).toBe(true);
     expect(await agentLines(dir)).toEqual([
       expect.stringMatching(
-        /^Remove the duplicate file CLAUDE\.md \(~\d+ dead tokens\); it repeats \.claude\/CLAUDE\.md section for section\.$/,
+        /^Remove the duplicate file CLAUDE\.md \(~\d+-\d+ dead tokens\); it repeats \.claude\/CLAUDE\.md section for section\.$/,
       ),
     ]);
   });
