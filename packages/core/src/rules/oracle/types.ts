@@ -1,4 +1,4 @@
-import type { AstNode, Visitor } from '@crashdummy/shared';
+import type { AstNode, ParsedComment, Visitor } from '@crashdummy/shared';
 import type { ModuleMock, TestFacts } from '../../parse/facts.js';
 import type { Finding, TestSummary } from '../../types.js';
 
@@ -20,6 +20,7 @@ export interface OracleContext {
   /** Repo-relative path. */
   file: string;
   source: string;
+  comments(): readonly ParsedComment[];
   summary(): TestSummary;
   facts(): readonly TestFacts[];
   mocks(): readonly ModuleMock[];

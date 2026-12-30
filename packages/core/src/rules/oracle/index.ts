@@ -47,6 +47,7 @@ export function checkOracle(
     source,
     summary: () => analysis!.summary,
     facts: () => analysis!.facts,
+    comments: () => analysis!.file.comments,
     mocks: () => analysis!.mocks,
     resolve: (spec: string) =>
       options.resolve === false

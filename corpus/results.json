@@ -16,19 +16,19 @@
   },
   "rules": {
     "oracle/no-assertion": {
-      "fired": 3,
-      "labelled": 2,
+      "fired": 2,
+      "labelled": 1,
       "truePositives": 0,
       "precision": 0,
       "precisionInterval": {
         "low": 0,
-        "high": 0.6576280471103807
+        "high": 0.7934567085261071
       },
       "randomSet": {
         "problems": 0,
         "caught": 0,
         "recall": null,
-        "falsePositives": 1,
+        "falsePositives": 0,
         "tests": 637
       },
       "agreement": {
@@ -336,19 +336,19 @@
   },
   "pool": {
     "oracle/no-assertion": {
-      "findings": 25,
-      "decided": 20,
+      "findings": 17,
+      "decided": 12,
       "truePositives": 10,
       "disputed": 5,
-      "decoys": 91,
-      "decoysDecided": 88,
+      "decoys": 99,
+      "decoysDecided": 96,
       "decoyProblems": 1,
-      "precision": 0.5,
+      "precision": 0.8333333333333334,
       "precisionInterval": {
-        "low": 0.2992949144298199,
-        "high": 0.7007050855701801
+        "low": 0.5519636426153274,
+        "high": 0.9530358523851776
       },
-      "decoyRate": 0.011363636363636364
+      "decoyRate": 0.010416666666666666
     },
     "oracle/weak-matcher": {
       "findings": 55,
@@ -473,9 +473,9 @@
   },
   "combined": {
     "oracle/no-assertion": {
-      "labelled": 22,
+      "labelled": 13,
       "truePositives": 10,
-      "precision": 0.45454545454545453
+      "precision": 0.7692307692307693
     },
     "oracle/weak-matcher": {
       "labelled": 54,

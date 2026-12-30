@@ -50,6 +50,7 @@ export interface TestFacts {
   /** The test callback itself, so a rule can see its parameters and whether it is async. */
   fn?: AstNode;
   assertions: AssertionFact[];
+  throws?: boolean;
 }
 
 /** A `vi.mock('./x', factory?)` or `jest.mock(...)` that takes effect when the file runs. */

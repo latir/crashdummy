@@ -41,7 +41,7 @@ export interface SummaryOptions {
 }
 
 /** Bump when the summary shape or its derivation changes, so stale caches are ignored. */
-export const SUMMARY_VERSION = 23;
+export const SUMMARY_VERSION = 26;
 
 export function hashText(text: string): string {
   return createHash('sha1').update(text).digest('hex').slice(0, 16);
@@ -1147,6 +1147,7 @@ interface HelperDef {
   modifier?: TestModifier;
   /** The scope it was defined in. */
   outer: Scope;
+  alwaysThrows?: boolean;
 }
 
 interface Binding extends BindingInfo {
@@ -1267,6 +1268,27 @@ const DEFERRING_APIS = new Set([
   'mockImplementationOnce',
 ]);
 
+/** The name a call is made by: `run` for `run()`, `fn` for `vi.fn()`. Undefined for other callees. */
+const calleeName = (call: AstNode): string | undefined => {
+  const callee = child(call, 'callee');
+  const c = callee ? unwrap(callee) : undefined;
+  return c?.type === 'Identifier'
+    ? str(c, 'name')
+    : c?.type === 'MemberExpression' && c['computed'] !== true
+      ? str(child(c, 'property') ?? c, 'name')
+      : undefined;
+};
+
+/**
+ * Whether a call stores the functions it is given instead of running them: mock factories and
+ * implementations (`vi.fn(() => ...)`, `mockReturnValue(...)`). Rules that read comments inside
+ * functions use it to skip the ones that may never run.
+ */
+export const isDeferringCall = (call: AstNode): boolean => {
+  const name = calleeName(call);
+  return name !== undefined && (DEFERRING_APIS.has(name) || /^(mock|stub)/.test(name));
+};
+
 /** Marks a path head that is a local declaration, so it cannot match a framework name. */
 const LOCAL = '\0local:';
 
@@ -1284,6 +1306,7 @@ interface Frame {
 
 /** What expanding a test's code collects. */
 interface ExpandOut {
+  throws?: boolean;
   uses: MatcherUse[];
   timeout?: number;
   facts: AssertionFact[];
@@ -1312,11 +1335,19 @@ type Entry =
       typeLevel: boolean;
     }
   /** A reference that may run a local helper: `check()`, `page.expectOk()`, `items.forEach(check)`. */
-  | { pos: number; call: string; method?: string; scope: Scope; def?: HelperDef | null }
+  | {
+      pos: number;
+      call: string;
+      method?: string;
+      scope: Scope;
+      def?: HelperDef | null;
+      guarded?: boolean;
+    }
   /** A timeout set from inside a test or a helper, applied to the test that runs it. */
   | { pos: number; timeout: number }
   /** An assignment or `++`: what a later check sees may differ from what an earlier one saw. */
-  | { pos: number; mutation: true };
+  | { pos: number; mutation: true }
+  | { pos: number; throws: true };
 
 interface RawTest {
   name: string;
@@ -1474,7 +1505,12 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   /** Helpers an outer name stood for before the running test body rewrote them. */
   const testRestore = new Map<
     Binding,
-    { helper: HelperDef | undefined; methods: Map<string, HelperDef> | undefined }
+    {
+      helper: HelperDef | undefined;
+      methods: Map<string, HelperDef> | undefined;
+      importFrom: string | undefined;
+      framework: Binding['framework'];
+    }
   >();
   let sawVi = false;
   let sawJest = false;
@@ -2130,7 +2166,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     let calleeName: string | undefined;
     if (c.type === 'Identifier') {
       calleeName = str(c, 'name');
-      push(callEntry(node.start, calleeName ?? '')); // check()
+      const entry = callEntry(node.start, calleeName ?? '');
+      if ('call' in entry && guardedInTest(ctx, node)) entry.guarded = true;
+      push(entry); // check()
     } else if (c.type === 'MemberExpression' && c['computed'] !== true) {
       const object = child(c, 'object');
       const property = child(c, 'property');
@@ -2207,20 +2245,33 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
    */
   const reassign = (
     name: string,
-    next: Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods'>,
+    next: Pick<Binding, 'mock' | 'derived' | 'helper' | 'methods' | 'importFrom' | 'framework'>,
     /** The deferred function the assignment is written in, if any. */
     enclosing: Target | undefined,
   ): void => {
     const owner = scope.owner(name);
     const binding = owner?.names.get(name);
-    if (!owner || !binding || binding.importFrom !== undefined) return;
+    if (!owner || !binding) return;
     if (enclosing?.def && enclosing.def.outer.within(owner)) return;
     // a skipped test never runs, so it changes nothing outside itself
     if (currentTestOuter?.within(owner) && currentTestIsOff()) return;
     // a later test is declared before this one runs: it sees the function as written
     if (currentTest && currentTestOuter?.within(owner) && !testRestore.has(binding)) {
-      testRestore.set(binding, { helper: binding.helper, methods: binding.methods });
+      testRestore.set(binding, {
+        helper: binding.helper,
+        methods: binding.methods,
+        importFrom: binding.importFrom,
+        framework: binding.framework,
+      });
     }
+    // a `let` bound from require('chai') is mutable: once replaced, it is no longer chai
+    // what it is replaced with is installed below, as for any other name
+    if (binding.importFrom !== undefined) {
+      delete binding.importFrom;
+      delete binding.framework;
+    }
+    if (next.importFrom !== undefined) binding.importFrom = next.importFrom;
+    if (next.framework) binding.framework = next.framework;
     binding.mock = next.mock;
     if (next.derived) binding.derived = next.derived;
     else delete binding.derived;
@@ -2230,18 +2281,35 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     else delete binding.methods;
   };
 
+  /** What keeps a new value chai's: another `require` of it, or a name that already is. */
+  const chaiFrom = (value: AstNode): Pick<Binding, 'importFrom' | 'framework'> => {
+    const node = unwrap(value);
+    if (node.type === 'Identifier') {
+      const source = scope.lookup(str(node, 'name') ?? '');
+      return source?.importFrom === 'chai' && source.framework
+        ? { importFrom: 'chai', framework: source.framework }
+        : {};
+    }
+    const external = moduleOf(value);
+    if (external?.spec !== 'chai') return {};
+    if (external.member === undefined) {
+      return { importFrom: 'chai', framework: { kind: 'namespace' } };
+    }
+    return external.member === 'expect'
+      ? { importFrom: 'chai', framework: { kind: 'named', imported: 'expect' } }
+      : {};
+  };
+
+  /** The CommonJS `require`, unless a local binding of that name shadows it. */
+  const isRequireCallee = (callee: AstNode): boolean =>
+    memberPath(callee)?.join('.') === 'require' && scope.lookup('require') === undefined;
+
   /** `require('vitest')` and friends, as the value of a declaration. */
   const fwModuleName = (initRaw: AstNode | undefined): string | undefined => {
     const init = initRaw ? unwrap(initRaw) : undefined;
     if (init?.type !== 'CallExpression') return undefined;
     const callee = child(init, 'callee');
-    if (
-      !callee ||
-      unwrap(callee).type !== 'Identifier' ||
-      str(unwrap(callee), 'name') !== 'require'
-    ) {
-      return undefined;
-    }
+    if (!callee || !isRequireCallee(callee)) return undefined;
     const spec = children(init, 'arguments')[0];
     const name = spec ? staticString(spec) : undefined;
     return name !== undefined && FRAMEWORK_MODULES[name] ? name : undefined;
@@ -2251,6 +2319,28 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
   ): TestSummary['framework'] | undefined => {
     const name = fwModuleName(initRaw);
     return name === undefined ? undefined : FRAMEWORK_MODULES[name];
+  };
+
+  const moduleOf = (
+    initRaw: AstNode | undefined,
+  ): { spec: string; member?: string } | undefined => {
+    let init = initRaw ? unwrap(initRaw) : undefined;
+    let member: string | undefined;
+    if (init?.type === 'MemberExpression' && init['computed'] !== true) {
+      member = str(child(init, 'property') ?? init, 'name');
+      const object = child(init, 'object');
+      init = object ? unwrap(object) : undefined;
+    }
+    let spec: string | undefined;
+    if (init?.type === 'CallExpression') {
+      const callee = child(init, 'callee');
+      const arg = children(init, 'arguments')[0];
+      if (callee && isRequireCallee(callee) && arg) spec = staticString(arg);
+    } else if (init?.type === 'Identifier') {
+      const b = scope.lookup(str(init, 'name') ?? '');
+      if (b?.importFrom === 'chai' && b.framework?.kind === 'namespace') spec = 'chai';
+    }
+    return spec === undefined ? undefined : { spec, ...(member === undefined ? {} : { member }) };
   };
 
   /** `require('node:assert')` and friends, as the value of a declaration. */
@@ -2271,7 +2361,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     const callee = child(init, 'callee');
     const spec = children(init, 'arguments')[0];
     const moduleName = spec ? staticString(spec) : undefined;
-    if (!callee || memberPath(callee)?.join('.') !== 'require' || moduleName === undefined) {
+    if (!callee || !isRequireCallee(callee) || moduleName === undefined) {
       return undefined;
     }
     if (ASSERT_STRICT_MODULES.has(moduleName)) return { strict: true };
@@ -2322,7 +2412,114 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
     }
   };
 
+  /** `stream({ handler: (job) => { expect(job.id)... } })` */
+  const handedToCall = (ancestors: readonly AstNode[]): boolean => {
+    let i = ancestors.length - 1;
+    while (
+      i > 0 &&
+      (ancestors[i]!.type === 'ObjectExpression' || ancestors[i]!.type === 'Property')
+    )
+      i--;
+    const call = ancestors[i];
+    if (call?.type !== 'CallExpression' && call?.type !== 'NewExpression') return false;
+    return calleeName(call) !== undefined && !isDeferringCall(call);
+  };
+
+  /**
+   * The function whose body is the running test: an inline callback, or a named function that
+   * was passed to the test by reference (`test('x', body)`), which is walked as a deferred helper.
+   */
+  const testBodyOf = (): AstNode | undefined => {
+    const top = targets[targets.length - 1];
+    if (currentTest?.fn && top?.kind === 'test') return currentTest.fn;
+    if (top?.kind === 'helper' && top.def && testCallbackFns.has(top.def.node)) return top.def.node;
+    return undefined;
+  };
+
+  /**
+   * Whether a block leaves its enclosing statement by `return`, `break` or `continue` (not in a
+   * nested function). A `break` or `continue` that ends at a loop, `switch` or label inside the
+   * block stays in it.
+   */
+  const leavesBlock = (
+    node: AstNode,
+    inside: { loop: boolean; breakable: boolean; labels: readonly string[] } = {
+      loop: false,
+      breakable: false,
+      labels: [],
+    },
+  ): boolean => {
+    if (node.type === 'ReturnStatement') return true;
+    if (node.type === 'BreakStatement' || node.type === 'ContinueStatement') {
+      const target = child(node, 'label');
+      const label = target ? str(target, 'name') : undefined;
+      if (label !== undefined) return !inside.labels.includes(label);
+      return node.type === 'BreakStatement' ? !inside.breakable : !inside.loop;
+    }
+    if (isFunction(node)) return false;
+    const loop = /^(For|ForIn|ForOf|While|DoWhile)Statement$/.test(node.type);
+    const label = node.type === 'LabeledStatement' ? str(child(node, 'label')!, 'name') : undefined;
+    const within = {
+      loop: inside.loop || loop,
+      breakable: inside.breakable || loop || node.type === 'SwitchStatement',
+      labels: label === undefined ? inside.labels : [...inside.labels, label],
+    };
+    for (const key in node) {
+      if (key === 'type' || key === 'start' || key === 'end') continue;
+      const value = node[key];
+      if (Array.isArray(value)) {
+        if (value.some((item) => isNode(item) && leavesBlock(item, within))) return true;
+      } else if (isNode(value) && leavesBlock(value, within)) return true;
+    }
+    return false;
+  };
+
+  /** Whether an `if` in the test's own body decides this node runs, outside any `catch`. */
+  const guardedInTest = (ctx: WalkContext, node: AstNode): boolean => {
+    const body = testBodyOf();
+    if (!body) return false;
+    let guarded = false;
+    let inner = node;
+    for (let i = ctx.ancestors.length - 1; i >= 0; i--) {
+      const a = ctx.ancestors[i]!;
+      if (a.type === 'CatchClause') return false;
+      // a throw inside a try with a handler may be swallowed, so it does not reach the test
+      if (a.type === 'TryStatement' && child(a, 'handler') && child(a, 'block') === inner) {
+        return false;
+      }
+      // a `finally` that returns (or breaks out) discards the throw whatever the try did
+      const finalizer = a.type === 'TryStatement' ? child(a, 'finalizer') : undefined;
+      if (finalizer && leavesBlock(finalizer)) return false;
+      if (a === body) return guarded;
+      if (isFunction(a)) return false;
+      const test = a.type === 'IfStatement' ? child(a, 'test') : undefined;
+      if (test && test !== inner && !/\bprocess\b|import\.meta/.test(sourceText(ctx.source, test)))
+        guarded = true;
+      inner = a;
+    }
+    return false;
+  };
+
   const visitor: Visitor = {
+    ThrowStatement(node, ctx) {
+      if (guardedInTest(ctx, node)) push({ pos: node.start, throws: true });
+      const top = targets[targets.length - 1];
+      const fn = top?.kind === 'helper' ? top.def?.node : undefined;
+      const body = fn ? child(fn, 'body') : undefined;
+      // a body that is only this throw cannot return normally; a generator's body never runs when
+      // called, and an async one turns the throw into a rejection, so neither counts
+      if (
+        top?.def &&
+        fn &&
+        body &&
+        fn['async'] !== true &&
+        fn['generator'] !== true &&
+        children(body, 'body').length === 1 &&
+        children(body, 'body')[0] === node
+      ) {
+        top.def.alwaysThrows = true;
+      }
+    },
     ExportNamedDeclaration(node) {
       const src = child(node, 'source');
       if (src) addImport(staticString(src));
@@ -2360,6 +2557,10 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           else delete binding.helper;
           if (original.methods) binding.methods = original.methods;
           else delete binding.methods;
+          if (original.importFrom !== undefined) binding.importFrom = original.importFrom;
+          else delete binding.importFrom;
+          if (original.framework) binding.framework = original.framework;
+          else delete binding.framework;
         }
         testRestore.clear();
         popTarget(node);
@@ -2463,7 +2664,28 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         return;
       }
       const from = bindingFrom(initRaw);
+      const external = moduleOf(initRaw);
       for (const name of names) owner.names.set(name, { ...from });
+      if (external) {
+        for (const name of names) owner.names.get(name)!.importFrom = external.spec;
+        if (external.spec === 'chai') {
+          if (id?.type === 'Identifier' && names[0]) {
+            if (external.member === undefined)
+              owner.names.get(names[0])!.framework = { kind: 'namespace' };
+            else if (external.member === 'expect')
+              owner.names.get(names[0])!.framework = { kind: 'named', imported: 'expect' };
+          } else if (id?.type === 'ObjectPattern' && external.member === undefined) {
+            for (const prop of children(id, 'properties')) {
+              const key = child(prop, 'key');
+              const value = child(prop, 'value');
+              const local = value?.type === 'Identifier' ? str(value, 'name') : undefined;
+              const binding = local ? owner.names.get(local) : undefined;
+              if (binding && key && keyName(key) === 'expect')
+                binding.framework = { kind: 'named', imported: 'expect' };
+            }
+          }
+        }
+      }
 
       // const { test } = require('node:test'): a framework binding, not a local shadow
       const fwModule = frameworkFromRequire(initRaw);
@@ -2511,6 +2733,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
       const value = child(node, 'value');
       const fn = value ? unwrap(value) : undefined;
       if (!fn || !isFunction(fn)) return;
+      if (targets.length > 0 && handedToCall(ctx.ancestors)) return;
       const def = deferFunction(fn);
       targets[targets.length - 1]!.node = node;
       const object = ctx.ancestors[ctx.ancestors.length - 1];
@@ -2559,7 +2782,9 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         if (name !== undefined) reassign(name, { mock: false, helper: def }, enclosing);
         return;
       }
-      if (name !== undefined) reassign(name, bindingFrom(rightRaw), enclosing);
+      if (name !== undefined) {
+        reassign(name, { ...bindingFrom(rightRaw), ...chaiFrom(rightRaw) }, enclosing);
+      }
     },
     'AssignmentExpression:exit': popTarget,
   };
@@ -2621,6 +2846,14 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
           out.step++;
           continue;
         }
+        // a guard in a named test body is the check of that test only: another test that calls the
+        // body as a helper may swallow what it throws, so the guard is not credited there
+        if ('throws' in entry) {
+          if (inside.size === 0) out.throws = true;
+          continue;
+        }
+        const called = 'call' in entry && entry.guarded ? helperOf(entry) : undefined;
+        if (called?.alwaysThrows && !testCallbackFns.has(called.node)) out.throws = true;
         if (!('ref' in entry) && !('timeout' in entry) && entry.pos >= out.within) out.step++;
         if ('ref' in entry) {
           const pending = entry.pendingCall;
@@ -2873,6 +3106,7 @@ export function createSummaryCollector(options: SummaryOptions = {}): SummaryCol
         ...(body ? { body } : {}),
         ...(fn ? { fn } : {}),
         assertions: out.facts,
+        ...(out.throws ? { throws: true } : {}),
       });
       return tc;
     });
