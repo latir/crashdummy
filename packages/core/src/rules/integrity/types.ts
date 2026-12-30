@@ -10,7 +10,7 @@ export interface Pair {
    * rewritten and renamed between two tests that did not change). A match by place is a guess, so
    * it only stops the old test counting as removed; rules that compare the two do not use it.
    */
-  via: 'id' | 'body' | 'name' | 'words' | 'position';
+  via: 'id' | 'body' | 'name' | 'words' | 'rewrite' | 'position';
 }
 
 export interface RuleMeta {

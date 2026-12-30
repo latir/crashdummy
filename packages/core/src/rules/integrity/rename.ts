@@ -1,4 +1,4 @@
-import type { TestCase } from '../../types.js';
+import type { MatcherUse, TestCase } from '../../types.js';
 import type { Pair } from './types.js';
 
 export interface Matching {
@@ -184,6 +184,104 @@ export function pairByWords(pool: Pool): void {
   }
 }
 
+/** Words two titles need in common, of all the words in either, to be one title reworded. */
+export const MIN_TITLE_WORDS = 0.6;
+/** How much of a removed test's words an added one needs when it repeats all of its checks. */
+export const MIN_CHECKED_CONTAINMENT = 0.8;
+
+const titleWords = (t: TestCase): Set<string> =>
+  new Set(
+    titleOf(t)
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]{3,}/gu) ?? [],
+  );
+
+function titleOverlap(x: TestCase, y: TestCase): number {
+  const a = titleWords(x);
+  const b = titleWords(y);
+  let both = 0;
+  for (const w of b) if (a.has(w)) both++;
+  return both === 0 ? 0 : both / (a.size + b.size - both);
+}
+
+/** Every item of `need` has its own equal in `have`. */
+function hasAll(have: readonly string[], need: readonly string[]): boolean {
+  const left = [...have];
+  return need.every((k) => {
+    const i = left.indexOf(k);
+    if (i !== -1) left.splice(i, 1);
+    return i !== -1;
+  });
+}
+
+const matcherKind = (m: MatcherUse): string => `${m.negated ? '!' : ''}${m.name}`;
+/** Matchers whose argument says what is checked, not which value is expected. */
+const SELECTING_MATCHERS = /property|attribute|style|key|nth/i;
+
+/**
+ * The matcher and what it checks, whatever value it expects. Undefined when what is checked is not
+ * known: no subject, or one written in terms of a helper's parameters.
+ */
+const checkKind = (m: MatcherUse): string | undefined => {
+  if (m.subjectKey === undefined || m.viaHelper) return undefined;
+  const selector = SELECTING_MATCHERS.test(m.name) ? ` ${m.argsKey ?? ''}` : '';
+  return `${matcherKind(m)} ${m.subjectKey}${selector}`;
+};
+
+/**
+ * Whether the old test has two different checks or more and the new one has every one of them.
+ * A check written twice is one check: one is too little to tell two tests apart.
+ */
+const checksRepeated = (b: TestCase, a: TestCase): boolean => {
+  const distinct = new Set(b.matchers.map((m) => `${checkKind(m)} ${m.argsKey} ${m.step}`));
+  if (distinct.size < 2) return false;
+  const need = b.matchers.map(checkKind);
+  const have = a.matchers.map(checkKind).filter((k) => k !== undefined);
+  return need.every((k) => k !== undefined) && hasAll(have, need as string[]);
+};
+
+/** Whether every statement of the old body is in the new one, whatever values it expects. */
+const stepsRepeated = (b: TestCase, a: TestCase): boolean =>
+  b.steps !== undefined && hasAll(a.steps ?? [], b.steps);
+
+function wordContainment(b: TestCase, a: TestCase): number {
+  if (!b.words?.length) return 0;
+  const now = new Set(a.words);
+  return b.words.filter((w) => now.has(w)).length / b.words.length;
+}
+
+/**
+ * Step 5: renamed and rewritten. The new test still has a matcher of each kind the old one had, and
+ * either its title is the old one reworded, or it checks the same things in mostly the same words
+ * and only the expected values or the title differ. Judged by the other gates like any other pair.
+ */
+export function pairByRewrite(pool: Pool): void {
+  const candidates: { b: TestCase; a: TestCase; score: number; gap: number }[] = [];
+  for (const b of pool.removed) {
+    if (b.matchers.length === 0) continue;
+    for (const a of pool.added) {
+      const title = titleOverlap(b, a);
+      const reworded =
+        title >= MIN_TITLE_WORDS &&
+        hasAll(a.matchers.map(matcherKind), b.matchers.map(matcherKind));
+      const words = wordContainment(b, a);
+      // one assertion is too little to tell two tests apart
+      const rechecked =
+        b.matchers.length > 1 &&
+        words >= MIN_CHECKED_CONTAINMENT &&
+        checksRepeated(b, a) &&
+        stepsRepeated(b, a);
+      if (reworded || rechecked) {
+        candidates.push({ b, a, score: title + words, gap: Math.abs(b.loc.line - a.loc.line) });
+      }
+    }
+  }
+  candidates.sort((x, y) => y.score - x.score || x.gap - y.gap);
+  for (const { b, a } of candidates) {
+    if (pool.removed.includes(b) && pool.added.includes(a)) take(pool, b, a, 'rewrite');
+  }
+}
+
 /** Names called in both tests: at least a third of those called in either (Jaccard). */
 export const MIN_CALL_OVERLAP = 1 / 3;
 
@@ -236,7 +334,7 @@ function renamedSuites(pool: Pool, anchors: readonly Pair[]): Map<string, string
 }
 
 /**
- * Step 5: the same place. A test that was renamed and rewritten has neither the same name nor the
+ * Step 6: the same place. A test that was renamed and rewritten has neither the same name nor the
  * same body, but it still sits between the same two tests that did not change. Within one suite,
  * the removed and added tests that sit in the same gap between matched tests are taken to be the
  * same tests, in order, as many as there are on the shorter side. A gap with more removed than
@@ -291,8 +389,7 @@ export const toMatching = (pool: Pool): Matching => ({
 /**
  * Decide which tests of one file are the same test before and after, so a rename is not a
  * removal: the same id, then the same body, then a similar name, then mostly the same
- * words. Matching is one-to-one. Whatever
- * is left over is removed or added.
+ * words, then a rewrite. Matching is one-to-one. Whatever is left over is removed or added.
  */
 export function matchTests(
   before: readonly TestCase[],
@@ -304,5 +401,6 @@ export function matchTests(
   pairByBody(pool);
   pairByName(pool, nameThreshold);
   pairByWords(pool);
+  pairByRewrite(pool);
   return toMatching(pool);
 }
